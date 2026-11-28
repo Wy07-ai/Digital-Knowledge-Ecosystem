@@ -730,9 +730,6 @@ html[data-view='mobile'] .launcher-card .module-card-label { font-size: .8125rem
 }
 .hero-carousel-btn:first-child { margin-left: 0; }
 .hero-carousel-btn:hover { background: rgb(255 255 255 / .26); }
-.hero-carousel-btn[hidden] { display: none; }
-.hero-carousel-icon-play, .hero-carousel[data-paused='true'] .hero-carousel-icon-pause { display: none; }
-.hero-carousel[data-paused='true'] .hero-carousel-icon-play { display: inline-flex; }
 
 /* Strip sapaan dan "Lanjutkan" tepat di bawah carousel */
 .home-strip {

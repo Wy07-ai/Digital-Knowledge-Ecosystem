@@ -3,11 +3,9 @@
    Berkas eksternal tanpa skrip inline dan tanpa atribut event, sehingga CSP tidak dilonggarkan.
 
    Perilaku:
-   - Geser otomatis memakai jeda dari data-interval pada elemen carousel (tidak ada angka jeda di sini).
+   - Geser otomatis memakai jeda dari data-interval pada elemen carousel.
      Bila atribut hilang atau bukan angka positif, tidak ada geser otomatis.
-   - Berhenti sementara saat mouseenter dan focusin; lanjut saat mouseleave dan focusout (hanya bila fokus
-     sudah keluar dari carousel). Berhenti juga saat tab tersembunyi (visibilitychange).
-   - Tombol Jeda/Putar adalah pilihan tetap pengguna (WCAG 2.2.2) dan tidak dibatalkan oleh mouseleave.
+   - Berhenti sementara saat hover, fokus, sentuhan, atau tab tersembunyi.
    - prefers-reduced-motion: reduce mematikan geser otomatis; perubahan pengaturan dipantau lewat matchMedia.
    - Keyboard pada kontrol: ArrowLeft/ArrowRight, Home, End. Geser sentuh (swipe) dengan ambang 40 px.
    - aria-live "off" saat geser otomatis, "polite" saat dijeda atau dipindah manual.
@@ -24,12 +22,9 @@
   var dots = Array.prototype.slice.call(root.querySelectorAll('[data-carousel-dot]'));
   var prevBtn = root.querySelector('[data-carousel-prev]');
   var nextBtn = root.querySelector('[data-carousel-next]');
-  var toggleBtn = root.querySelector('[data-carousel-toggle]');
   if (!track || slides.length < 2) return;
 
   var SWIPE_PX = 40;
-  var LABEL_PAUSE = 'Jeda geser otomatis';
-  var LABEL_PLAY = 'Putar geser otomatis';
 
   var interval = parseInt(root.getAttribute('data-interval'), 10);
   var canAuto = interval > 0;                      // NaN > 0 bernilai false
@@ -37,9 +32,9 @@
 
   var state = {
     index: 0,
-    userPaused: false,                             // dipilih lewat tombol Jeda
     hover: false,
     focus: false,
+    touch: false,
     hidden: !!document.hidden,
     reduced: !!(reducedQuery && reducedQuery.matches),
     manual: false                                  // slide baru saja dipindah manual (untuk aria-live)
@@ -51,19 +46,11 @@
   });
 
   function shouldRun() {
-    return canAuto && !state.userPaused && !state.hover && !state.focus && !state.hidden && !state.reduced;
+    return canAuto && !state.hover && !state.focus && !state.touch && !state.hidden && !state.reduced;
   }
 
   function syncLive() {
     track.setAttribute('aria-live', shouldRun() && !state.manual ? 'off' : 'polite');
-  }
-
-  function syncToggle() {
-    if (!toggleBtn) return;
-    toggleBtn.hidden = !canAuto || state.reduced;  // tanpa geser otomatis, tombol Jeda tidak berguna
-    toggleBtn.setAttribute('aria-label', state.userPaused ? LABEL_PLAY : LABEL_PAUSE);
-    root.setAttribute('data-paused', state.userPaused ? 'true' : 'false');
-    root.classList.toggle('is-reduced', state.reduced);
   }
 
   function show(index) {
@@ -91,7 +78,6 @@
       }, interval);
     }
     syncLive();
-    syncToggle();
   }
 
   function goTo(index, focusDot) {
@@ -108,10 +94,6 @@
     if (dot && root.contains(dot)) { goTo(parseInt(dot.getAttribute('data-carousel-dot'), 10), false); return; }
     if (e.target.closest('[data-carousel-prev]')) { goTo(state.index - 1, false); return; }
     if (e.target.closest('[data-carousel-next]')) { goTo(state.index + 1, false); return; }
-    if (e.target.closest('[data-carousel-toggle]')) {
-      state.userPaused = !state.userPaused;
-      schedule();
-    }
   });
 
   if (controls) {
@@ -127,7 +109,7 @@
     });
   }
 
-  // ---- jeda sementara: hover, fokus, tab tersembunyi ----
+  // ---- jeda sementara: hover, fokus, sentuhan, tab tersembunyi ----
   root.addEventListener('mouseenter', function () { state.hover = true; schedule(); });
   root.addEventListener('mouseleave', function () { state.hover = false; schedule(); });
   root.addEventListener('focusin', function () { state.focus = true; schedule(); });
@@ -138,6 +120,18 @@
       schedule();
     }, 0);
   });
+  root.addEventListener('touchstart', function () {
+    state.touch = true;
+    schedule();
+  }, { passive: true });
+  root.addEventListener('touchend', function (e) {
+    state.touch = e.touches.length > 0;
+    schedule();
+  }, { passive: true });
+  root.addEventListener('touchcancel', function (e) {
+    state.touch = e.touches.length > 0;
+    schedule();
+  }, { passive: true });
   document.addEventListener('visibilitychange', function () {
     state.hidden = !!document.hidden;
     schedule();

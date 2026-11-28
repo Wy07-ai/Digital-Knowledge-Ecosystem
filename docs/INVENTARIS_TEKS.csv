@@ -18,9 +18,8 @@ app/templates/_components/breadcrumb.html,53,html-teks,ke
 app/templates/_components/hero_carousel.html,14,html-atribut,Sorotan aplikasi
 app/templates/_components/hero_carousel.html,37,html-atribut,Pilih slide
 app/templates/_components/hero_carousel.html,39,html-atribut,Slide :
-app/templates/_components/hero_carousel.html,45,html-atribut,Jeda geser otomatis
-app/templates/_components/hero_carousel.html,50,html-atribut,Sebelumnya
-app/templates/_components/hero_carousel.html,52,html-atribut,Berikutnya
+app/templates/_components/hero_carousel.html,45,html-atribut,Sebelumnya
+app/templates/_components/hero_carousel.html,47,html-atribut,Berikutnya
 app/templates/_components/module_card.html,46,html-atribut,Progres
 app/templates/_components/search_trigger.html,11,html-atribut,Cari di DKE
 app/templates/_components/search_trigger.html,15,html-atribut,"Cari kelas, produk, tutorial..."
@@ -1367,10 +1366,8 @@ app/static/js/auth.js,23,js,Nama lengkap belum diisi. Tulis nama Anda.
 app/static/js/auth.js,24,js,Nama lengkap terlalu panjang. Maksimal 100 karakter.
 app/static/js/auth.js,155,js,Sembunyikan
 app/static/js/auth.js,155,js,Tampilkan
-app/static/js/carousel.js,31,js,Jeda geser otomatis
-app/static/js/carousel.js,32,js,Putar geser otomatis
-app/static/js/carousel.js,122,js,Home
-app/static/js/carousel.js,123,js,End
+app/static/js/carousel.js,104,js,Home
+app/static/js/carousel.js,105,js,End
 app/static/js/cart.js,11,js,Rp
 app/static/js/cart.js,26,js,"Keranjang belanja,"
 app/static/js/cart.js,66,js,Keranjang belum bisa diperbarui.
