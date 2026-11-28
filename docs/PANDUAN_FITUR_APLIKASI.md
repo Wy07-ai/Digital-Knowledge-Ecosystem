@@ -208,14 +208,15 @@ Uji: `python -m unittest tests.test_forum`; panduan manual: [`UJI_MANUAL_FORUM.m
   `HERO_SLIDES` (`app/main/launcher.py`): `key`, judul, satu kalimat maks. 15 kata yang menyapa dengan "Anda", dan label
   tombol. Tombol slide menuju `url_for(key ~ '.index')`; aksen aplikasi dari `MODULE_BY_KEY` hanya menjadi cahaya
   dekoratif di belakang ikon besar (teks selalu putih di atas dasar navy, kontras >= 4,5:1 di Terang dan Gelap).
-  - **Geser otomatis** tiap 10 detik (nilai dari `data-interval`, bukan di JavaScript). Berhenti saat hover dan fokus
-    (lanjut bila kursor dan fokus sudah keluar), saat tab tersembunyi, dan tidak berjalan sama sekali bila
-    `prefers-reduced-motion: reduce` aktif (perubahan pengaturan dipantau langsung). Tombol Jeda/Putar adalah pilihan
-    tetap pengguna (WCAG 2.2.2).
-  - **Kontrol**: Jeda/Putar, Sebelumnya, Berikutnya, dan titik indikator (area sentuh 44 x 44 px, titik aktif berbentuk
-    pil dan ber-`aria-current`). ArrowLeft/ArrowRight (juga Home/End) pada kontrol, geser sentuh dengan ambang 40 px.
+  - **Geser otomatis** tiap 6 detik (nilai dari `data-interval`, bukan di JavaScript). Berhenti sementara saat hover,
+    fokus, sentuhan, atau tab tersembunyi; lanjut dengan jeda penuh setelah kondisi jeda berakhir. Tidak berjalan
+    bila `prefers-reduced-motion: reduce` aktif (perubahan pengaturan dipantau langsung).
+  - **Kontrol**: Sebelumnya, Berikutnya, dan titik indikator (area sentuh 44 x 44 px, titik aktif berbentuk pil dan
+    ber-`aria-current`). Tidak ada tombol Jeda/Putar. ArrowLeft/ArrowRight (juga Home/End) pada kontrol, geser sentuh
+    dengan ambang 40 px.
   - **Aksesibilitas**: pembungkus `aria-roledescription="carousel"`, tiap slide grup "n dari 5", slide tak aktif memakai
-    `visibility: hidden` (tidak bisa difokus), `aria-live` "off" saat otomatis dan "polite" saat dijeda atau dipindah manual.
+    `visibility: hidden` (tidak bisa difokus), `aria-live` "off" saat otomatis dan "polite" saat dijeda sementara atau
+    dipindah manual.
   - **Tanpa JavaScript**: slide pertama tampil, tombol slide tetap tautan, kontrol tersembunyi (kelas `.carousel-js`
     dipasang oleh `carousel.js`). Tanpa skrip inline dan atribut event, jadi CSP tidak dilonggarkan.
   - **Mobile View dan layar sempit**: tanpa ilustrasi besar, judul kecil, tombol slide selebar penuh (aturan Issue A).

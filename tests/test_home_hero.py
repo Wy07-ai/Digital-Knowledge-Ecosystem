@@ -94,7 +94,7 @@ class MarkupTests(HeroTestCase):
         self.assertIn('aria-roledescription="carousel"', block)
         self.assertEqual(len(re.findall(r'aria-roledescription="slide"', block)), 5)
         self.assertEqual(len(re.findall(r"data-carousel-dot=", block)), 5)
-        self.assertIn('data-interval="10000"', block)
+        self.assertIn('data-interval="6000"', block)
         self.assertNotIn("home-orbit", html)
         return html, block
 
@@ -132,10 +132,12 @@ class MarkupTests(HeroTestCase):
         self.assertEqual(block.count('aria-current="true"'), 1)
         self.assertIn('aria-current="true"', dots[0])
 
-    def test_kontrol_jeda_sebelumnya_berikutnya_ada(self):
+    def test_tidak_ada_tombol_jeda_dan_kontrol_navigasi_tetap_ada(self):
         block = self.carousel()
-        for attr, label in (("data-carousel-toggle", "Jeda geser otomatis"), ("data-carousel-prev", "Sebelumnya"),
-                            ("data-carousel-next", "Berikutnya")):
+        self.assertNotIn("data-carousel-toggle", block)
+        self.assertNotIn("Jeda geser otomatis", block)
+        self.assertNotIn("Putar geser otomatis", block)
+        for attr, label in (("data-carousel-prev", "Sebelumnya"), ("data-carousel-next", "Berikutnya")):
             self.assertRegex(block, rf'<button[^>]*{attr}[^>]*aria-label="{label}"')
         self.assertIn('aria-live="off"', block)
 
@@ -177,10 +179,12 @@ class ScriptAndCspTests(HeroTestCase):
     def test_carousel_js_memuat_perilaku_wajib_tanpa_angka_jeda(self):
         js = read("app", "static", "js", "carousel.js")
         for needle in ("prefers-reduced-motion", "visibilitychange", "data-interval", "mouseenter", "mouseleave",
-                       "focusin", "focusout", "matchMedia", "ArrowLeft", "ArrowRight", "carousel-js", "aria-live"):
+                       "focusin", "focusout", "touchstart", "touchend", "touchcancel", "matchMedia",
+                       "ArrowLeft", "ArrowRight", "carousel-js", "aria-live"):
             self.assertIn(needle, js)
         self.assertIn("addEventListener('change'", js)
         self.assertNotIn("10000", js)
+        self.assertNotIn("data-carousel-toggle", js)
 
     def test_carousel_js_tanpa_eval_dan_tanpa_innerhtml(self):
         js = read("app", "static", "js", "carousel.js")

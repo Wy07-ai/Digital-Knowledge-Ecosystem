@@ -206,7 +206,7 @@ def build_widgets():
 # Portal, Forum. Teks mengikuti docs/GLOSARIUM_TEKS.md: satu kalimat maks. 15 kata, menyapa dengan "Anda", dan
 # memakai kata "aplikasi" (bukan istilah internal). Tautan dibuat di templat lewat url_for(key ~ '.index');
 # aksen berasal dari MODULE_BY_KEY (hanya untuk cahaya dekoratif, bukan warna teks).
-HERO_INTERVAL_MS = 10000  # jeda geser otomatis, dikirim ke data-interval; dibaca carousel.js
+HERO_INTERVAL_MS = 6000  # jeda geser otomatis, dikirim ke data-interval; dibaca carousel.js
 
 HERO_SLIDES = (
     {"key": "elearning", "title": "Belajar dari kelas pilihan",
