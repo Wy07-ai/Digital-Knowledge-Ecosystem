@@ -138,7 +138,10 @@ class MarkupTests(HeroTestCase):
         self.assertNotIn("Jeda geser otomatis", block)
         self.assertNotIn("Putar geser otomatis", block)
         for attr, label in (("data-carousel-prev", "Sebelumnya"), ("data-carousel-next", "Berikutnya")):
-            self.assertRegex(block, rf'<button[^>]*{attr}[^>]*aria-label="{label}"')
+            button = re.search(rf'<button[^>]*{attr}[^>]*>', block)
+            self.assertIsNotNone(button)
+            self.assertIn(f'aria-label="{label}"', button.group(0))
+            self.assertIn('type="button"', button.group(0))
         self.assertIn('aria-live="off"', block)
 
     def test_ilustrasi_dekoratif_dan_tanpa_dependensi_tailwind_baru(self):
@@ -180,7 +183,8 @@ class ScriptAndCspTests(HeroTestCase):
         js = read("app", "static", "js", "carousel.js")
         for needle in ("prefers-reduced-motion", "visibilitychange", "data-interval", "mouseenter", "mouseleave",
                        "focusin", "focusout", "touchstart", "touchend", "touchcancel", "matchMedia",
-                       "ArrowLeft", "ArrowRight", "carousel-js", "aria-live"):
+                       "ArrowLeft", "ArrowRight", "carousel-js", "aria-live", "scrollTo", "scrollend",
+                       "requestAnimationFrame", "MutationObserver"):
             self.assertIn(needle, js)
         self.assertIn("addEventListener('change'", js)
         self.assertNotIn("10000", js)
@@ -254,6 +258,26 @@ class CssTests(unittest.TestCase):
 
     def test_kontrol_tersembunyi_sampai_js_aktif(self):
         self.assertIn("display: none", self.rule(".hero-carousel:not(.carousel-js) .hero-carousel-controls"))
+
+    def test_kontrol_desktop_melayang_di_dalam_banner(self):
+        controls = re.search(r"(?m)^\.hero-carousel-controls\s*\{([^}]*)\}", self.css).group(1)
+        arrows = self.rule(".hero-carousel-buttons")
+        dots = self.rule(".hero-carousel-dots")
+        self.assertIn("position: absolute", controls)
+        self.assertIn("position: absolute", arrows)
+        self.assertIn("opacity: 0", arrows)
+        self.assertIn("position: absolute", dots)
+        self.assertRegex(self.css, r"\.hero-carousel:hover \.hero-carousel-buttons,\s*"
+                                   r"\.hero-carousel:focus-within \.hero-carousel-buttons \{ opacity: 1; \}")
+        self.assertIn("border-radius: 9999px", self.rule(".hero-carousel-btn"))
+
+    def test_mobile_memakai_scroll_snap_titik_di_dalam_dan_tanpa_panah(self):
+        self.assertRegex(self.css, r"@media \(max-width: 767px\) \{\s*"
+                                   r"\.hero-carousel\.carousel-js \.hero-carousel-track \{[^}]*"
+                                   r"overflow-x: auto;[^}]*scroll-snap-type: x mandatory;")
+        self.assertRegex(self.css, r"\.hero-carousel-dots \{ right: \.5rem; bottom: \.25rem; left: auto;")
+        self.assertRegex(self.css, r"\.hero-carousel-buttons \{ display: none; \}")
+        self.assertIn("overscroll-behavior-x: contain", self.css)
 
     def test_target_sentuh_minimal_44px(self):
         for selector in (".hero-carousel-dot", ".hero-carousel-btn"):

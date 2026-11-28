@@ -706,13 +706,22 @@ html[data-view='mobile'] .launcher-card .module-card-label { font-size: .8125rem
 }
 .hero-slide-icon { width: 6rem; height: 6rem; }
 
-/* Kontrol: tersembunyi sampai carousel.js memasang .carousel-js */
+/* Kontrol melayang di atas banner: panah desktop dan titik indikator */
 .hero-carousel:not(.carousel-js) .hero-carousel-controls { display: none; }
 .hero-carousel-controls {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 1rem;
-  padding: 0 clamp(1rem, 3vw, 2.25rem) .75rem;
+  position: absolute; z-index: 2; inset: 0; pointer-events: none;
 }
-.hero-carousel-dots, .hero-carousel-buttons { display: flex; align-items: center; }
+.hero-carousel-dots {
+  position: absolute; bottom: .25rem; left: 50%; display: flex; align-items: center;
+  transform: translateX(-50%); pointer-events: auto;
+}
+.hero-carousel-buttons {
+  position: absolute; top: 50%; right: 1rem; left: 1rem; display: flex; align-items: center;
+  justify-content: space-between; transform: translateY(-50%); opacity: 0; pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+.hero-carousel:hover .hero-carousel-buttons,
+.hero-carousel:focus-within .hero-carousel-buttons { opacity: 1; }
 .hero-carousel-dot {
   display: inline-flex; min-width: 44px; min-height: 44px; align-items: center; justify-content: center;
   padding: 0; border: 0; background: none; cursor: pointer;      /* area sentuh 44 x 44, bulatan visual kecil */
@@ -724,11 +733,10 @@ html[data-view='mobile'] .launcher-card .module-card-label { font-size: .8125rem
 .hero-carousel-dot[aria-current='true']::before { width: 1.5rem; background: #fff; border-color: #fff; }   /* bentuk, bukan hanya warna */
 .hero-carousel-btn {
   display: inline-flex; width: 44px; height: 44px; align-items: center; justify-content: center;
-  border: 1px solid rgb(255 255 255 / .45); border-radius: var(--radius-control); background: rgb(255 255 255 / .14);
-  color: #fff; cursor: pointer; margin-left: .5rem;
+  border: 1px solid rgb(255 255 255 / .45); border-radius: 9999px; background: rgb(255 255 255 / .16);
+  color: #fff; cursor: pointer; pointer-events: auto;
   transition: background-color var(--dur-fast) var(--ease-out);
 }
-.hero-carousel-btn:first-child { margin-left: 0; }
 .hero-carousel-btn:hover { background: rgb(255 255 255 / .26); }
 
 /* Strip sapaan dan "Lanjutkan" tepat di bawah carousel */
@@ -749,22 +757,42 @@ html[data-view='mobile'] .launcher-card .module-card-label { font-size: .8125rem
 .home-strip-cta:hover { transform: translateY(-1px); }
 .home-strip-cta:active { transform: scale(.97); }
 
-/* Mobile View dan layar sempit: mengikuti hasil Issue A (tanpa ilustrasi besar, judul kecil, tombol 44 px) */
-html[data-view='mobile'] .hero-slide { display: block; min-height: 0; padding: 1.25rem 1.25rem .5rem; }
+/* Mobile View dan layar sempit: swipe native dengan scroll-snap, titik di dalam banner, tanpa panah */
+html[data-view='mobile'] .hero-carousel.carousel-js .hero-carousel-track {
+  display: flex; width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory;
+  scrollbar-width: none; touch-action: pan-x pan-y; scroll-behavior: smooth;
+}
+html[data-view='mobile'] .hero-carousel.carousel-js .hero-carousel-track::-webkit-scrollbar { display: none; }
+html[data-view='mobile'] .hero-carousel.carousel-js .hero-slide {
+  flex: 0 0 100%; grid-area: auto; min-width: 0; padding: 1.25rem 1.25rem 2.5rem;
+  opacity: 1; visibility: visible; transform: none; scroll-snap-align: start; transition: none;
+}
+html[data-view='mobile'] .hero-slide { display: block; min-height: 0; }
 html[data-view='mobile'] .hero-slide-art { display: none; }
 html[data-view='mobile'] .hero-slide-title { max-width: none; margin-top: .4rem; font-size: 1.625rem; line-height: 1.2; letter-spacing: -.025em; }
 html[data-view='mobile'] .hero-slide-text { max-width: none; margin-top: .5rem; font-size: .9375rem; line-height: 1.5; }
 html[data-view='mobile'] .hero-slide-cta { display: flex; width: 100%; min-height: 44px; margin-top: .875rem; }
-html[data-view='mobile'] .hero-carousel-controls { justify-content: center; padding-inline: .75rem; }
+html[data-view='mobile'] .hero-carousel-dots { right: .5rem; bottom: .25rem; left: auto; transform: none; }
+html[data-view='mobile'] .hero-carousel-buttons { display: none; }
 html[data-view='mobile'] .home-strip-cta { display: flex; width: 100%; }
 html[data-view='mobile'] .home-strip-cta > .truncate { flex: 0 1 auto; }
 @media (max-width: 767px) {
-  .hero-slide { display: block; min-height: 0; padding: 1.25rem 1.25rem .5rem; }
+  .hero-carousel.carousel-js .hero-carousel-track {
+    display: flex; width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory;
+    scrollbar-width: none; touch-action: pan-x pan-y; scroll-behavior: smooth;
+  }
+  .hero-carousel.carousel-js .hero-carousel-track::-webkit-scrollbar { display: none; }
+  .hero-carousel.carousel-js .hero-slide {
+    flex: 0 0 100%; grid-area: auto; min-width: 0; padding: 1.25rem 1.25rem 2.5rem;
+    opacity: 1; visibility: visible; transform: none; scroll-snap-align: start; transition: none;
+  }
+  .hero-slide { display: block; min-height: 0; }
   .hero-slide-art { display: none; }
   .hero-slide-title { max-width: none; margin-top: .4rem; font-size: 1.625rem; line-height: 1.2; letter-spacing: -.025em; }
   .hero-slide-text { max-width: none; margin-top: .5rem; font-size: .9375rem; line-height: 1.5; }
   .hero-slide-cta { display: flex; width: 100%; min-height: 44px; margin-top: .875rem; }
-  .hero-carousel-controls { justify-content: center; padding-inline: .75rem; }
+  .hero-carousel-dots { right: .5rem; bottom: .25rem; left: auto; transform: none; }
+  .hero-carousel-buttons { display: none; }
   .home-strip-cta { display: flex; width: 100%; }
   .home-strip-cta > .truncate { flex: 0 1 auto; }
 }
@@ -773,6 +801,7 @@ html[data-view='mobile'] .home-strip-cta > .truncate { flex: 0 1 auto; }
 @media (prefers-reduced-motion: reduce) {
   .hero-slide, .hero-slide-cta, .hero-carousel-dot::before, .hero-carousel-btn, .home-strip-cta { transition: none; }
   .hero-slide { transform: none; }
+  html[data-view='mobile'] .hero-carousel-track, .hero-carousel-track { scroll-behavior: auto; }
 }
 
 /* ---------- 9. Control Panel Information System ----------

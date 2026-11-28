@@ -25,6 +25,7 @@
   if (!track || slides.length < 2) return;
 
   var SWIPE_PX = 40;
+  var mobileQuery = window.matchMedia ? window.matchMedia('(max-width: 767px)') : null;
 
   var interval = parseInt(root.getAttribute('data-interval'), 10);
   var canAuto = interval > 0;                      // NaN > 0 bernilai false
@@ -40,10 +41,18 @@
     manual: false                                  // slide baru saja dipindah manual (untuk aria-live)
   };
   var timer = null;
+  var scrollFrame = null;
+  var programmaticScroll = false;
+  var programmaticScrollTimer = null;
 
   slides.forEach(function (slide, i) {
     if (slide.classList.contains('is-active')) state.index = i;
   });
+
+  function isMobileLayout() {
+    return document.documentElement.getAttribute('data-view') === 'mobile' ||
+      !!(mobileQuery && mobileQuery.matches);
+  }
 
   function shouldRun() {
     return canAuto && !state.hover && !state.focus && !state.touch && !state.hidden && !state.reduced;
@@ -53,17 +62,43 @@
     track.setAttribute('aria-live', shouldRun() && !state.manual ? 'off' : 'polite');
   }
 
-  function show(index) {
+  function setActive(index) {
     var count = slides.length;
     state.index = ((index % count) + count) % count;
     slides.forEach(function (slide, i) {
-      slide.classList.toggle('is-active', i === state.index);
+      var active = i === state.index;
+      slide.classList.toggle('is-active', active);
+      slide.setAttribute('aria-hidden', active ? 'false' : 'true');
+      slide.toggleAttribute('inert', !active);
     });
     dots.forEach(function (dot, i) {
       var active = i === state.index;
       if (active) dot.setAttribute('aria-current', 'true'); else dot.removeAttribute('aria-current');
       dot.setAttribute('tabindex', active ? '0' : '-1');   // satu perhentian Tab; panah memindahkan slide
     });
+  }
+
+  function stopProgrammaticScroll() {
+    programmaticScroll = false;
+    if (programmaticScrollTimer) {
+      clearTimeout(programmaticScrollTimer);
+      programmaticScrollTimer = null;
+    }
+  }
+
+  function scrollToActive() {
+    if (!isMobileLayout() || !track.clientWidth) return;
+    var left = state.index * track.clientWidth;
+    if (Math.abs(track.scrollLeft - left) < 1) return;
+    programmaticScroll = true;
+    if (programmaticScrollTimer) clearTimeout(programmaticScrollTimer);
+    track.scrollTo({ left: left, behavior: state.reduced ? 'auto' : 'smooth' });
+    programmaticScrollTimer = setTimeout(stopProgrammaticScroll, 1500);
+  }
+
+  function show(index) {
+    setActive(index);
+    scrollToActive();
   }
 
   function schedule() {
@@ -121,6 +156,7 @@
     }, 0);
   });
   root.addEventListener('touchstart', function () {
+    stopProgrammaticScroll();
     state.touch = true;
     schedule();
   }, { passive: true });
@@ -162,13 +198,39 @@
     var dy = t.clientY - startY;
     startX = null;
     startY = null;
-    if (Math.abs(dx) >= SWIPE_PX && Math.abs(dx) > Math.abs(dy) * 1.5) {
+    if (!isMobileLayout() && Math.abs(dx) >= SWIPE_PX && Math.abs(dx) > Math.abs(dy) * 1.5) {
       goTo(dx < 0 ? state.index + 1 : state.index - 1, false);
     }
   }, { passive: true });
+  track.addEventListener('touchcancel', function () {
+    startX = null;
+    startY = null;
+  }, { passive: true });
+
+  track.addEventListener('scroll', function () {
+    if (!isMobileLayout() || scrollFrame !== null) return;
+    scrollFrame = window.requestAnimationFrame(function () {
+      scrollFrame = null;
+      if (!track.clientWidth) return;
+      var index = Math.max(0, Math.min(slides.length - 1, Math.round(track.scrollLeft / track.clientWidth)));
+      if (index === state.index) return;
+      setActive(index);
+      if (!programmaticScroll) {
+        state.manual = true;
+        track.setAttribute('aria-live', 'polite');
+        schedule();
+      }
+    });
+  }, { passive: true });
+  track.addEventListener('scrollend', stopProgrammaticScroll, { passive: true });
 
   // ---- mulai ----
   root.classList.add('carousel-js');               // memunculkan kontrol (tersembunyi tanpa JavaScript)
   show(state.index);
   schedule();
+  window.addEventListener('resize', scrollToActive);
+  if (window.MutationObserver) {
+    var viewObserver = new MutationObserver(scrollToActive);
+    viewObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-view'] });
+  }
 })();

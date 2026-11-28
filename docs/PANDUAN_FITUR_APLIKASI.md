@@ -211,9 +211,10 @@ Uji: `python -m unittest tests.test_forum`; panduan manual: [`UJI_MANUAL_FORUM.m
   - **Geser otomatis** tiap 6 detik (nilai dari `data-interval`, bukan di JavaScript). Berhenti sementara saat hover,
     fokus, sentuhan, atau tab tersembunyi; lanjut dengan jeda penuh setelah kondisi jeda berakhir. Tidak berjalan
     bila `prefers-reduced-motion: reduce` aktif (perubahan pengaturan dipantau langsung).
-  - **Kontrol**: Sebelumnya, Berikutnya, dan titik indikator (area sentuh 44 x 44 px, titik aktif berbentuk pil dan
-    ber-`aria-current`). Tidak ada tombol Jeda/Putar. ArrowLeft/ArrowRight (juga Home/End) pada kontrol, geser sentuh
-    dengan ambang 40 px.
+  - **Kontrol**: panah Sebelumnya/Berikutnya berbentuk bulat di tepi banner desktop, muncul saat hover atau fokus;
+    titik indikator tetap di dalam banner dan menandai slide aktif. Di layar mobile panah disembunyikan, titik
+    berada di sudut bawah, dan swipe memakai scroll-snap tanpa menambah baris kontrol. Area tombol berukuran
+    44 x 44 px; ArrowLeft/ArrowRight (juga Home/End) pada kontrol, Enter memilih tombol atau titik.
   - **Aksesibilitas**: pembungkus `aria-roledescription="carousel"`, tiap slide grup "n dari 5", slide tak aktif memakai
     `visibility: hidden` (tidak bisa difokus), `aria-live` "off" saat otomatis dan "polite" saat dijeda sementara atau
     dipindah manual.
