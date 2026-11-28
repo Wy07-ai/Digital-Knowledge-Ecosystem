@@ -2,7 +2,7 @@
 
 Level 1  tombol "Kembali"  -> induk langsung halaman ini di hierarki (BUKAN riwayat browser)
 Level 2  breadcrumb         -> seluruh rantai induk, setiap jenjang bisa diklik
-Level 3  Top-Bar            -> App Switcher dan tombol DKE (Beranda), lihat templates/_components
+Level 3  Top-Bar            -> daftar aplikasi dan tombol DKE (Beranda), lihat templates/_components
 
 Hierarki dideklarasikan SATU KALI di tabel NAV di bawah. Template tidak perlu memanggil
 breadcrumb() atau back_link() sendiri: base.html menampilkannya otomatis lewat variabel `nav`

@@ -25,7 +25,7 @@ arsitektur dan keamanan ada di [`ARSITEKTUR_DAN_KEAMANAN.md`](ARSITEKTUR_DAN_KEA
 
 | Blueprint   | URL          | Aksen     |
 |-------------|--------------|-----------|
-| main        | `/`, `/cari` | -         |
+| main        | `/`, `/aplikasi`, `/cari` | -         |
 | infosys     | `/infosys/`  | `#4F46E5` |
 | ecommerce   | `/ecommerce/`| `#F59E0B` |
 | elearning   | `/elearning/`| `#2563EB` |
@@ -286,7 +286,7 @@ dan cocok untuk mobile. Modal pencarian cepat bisa menjadi issue lanjutan.
 |-------|----------|--------|
 | 1 | Tombol Kembali: menuju induk langsung di hierarki halaman, bukan riwayat browser | `app/navigation.py` |
 | 2 | Breadcrumb: tiap jenjang bisa diklik; di mobile menjadi `... > Halaman`, tombol `...` membuka jenjang tersembunyi | `_components/breadcrumb.html` |
-| 3 | App Switcher (9 titik) + tombol DKE di Top-Bar, aplikasi aktif ditandai | `_components/app_switcher.html` |
+| 3 | Ikon grid menuju halaman daftar aplikasi; tombol DKE menuju Beranda | `_components/topbar.html` |
 | 3 (mobile) | Bilah navigasi bawah: Beranda, Aplikasi, Cari, Akun; hanya di layar < 768 px dan Mobile View | `_components/bottom_nav.html` |
 
 **Bilah navigasi bawah (mobile)**: di layar sempit (< 768 px) dan Mobile View, navigasi level 3 juga tersedia sebagai bilah tetap di dasar layar
@@ -296,13 +296,13 @@ dengan empat menu (ikon dan label terlihat, tiap target minimal 44 x 44 px). Kom
 | Menu | Tujuan | Aktif (`aria-current="page"`) bila |
 |------|--------|------------------------------------|
 | Beranda | `main.index` | `request.endpoint == 'main.index'` |
-| Aplikasi | tombol yang membuka panel App Switcher yang sama dengan bilah atas (daftar enam aplikasi tidak digandakan; `aria-expanded` mengikuti panel) | `current_module` ada dan bukan `infosys` |
+| Aplikasi | `/aplikasi` (enam kartu yang sama dengan Beranda, tanpa banner/sambutan); ikon grid header juga menuju ke sini | `main.apps` atau halaman modul selain `infosys` |
 | Cari | `main.search` | `request.endpoint == 'main.search'` |
 | Akun | `infosys.index` untuk Member, `infosys.login` (dengan `?next=`) untuk Guest | `request.blueprint == 'infosys'` |
 
 - **Penanda aktif** bukan hanya warna: garis tebal di tepi atas item, ikon berisi lembut, dan teks lebih tebal.
-- **Menu Aplikasi** memakai atribut `data-popover-open` + `aria-controls="app-switcher-panel"` yang ditangani `static/js/switcher.js`: satu panel,
-  satu panel terbuka pada satu waktu, `aria-expanded` pemicu bilah atas dan bilah bawah selalu sama, dan Esc mengembalikan fokus ke pemicu yang dipakai.
+- **Menu Aplikasi** dan ikon grid di header adalah tautan ke halaman `/aplikasi`; kartu di sana dan di Beranda dirender
+  melalui `_components/module_grid.html`.
 - **CSS** (`custom.css` bagian 16): tersembunyi secara bawaan; tampil pada `@media (max-width: 767px)` dan `html[data-view='mobile']`; `position: fixed`,
   `z-index: 30` (di bawah bilah atas, panel, toast, dan dialog), `padding-bottom: env(safe-area-inset-bottom, 0)`. Di Mobile View pada desktop lebarnya
   `min(430px, 100%)` dan dipusatkan, sama dengan body. Hanya bila bilah ada, `body` diberi `padding-bottom` setinggi bilah plus area aman, `html` diberi

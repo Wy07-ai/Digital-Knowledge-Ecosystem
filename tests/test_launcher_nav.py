@@ -392,12 +392,13 @@ class NavigasiTests(LauncherTestCase):
         self.assertIn(">Materi 3<", html)
         self.assertIn("Kelas 99", html)
 
-    def test_app_switcher_menandai_modul_aktif_dan_menaut_semua_modul(self):
+    def test_ikon_grid_header_membuka_halaman_daftar_aplikasi(self):
         html = self.html("/forum/")
-        panel = re.search(r'id="app-switcher-panel".*?</div>\s*<a href="/"', html, re.S).group(0)
-        self.assertEqual(len(re.findall(r'data-popover-item', panel)), 6)
-        self.assertEqual(len(re.findall(r'aria-current="page"', panel)), 1)
-        self.assertIn("Semua aplikasi (Beranda)", html)
+        link = re.search(r'<a href="/aplikasi"[^>]*aria-label="Daftar aplikasi"[^>]*>', html)
+        self.assertIsNotNone(link)
+        self.assertNotIn("app-switcher-panel", html)
+        apps_html = self.html("/aplikasi")
+        self.assertRegex(apps_html, r'<a href="/aplikasi"[^>]*aria-label="Daftar aplikasi"[^>]*aria-current="page"')
 
     def test_halaman_uji_nonaktif_memberi_404(self):
         app = create_app({"TESTING": True, "DATABASE": self.db_path, "SECRET_KEY": "x", "UI_TEST_PAGE": False})
@@ -567,6 +568,22 @@ class KartuAplikasiTemplatTests(LauncherTestCase):
             self.assertIn(f"--card-accent: {m['accent']}", card)
             self.assertLess(card.index("module-card-visual"), card.index("module-card-title"))
             self.assertLess(card.index("module-card-title"), card.index("data-widget"))
+
+    def test_halaman_aplikasi_hanya_memuat_grid_enam_kartu_di_awal(self):
+        html = self.html("/aplikasi")
+        main = re.search(r'<main id="konten"[^>]*>(.*?)</main>', html, re.S).group(1).strip()
+        self.assertTrue(main.startswith('<div class="launcher-grid'), main[:100])
+        self.assertNotIn("hero-carousel", main)
+        self.assertNotIn("home-strip", main)
+        self.assertNotIn("home-apps", main)
+        self.assertEqual(re.findall(r'data-module="(\w+)"', main),
+                         ["infosys", "ecommerce", "elearning", "etutorial", "portal", "forum"])
+        self.assertEqual(len(re.findall(r'class="launcher-card ', main)), 6)
+
+    def test_beranda_dan_halaman_aplikasi_memakai_kartu_yang_sama(self):
+        home_cards = re.findall(r'<a [^>]*data-module="[^"]+".*?</a>', self.html("/"), re.S)
+        apps_cards = re.findall(r'<a [^>]*data-module="[^"]+".*?</a>', self.html("/aplikasi"), re.S)
+        self.assertEqual(apps_cards, home_cards)
 
     def test_progress_bar_elearning_dan_empty_state_tetap_tampil(self):
         self.seed_content()

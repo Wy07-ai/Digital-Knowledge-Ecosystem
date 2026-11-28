@@ -1,11 +1,11 @@
 /* DKE - switcher.js
-   Perilaku popover Top-Bar: App Switcher (9 titik), menu tema, notifikasi, profil.
+   Perilaku popover Top-Bar: menu tema, notifikasi, profil.
    Markup: <div data-popover> <button data-popover-toggle> <div data-popover-panel hidden>
    Keyboard: Esc menutup dan mengembalikan fokus; panah/Home/End berpindah antar
    [data-popover-item]; Tab keluar dari panel menutupnya. Hanya satu panel terbuka.
-   Pemicu tambahan: tombol mana pun ber-[data-popover-open] + aria-controls=<id panel> (mis. menu Aplikasi di
-   bilah navigasi bawah) membuka panel yang sama, tanpa menggandakan isinya. aria-expanded semua pemicu
-   dijaga sama, dan Esc mengembalikan fokus ke pemicu yang dipakai. */
+   Pemicu tambahan: tombol ber-[data-popover-open] + aria-controls=<id panel> membuka panel
+   yang sama tanpa menggandakan isinya. aria-expanded semua pemicu dijaga sama, dan Esc
+   mengembalikan fokus ke pemicu yang dipakai. */
 (function (global) {
   'use strict';
 

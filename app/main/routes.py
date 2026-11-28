@@ -43,6 +43,15 @@ def index():
     )
 
 
+@bp.route("/aplikasi")
+def apps():
+    return render_template(
+        "main/apps.html",
+        page_title="Aplikasi",
+        widgets=build_widgets(),
+    )
+
+
 # --------------------------------------------------------------------------
 # Pencarian terpadu: GET /cari?q=&jenis= (logika kueri ada di app/search.py)
 # --------------------------------------------------------------------------

@@ -58,7 +58,7 @@ Animasi baru hanya mengubah `transform` dan `opacity`; perubahan visual lain tid
 - Kartu dapat naik tipis saat hover atau fokus di dalamnya; tombol mempertahankan umpan balik tekan.
 - Garis bawah navigasi tumbuh menggunakan `transform`.
 - Progres E-Learning dan E-Tutorial mengisi dengan `scaleX`, bukan animasi lebar, dan centang materi selesai mendapat umpan balik skala singkat.
-- App Switcher, menu tema, notifikasi, dan profil memakai fade/scale saat dibuka dan ditutup. Saat reduced motion aktif, panel langsung ditutup.
+- Menu tema, notifikasi, dan profil memakai fade/scale saat dibuka dan ditutup. Saat reduced motion aktif, panel langsung ditutup.
 
 ## Verifikasi manual
 
@@ -66,7 +66,7 @@ Animasi baru hanya mengubah `transform` dan `opacity`; perubahan visual lain tid
 2. Pada perangkat ber-hover, uji hover kartu; pada ponsel atau Mobile View, pastikan kartu tidak tertinggal dalam keadaan terangkat.
 3. Uji tombol melalui klik/tekan dan tautan navigasi dengan mouse serta keyboard.
 4. Di E-Learning, tandai materi selesai dan batalkan; progress harus bergerak halus dan ikon centang memberi umpan balik.
-5. Buka dan tutup App Switcher, tema, notifikasi, dan profil; uji pula Escape dan klik di luar panel.
+5. Buka halaman daftar aplikasi dari ikon grid header, lalu uji menu tema, notifikasi, dan profil dengan Escape serta klik di luar panel.
 6. Aktifkan pengaturan **Reduce motion** pada sistem/peramban, muat ulang, lalu ulangi langkah 1–5. Tidak boleh ada gerakan yang terlihat dan semua kontrol harus tetap langsung berfungsi.
 7. Ulangi langkah-langkah tersebut dalam Mobile View dan pada lebar viewport ponsel.
 

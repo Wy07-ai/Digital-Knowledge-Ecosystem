@@ -2,8 +2,9 @@
 
 Prasyarat: `python seed.py --reset && python run.py`, buka http://127.0.0.1:5000/ di Chrome/Edge. Uji sebagai Guest dan sebagai Member
 (akun seed, lihat [`PANDUAN_FITUR_APLIKASI.md`](PANDUAN_FITUR_APLIKASI.md#database-dan-data-contoh)). Berkas terkait:
-`app/templates/_components/bottom_nav.html`, `app/templates/base.html` (`{% block bottom_nav %}`), `app/static/js/switcher.js`
-(pemicu `data-popover-open`), `app/static/css/custom.css` (bagian 16), dan ikon `grid` di `_components/_icons.html`.
+`app/templates/main/apps.html`, `app/templates/_components/module_grid.html`, `app/templates/_components/bottom_nav.html`,
+`app/templates/base.html` (`{% block bottom_nav %}`), `app/static/js/switcher.js`, `app/static/css/custom.css` (bagian 16),
+dan ikon `grid` di `_components/_icons.html`.
 
 Tes otomatis: `python -m unittest tests.test_bottom_nav -v`, lalu `python -m unittest discover -s tests` sebelum PR.
 Tes otomatis memeriksa markup, tujuan menu, penanda aktif, dan teks aturan CSS; tampilan sebenarnya hanya bisa dinilai lewat tabel ini.
@@ -40,18 +41,17 @@ minimal 44 x 44 px, fokus terlihat, dan kontras terbaca di tema Terang dan Gelap
 | 13 | 360 px | Layar sempit | Member | Buka `/forum/`, `/ecommerce/`, `/elearning/`, `/etutorial/`, `/portal/` | Di semua halaman itu, Aplikasi yang aktif (satu menu saja) |
 | 14 | 360 px | Layar sempit | Guest | Buka `/alamat-yang-tidak-ada` | Halaman galat tampil wajar: kartu galat tidak tertutup bilah, empat menu ada, tidak ada menu aktif |
 
-## Menu Aplikasi (App Switcher)
+## Halaman Aplikasi dan ikon grid header
 
 | # | Lebar | Mode tampilan | Akun | Langkah | Hasil yang diharapkan |
 |---|-------|---------------|------|---------|-----------------------|
-| 15 | 360 px | Layar sempit | Guest | Ketuk Aplikasi | Panel App Switcher yang sama dengan tombol 9 titik di bilah atas terbuka (enam aplikasi, tautan "Semua aplikasi (Beranda)"); `aria-expanded` pada Aplikasi menjadi `true` dan tombol 9 titik juga `true` |
-| 16 | 360 px | Layar sempit | Guest | Ketuk Aplikasi lagi | Panel menutup (tidak membuka ulang); `aria-expanded` kembali `false` |
-| 17 | 360 px | Layar sempit | Guest | Buka panel, ketuk di luar panel | Panel menutup |
-| 18 | 360 px | Layar sempit | Guest | Buka panel, ketuk salah satu aplikasi | Membuka aplikasi itu; di halaman baru, Aplikasi aktif |
-| 19 | 360 px | Layar sempit | Guest | Tab sampai Aplikasi, tekan Enter | Panel terbuka dan fokus pindah ke item aktif atau item pertama; panah, Home, dan End berpindah antar item |
-| 20 | 360 px | Layar sempit | Guest | Dengan panel terbuka lewat Aplikasi, tekan Esc | Panel menutup dan fokus kembali ke tombol Aplikasi di bilah bawah (bukan ke bilah atas) |
-| 21 | 360 px | Layar sempit | Guest | Buka panel lewat tombol 9 titik di bilah atas, lalu tekan Esc | Fokus kembali ke tombol 9 titik, seperti sebelumnya |
-| 22 | 360 px | Layar sempit | Guest | Buka panel, lalu ketuk menu tema di bilah atas | Panel App Switcher menutup; hanya satu panel terbuka |
+| 15 | 360 px | Layar sempit | Guest | Ketuk Aplikasi di navigasi bawah | Membuka `/aplikasi`; hanya enam kotak aplikasi tampil, langsung di bagian atas tanpa banner, sambutan, atau heading tambahan; Aplikasi aktif |
+| 16 | 360 px | Layar sempit | Guest | Dari `/aplikasi`, ketuk Beranda | Membuka `/`; banner, sambutan, dan enam kotak aplikasi tampil; Beranda aktif |
+| 17 | 360 px | Layar sempit | Guest | Dari `/`, ketuk ikon grid di header | Membuka `/aplikasi` yang sama dengan menu Aplikasi di navigasi bawah; enam kotak langsung tampil |
+| 18 | 360 px | Layar sempit | Guest | Dari `/aplikasi`, ketuk kotak E-Learning | Membuka `/elearning/`; Aplikasi aktif di navigasi bawah |
+| 19 | 360 px | Layar sempit | Guest | Fokuskan ikon grid header dengan Tab, lalu tekan Enter | Membuka `/aplikasi`; fokus keyboard terlihat sebelum navigasi |
+| 20 | 360 px | Layar sempit | Member | Buka `/aplikasi` | Aplikasi aktif; Akun tidak aktif |
+| 21 | 360 px | Layar sempit | Guest | Muat `/aplikasi` langsung dari address bar | Tidak ada banner, sambutan, heading, atau elemen konten lain sebelum enam kotak |
 
 ## Papan ketik, fokus, dan target sentuh
 

@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% from "_components/module_grid.html" import module_grid with context %}
+{% block title %}Aplikasi{% endblock %}
+{% block page_nav %}{% endblock %}
+{% block content %}
+  {{ module_grid(widgets) }}
+{% endblock %}
