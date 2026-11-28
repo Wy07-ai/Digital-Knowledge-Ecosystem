@@ -1,12 +1,16 @@
 {# Global Top-Bar (sticky). Urutan sesuai wireframe Blueprint 5.4:
-   [App Switcher] [Home DKE] Judul modul ...... [Cari] [Tema] [Mobile] [Bell] [Profil]
+   [Daftar aplikasi] [Home DKE] Judul modul ...... [Cari] [Tema] [Mobile] [Bell] [Profil]
    Guest: [Cari] [Tema] [Mobile] [Masuk] [Daftar]. #}
 {% from '_components/_icons.html' import icon %}
 {% set page_heading = current_module.name if current_module else (page_title or 'Beranda') %}
 <header class="topbar sticky top-0 z-40 text-white" style="border-bottom: 3px solid var(--accent)">
   <div class="mx-auto flex h-14 max-w-6xl items-center gap-1 px-3">
 
-    {% include '_components/app_switcher.html' %}
+    <a href="{{ url_for('main.apps') }}" class="tb-btn"
+       aria-label="Daftar aplikasi"
+       {% if request.endpoint == 'main.apps' %}aria-current="page"{% endif %}>
+      {{ icon('grid9', 'h-6 w-6') }}
+    </a>
 
     <a href="{{ url_for('main.index') }}" class="tb-btn brand-link"
        aria-label="Beranda DKE"

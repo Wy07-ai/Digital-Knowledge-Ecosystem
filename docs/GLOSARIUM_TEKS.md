@@ -9,8 +9,8 @@ Pakai istilah di kolom **Istilah baku**; jangan campur dengan sinonimnya di laya
 - **Keputusan:** untuk pengguna, tiap bagian DKE (Information System, E-Commerce, E-Learning, E-Tutorial,
   Portal, Forum) disebut **aplikasi**.
 - **Alasan:**
-  1. Pengguna umum melihat DKE sebagai kumpulan aplikasi. Tombol 9 titik di bilah atas pun berlabel
-     "Pindah aplikasi".
+  1. Pengguna umum melihat DKE sebagai kumpulan aplikasi. Ikon grid di bilah atas berlabel
+     "Daftar aplikasi".
   2. "Modul" adalah istilah teknis internal (satu modul = satu Blueprint = satu folder template).
   3. Analisis pengguna meminta bahasa sederhana tanpa istilah teknis di menu.
 - **Alternatif yang dipertimbangkan:** "layanan" (terkesan seperti layanan pelanggan/jasa) dan
@@ -79,7 +79,7 @@ memang memakainya.
 
 | Istilah baku | Arti | Dipakai di | Jangan pakai |
 |--------------|------|------------|--------------|
-| aplikasi | Salah satu dari 6 bagian DKE | Beranda, App Switcher, filter log, statistik | modul |
+| aplikasi | Salah satu dari 6 bagian DKE | Beranda, daftar aplikasi, filter log, statistik | modul |
 | Beranda | Halaman awal DKE (kartu 6 aplikasi) | bilah atas, jejak halaman, tombol Kembali | Home, Dashboard, Launcher |
 | akun | Identitas pengguna yang masuk | Akun Saya, pendaftaran | user, member (di teks tampilan) |
 | masuk / keluar | Autentikasi | Tombol di bilah atas, halaman masuk, riwayat masuk | login / logout, sign in |
@@ -129,7 +129,7 @@ otomatis (daftar `ISTILAH_TERLARANG`). Identifier, URL, komentar, dan isi seed t
 | bookmark | simpan / tersimpan | Sudah |
 | Top-Bar | bilah atas | Sudah |
 | Smart Landing | "Saat membuka DKE" (pilihan: Beranda / aplikasi terakhir) | Sudah |
-| App Switcher | "Pindah aplikasi" | Sudah |
+| ikon grid header | Menuju daftar aplikasi | Sudah |
 | breadcrumb | jejak halaman | Sudah |
 | Step, Estimasi | Langkah, Perkiraan waktu | Sudah |
 | browser, avatar | peramban, foto profil | Sudah |

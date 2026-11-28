@@ -83,20 +83,18 @@ class StrukturTest(BottomNavCase):
         self.assertEqual([i[2] for i in items], ["Beranda", "Aplikasi", "Cari", "Akun"])
         with self.app.test_request_context():
             from flask import url_for
-            home, search = url_for("main.index"), url_for("main.search")
+            home, apps, search = url_for("main.index"), url_for("main.apps"), url_for("main.search")
         self.assertEqual(attr(items[0][1], "href"), home)
-        self.assertEqual(items[1][0], "button")
+        self.assertEqual(items[1][0], "a")
+        self.assertEqual(attr(items[1][1], "href"), apps)
         self.assertEqual(attr(items[2][1], "href"), search)
 
-    def test_aplikasi_adalah_pemicu_app_switcher_yang_sama(self):
+    def test_aplikasi_tertaut_ke_halaman_daftar(self):
         html = self.html("/")
         _tag, attrs, _label = items_of(html)[1]
-        self.assertEqual(attr(attrs, "type"), "button")
-        self.assertEqual(attr(attrs, "aria-expanded"), "false")
-        self.assertEqual(attr(attrs, "aria-controls"), "app-switcher-panel")
-        self.assertIn("data-popover-open", attrs)
-        self.assertEqual(html.count('id="app-switcher-panel"'), 1, "panel App Switcher tidak boleh digandakan")
-        self.assertIn("data-popover-open", read("app", "static", "js", "switcher.js"))
+        self.assertEqual(_tag, "a")
+        self.assertEqual(attr(attrs, "href"), "/aplikasi")
+        self.assertNotIn("data-popover-open", attrs)
 
     def test_daftar_aplikasi_tidak_digandakan_di_bilah_bawah(self):
         nav = NAV_RE.search(self.html("/")).group(0)
@@ -105,7 +103,7 @@ class StrukturTest(BottomNavCase):
             if m["key"] != "infosys":          # Akun (Guest) menuju /infosys/login, itu bukan daftar aplikasi
                 self.assertNotIn(f"/{m['key']}/", nav)
         hrefs = [attr(a, "href") for _t, a, _l in items_of(self.html("/")) if attr(a, "href")]
-        self.assertEqual(len(hrefs), 3, "hanya Beranda, Cari, dan Akun yang berupa tautan")
+        self.assertEqual(len(hrefs), 4, "semua menu kecuali tidak ada tombol pemicu harus berupa tautan")
 
     def test_semua_item_punya_ikon_dan_label_terlihat(self):
         nav = NAV_RE.search(self.html("/")).group(0)
@@ -153,6 +151,9 @@ class PenandaAktifTest(BottomNavCase):
     def test_aplikasi_aktif_di_semua_aplikasi_selain_information_system(self):
         for key in ("ecommerce", "elearning", "etutorial", "portal", "forum"):
             self.assertEqual(self.current_labels(f"/{key}/"), ["Aplikasi"], key)
+
+    def test_halaman_daftar_aplikasi_menandai_aplikasi_aktif(self):
+        self.assertEqual(self.current_labels("/aplikasi"), ["Aplikasi"])
 
     def test_aplikasi_tidak_aktif_di_information_system(self):
         self.login()

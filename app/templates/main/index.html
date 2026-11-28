@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_components/module_card.html" import module_card %}
+{% from "_components/module_grid.html" import module_grid with context %}
 {% from "_components/_icons.html" import icon %}
 {% from "_components/hero_carousel.html" import hero_carousel %}
 {% block title %}Beranda{% endblock %}
@@ -50,12 +50,7 @@
       </div>
       <span class="home-section-note">Mulai dari yang Anda butuhkan hari ini.</span>
     </div>
-    <div class="launcher-grid grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4" data-launcher-grid>
-    {% for m in MODULES %}
-      {% set wd = widgets[m.key] %}
-      {{ module_card(m, value=wd.value, label=wd.label, progress=wd.progress, empty=wd.empty, cta=wd.cta) }}
-    {% endfor %}
-    </div>
+    {{ module_grid(widgets) }}
   </section>
 
   {% if current_user %}

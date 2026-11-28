@@ -73,7 +73,7 @@ dke/
     │   └── admin.py        # (khusus infosys) halaman admin minimal, UC-AD-01/02
     ├── templates/
     │   ├── base.html       # tailwind.css lokal, tema anti-kedip, Top-Bar sticky, toast-root
-    │   ├── _components/    # topbar, app_switcher, breadcrumb, module_card, empty_state, _icons
+    │   ├── _components/    # topbar, breadcrumb, module_grid, module_card, empty_state, _icons
     │   ├── main/
     │   └── <modul>/        # layout_<modul>.html + halaman modul
     └── static/
@@ -203,7 +203,7 @@ sekali di `app/messages.py`. Untuk meninjau semua teks tampilan: `python scripts
   Kelas responsif Tailwind (`md:`, `lg:`) mengikuti lebar jendela sungguhan, jadi untuk elemen
   baru yang harus patuh pada Mobile View gunakan kelas-kelas tersebut.
 - **Komponen** (`{% from "_components/xxx.html" import xxx %}`): `breadcrumb()`, `back_link()`,
-  `module_card()`, `empty_state()`; `topbar` dan `app_switcher` di-include oleh `base.html`.
+  `module_grid()`, `module_card()`, `empty_state()`; `topbar` di-include oleh `base.html`.
 - **Token warna Tailwind**: `bg-page bg-surface text-ink text-muted border-line bg-primary text-on-primary bg-header text-success`.
   Nilainya di `custom.css`, sehingga satu kelas berlaku untuk Light dan Dark.
 - **Halaman uji**: http://127.0.0.1:5000/dev/ui-test (semua jenis toast, flash() dari server, status tema).
