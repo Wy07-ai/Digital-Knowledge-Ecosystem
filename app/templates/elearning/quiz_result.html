@@ -8,7 +8,7 @@
   <div data-quiz-result data-storage-key="{{ storage_key }}">
     <section class="el-result {{ 'is-pass' if passed else 'is-fail' }}" aria-labelledby="judul-hasil">
       <p class="text-sm font-semibold uppercase tracking-wide">{{ attempt.quiz_title }}</p>
-      <h1 id="judul-hasil" class="mt-1 text-2xl font-bold sm:text-3xl">
+      <h1 id="judul-hasil" class="mt-1 text-3xl font-bold">
         {{ icon('check' if passed else 'x', 'inline h-7 w-7 align-[-0.2em]') }}
         {{ 'Lulus' if passed else 'Belum lulus' }}
       </h1>

@@ -33,7 +33,7 @@
          {% if request.endpoint == 'ecommerce.cart' %}aria-current="page"{% endif %}>
         {{ icon('ecommerce') }}
         <span class="dke-hide-mobile">Keranjang</span>
-        <span data-cart-count class="cart-count absolute right-0 top-0 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-amber-300 px-1 text-[11px] font-bold leading-none text-amber-950 ring-2 ring-header">{{ '99+' if cart_item_count > 99 else cart_item_count }}</span>
+        <span data-cart-count class="cart-count absolute right-0 top-0 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-amber-300 px-1 text-2xs font-bold leading-none text-amber-950 ring-2 ring-header">{{ '99+' if cart_item_count > 99 else cart_item_count }}</span>
       </a>
     {% endif %}
 
@@ -82,7 +82,7 @@
                   aria-label="Notifikasi{% if notif.unread %}, {{ notif.unread }} belum dibaca{% endif %}">
             {{ icon('bell') }}
             {% if notif.unread %}
-              <span data-notif-badge class="absolute right-1 top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-600 px-1 text-[11px] font-bold leading-none text-white ring-2 ring-header">
+              <span data-notif-badge class="absolute right-1 top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-600 px-1 text-2xs font-bold leading-none text-white ring-2 ring-header">
                 {{ '9+' if notif.unread > 9 else notif.unread }}
               </span>
             {% endif %}

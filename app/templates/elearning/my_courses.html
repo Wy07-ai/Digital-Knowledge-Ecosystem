@@ -12,7 +12,7 @@
   <section class="mb-6 rounded-xl border border-line bg-surface p-4 shadow-sm" aria-label="Target belajar hari ini">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h2 class="font-bold">Target belajar hari ini</h2>
-      <a href="{{ url_for('elearning.settings') }}" class="text-sm font-semibold el-text underline underline-offset-2">Ubah target</a>
+      <a href="{{ url_for('elearning.settings') }}" class="link-tap text-sm font-semibold el-text underline underline-offset-2">Ubah target</a>
     </div>
     <p class="mt-1 text-sm text-muted">
       {% if studied >= goal %}Target tercapai. Kerja bagus!

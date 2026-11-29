@@ -143,6 +143,7 @@ Struktur lengkap beserta fungsi tiap berkas:
 | [`docs/PANDUAN_FITUR_APLIKASI.md`](docs/PANDUAN_FITUR_APLIKASI.md) | Fitur dan rute tiap aplikasi, navigasi 3 level, integrasi lintas modul, admin minimal, database dan akun seed |
 | [`docs/GLOSARIUM_TEKS.md`](docs/GLOSARIUM_TEKS.md) | Panduan gaya teks antarmuka, istilah baku dan istilah terlarang, katalog pesan |
 | [`docs/PERANCANGAN_ANTARMUKA.md`](docs/PERANCANGAN_ANTARMUKA.md) | Perancangan antarmuka (micro-interactions, token visual) |
+| [`docs/SKALA_MOBILE.md`](docs/SKALA_MOBILE.md) | Skala tipografi, jarak, dan target sentuh mobile (token `--fs-*`, lantai ukuran, audit 320-414 px) |
 | [`docs/PERUBAHAN_INTEGRASI.md`](docs/PERUBAHAN_INTEGRASI.md) | Rincian perubahan integrasi lintas modul |
 | [`docs/TEKS_SEBELUM_SESUDAH.md`](docs/TEKS_SEBELUM_SESUDAH.md) | Perbandingan teks antarmuka sebelum dan sesudah penulisan ulang (Issue 5.5) |
 | [`docs/INVENTARIS_TEKS.csv`](docs/INVENTARIS_TEKS.csv) | Inventaris seluruh teks tampilan (dibuat oleh `scripts/inventaris_teks.py`) |

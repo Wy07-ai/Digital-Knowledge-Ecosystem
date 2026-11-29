@@ -12,7 +12,7 @@
       {% endif %}
       {% if thread.is_solved %}{{ solved_badge() }}{% endif %}
     </div>
-    <h1 id="fm-title" class="mt-3 text-2xl font-bold leading-tight tracking-tight sm:text-3xl">{{ thread.title }}</h1>
+    <h1 id="fm-title" class="mt-3 text-3xl font-bold leading-tight tracking-tight">{{ thread.title }}</h1>
 
     <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted">
       <span class="inline-flex items-center gap-2">
@@ -28,7 +28,7 @@
     </div>
 
     {% if thread.solution_id %}
-      <p class="mt-5 text-sm"><a href="#balasan-{{ thread.solution_id }}" class="fm-text font-semibold underline underline-offset-2">Lihat balasan yang menjadi solusi</a></p>
+      <p class="mt-5 text-sm"><a href="#balasan-{{ thread.solution_id }}" class="link-tap fm-text font-semibold underline underline-offset-2">Lihat balasan yang menjadi solusi</a></p>
     {% elif is_owner and posts %}
       <p class="mt-5 text-sm text-muted">Bila ada balasan yang menjawab pertanyaan Anda, pilih <strong class="font-semibold text-ink">Tandai sebagai solusi</strong> pada balasan itu.</p>
     {% endif %}

@@ -66,7 +66,7 @@
     </div>
     <div class="mt-4 flex flex-wrap items-center gap-3">
       <button type="submit" class="btn btn--primary">{{ icon('filter', 'h-4 w-4') }}Terapkan filter</button>
-      <a href="{{ url_for('ecommerce.index') }}" class="text-sm font-semibold text-muted underline underline-offset-2">Hapus filter</a>
+      <a href="{{ url_for('ecommerce.index') }}" class="link-tap text-sm font-semibold text-muted underline underline-offset-2">Hapus filter</a>
       <p class="ml-auto text-sm text-muted" aria-live="polite">{{ products|length }} produk ditemukan</p>
     </div>
   </form>
@@ -89,7 +89,7 @@
               <span class="badge badge--accent">{{ product.category_name or type_labels.get(product.product_type, 'Produk digital') }}</span>
               <span class="text-xs font-medium text-muted">{{ type_labels.get(product.product_type, 'Produk digital') }}</span>
             </div>
-            <a href="{{ url_for('ecommerce.product', slug=product.slug) }}" class="mt-3 text-lg font-bold leading-snug text-ink hover:underline">
+            <a href="{{ url_for('ecommerce.product', slug=product.slug) }}" class="link-tap mt-3 text-lg font-bold leading-snug text-ink hover:underline">
               {{ product.name }}
             </a>
             <p class="mt-2 line-clamp-3 text-sm text-muted">{{ product.description or 'Produk digital pilihan untuk mendukung proses belajar Anda.' }}</p>

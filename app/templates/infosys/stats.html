@@ -28,7 +28,7 @@
         {% for m, n in activity %}
           <li class="flex items-center justify-between gap-3 px-4 py-3">
             {{ badge_module(m.key) }}
-            {% if n %}<a href="{{ url_for('infosys.activity', modul=m.key) }}" class="text-sm font-semibold text-primary underline underline-offset-2">{{ n }} aktivitas</a>
+            {% if n %}<a href="{{ url_for('infosys.activity', modul=m.key) }}" class="link-tap text-sm font-semibold text-primary underline underline-offset-2">{{ n }} aktivitas</a>
             {% else %}<span class="text-sm text-muted">Belum ada aktivitas</span>{% endif %}
           </li>
         {% endfor %}

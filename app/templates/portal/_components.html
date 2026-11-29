@@ -29,7 +29,7 @@
         <span class="badge badge--solid">{{ 'Pilihan' if a.is_featured else 'Terbaru' }}</span>
         {% if a.category_name %}<span class="badge badge--accent">{{ a.category_name }}</span>{% endif %}
       </div>
-      <h2 id="pt-hero-title" class="text-2xl font-bold leading-tight tracking-tight sm:text-3xl">
+      <h2 id="pt-hero-title" class="text-3xl font-bold leading-tight tracking-tight">
         <a href="{{ url_for('portal.article', slug=a.slug) }}" class="hover:underline">{{ a.title }}</a>
       </h2>
       {% if a.excerpt %}<p class="text-base leading-relaxed text-muted">{{ a.excerpt }}</p>{% endif %}
