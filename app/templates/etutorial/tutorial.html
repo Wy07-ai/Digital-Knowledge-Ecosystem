@@ -37,7 +37,7 @@
       {% else %}
         <a href="{{ login_url() }}" class="btn btn-secondary">{{ icon('bookmark', 'h-5 w-5') }}Masuk untuk menyimpan</a>
       {% endif %}
-      <a href="{{ url_for('etutorial.settings') }}" class="text-sm font-semibold et-text underline underline-offset-2">
+      <a href="{{ url_for('etutorial.settings') }}" class="link-tap text-sm font-semibold et-text underline underline-offset-2">
         Ukuran huruf: {{ {'sm': 'Kecil', 'md': 'Sedang', 'lg': 'Besar'}[font] }} · Ubah
       </a>
     </div>

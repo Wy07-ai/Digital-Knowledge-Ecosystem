@@ -91,7 +91,7 @@
 
     var close = document.createElement('button');
     close.type = 'button';
-    close.className = 'flex-none -m-1.5 flex h-8 w-8 items-center justify-center rounded-md transition hover:bg-white/20 active:scale-95';
+    close.className = 'flex-none -m-3 flex h-11 w-11 items-center justify-center rounded-md transition hover:bg-white/20 active:scale-95';
     close.setAttribute('aria-label', 'Tutup notifikasi');
     close.innerHTML = svg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>', 'h-4 w-4');
     close.addEventListener('click', function () { remove(el); });

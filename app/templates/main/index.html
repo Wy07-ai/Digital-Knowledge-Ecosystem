@@ -55,7 +55,7 @@
 
   {% if current_user %}
     {# landing_mode: simpan lewat POST /api/settings/global (launcher.js) #}
-    <section class="mt-8 rounded-xl border border-line bg-surface p-4" aria-labelledby="h-landing" data-landing-section>
+    <section class="home-landing rounded-xl border border-line bg-surface p-4" aria-labelledby="h-landing" data-landing-section>
       <h2 id="h-landing" class="text-base font-semibold">Saat membuka DKE
         <span class="ml-1 text-sm font-normal text-muted">(<span data-landing-state>{{ 'aplikasi terakhir' if settings.landing_mode == 'last_module' else 'Beranda' }}</span>)</span></h2>
       <div class="mt-3 flex flex-wrap gap-2" role="group" aria-labelledby="h-landing">

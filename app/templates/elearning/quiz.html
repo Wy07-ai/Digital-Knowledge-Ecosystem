@@ -15,7 +15,7 @@
 
     <header class="mb-5">
       <p class="text-sm font-semibold uppercase tracking-wide el-text">{{ course.title }}</p>
-      <h1 class="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{{ quiz.title }}</h1>
+      <h1 class="mt-1 text-3xl font-bold tracking-tight">{{ quiz.title }}</h1>
       <p class="mt-1 text-sm text-muted">
         {{ total }} soal · nilai minimal lulus {{ quiz.pass_score }}
         {% if summary and summary.attempts %}· percobaan sebelumnya: {{ summary.attempts }}, nilai terbaik {{ summary.best_score }}{% endif %}

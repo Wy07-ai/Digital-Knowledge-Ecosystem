@@ -17,7 +17,7 @@
       {% else %}<span class="badge badge--warning">{{ format_rupiah(course.price) }}</span>{% endif %}
     </div>
     <h2 class="mt-2 text-lg font-bold leading-snug">
-      <a href="{{ url_for('elearning.course_detail', course_id=course.id) }}" class="hover:underline">{{ course.title }}</a>
+      <a href="{{ url_for('elearning.course_detail', course_id=course.id) }}" class="link-tap hover:underline">{{ course.title }}</a>
     </h2>
     {% if course.instructor_name %}<p class="mt-0.5 text-sm text-muted">{{ course.instructor_name }}</p>{% endif %}
     <p class="mt-2 text-sm text-muted">

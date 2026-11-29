@@ -36,7 +36,7 @@
              class="field-input block min-h-[44px] w-full rounded-lg border bg-surface px-3 py-2 text-ink placeholder:text-muted {{ 'border-red-600' if error else 'border-line' }} {{ 'pr-24' if type == 'password' }}">
       {% if type == 'password' %}
         <button type="button" data-toggle-password="p-{{ id }}" aria-pressed="false"
-                class="absolute inset-y-0 right-1 my-1 rounded-md px-3 text-sm font-semibold text-primary transition-transform active:scale-95">Tampilkan</button>
+                class="absolute inset-y-0 right-1 rounded-md px-3 text-sm font-semibold text-primary transition-transform active:scale-95">Tampilkan</button>
       {% endif %}
     {% endif %}
   </div>

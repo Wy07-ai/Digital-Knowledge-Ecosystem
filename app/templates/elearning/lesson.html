@@ -14,7 +14,7 @@
     <article class="el-main" aria-labelledby="judul-materi">
       <header class="mb-4">
         <p class="text-sm font-semibold el-text">Materi {{ position }} dari {{ lessons|length }} · {{ 'Video' if current.content_type == 'video' else 'Bacaan' }}{% if current.duration_min %} · {{ current.duration_min }} mnt{% endif %}</p>
-        <h1 id="judul-materi" class="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{{ current.title }}</h1>
+        <h1 id="judul-materi" class="mt-1 text-3xl font-bold tracking-tight">{{ current.title }}</h1>
       </header>
 
       <div class="mb-6" aria-label="Progres kelas">

@@ -7,7 +7,7 @@
   <header class="flex items-center gap-4">
     {{ avatar(p.initials, 'fm-avatar-lg') }}
     <div class="min-w-0">
-      <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{{ p.name }}</h1>
+      <h1 class="text-3xl font-bold tracking-tight">{{ p.name }}</h1>
       <p class="text-sm text-muted">Profil Forum{% if p.allowed and p.joined %}, bergabung {{ p.joined }}{% endif %}</p>
     </div>
   </header>
