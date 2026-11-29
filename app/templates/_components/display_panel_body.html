@@ -1,0 +1,44 @@
+{# Isi panel Pengaturan Tampilan, dipakai bilah atas (pid='display') dan tombol mengambang (pid='dfab').#}
+{% macro body(pid) -%}
+{% from '_components/_icons.html' import icon %}
+    <p class="display-title">Tampilan</p>
+
+    <div class="display-group" role="radiogroup" aria-labelledby="{{ pid }}-size-label">
+      <p id="{{ pid }}-size-label" class="display-label">Ukuran teks</p>
+      <div class="display-seg display-seg--4">
+        <button type="button" role="radio" aria-checked="false" data-popover-item data-display-size="small"><span class="display-aa display-aa--small" aria-hidden="true">A</span><span>Kecil</span></button>
+        <button type="button" role="radio" aria-checked="false" data-popover-item data-display-size="normal"><span class="display-aa display-aa--normal" aria-hidden="true">A</span><span>Normal</span></button>
+        <button type="button" role="radio" aria-checked="false" data-popover-item data-display-size="large"><span class="display-aa display-aa--large" aria-hidden="true">A</span><span>Besar</span></button>
+        <button type="button" role="radio" aria-checked="false" data-popover-item data-display-size="xlarge"><span class="display-aa display-aa--xlarge" aria-hidden="true">A</span><span>Sangat besar</span></button>
+      </div>
+    </div>
+
+    <div class="display-group" role="radiogroup" aria-labelledby="{{ pid }}-theme-label">
+      <p id="{{ pid }}-theme-label" class="display-label">Tema</p>
+      <div class="display-seg display-seg--3">
+        <button type="button" role="radio" aria-checked="false" data-popover-item data-display-theme="light">{{ icon('sun', 'h-4 w-4') }}<span>Terang</span></button>
+        <button type="button" role="radio" aria-checked="false" data-popover-item data-display-theme="dark">{{ icon('moon', 'h-4 w-4') }}<span>Gelap</span></button>
+        <button type="button" role="radio" aria-checked="false" data-popover-item data-display-theme="system">{{ icon('monitor', 'h-4 w-4') }}<span>Ikuti perangkat</span></button>
+      </div>
+    </div>
+
+    <div class="display-group" role="radiogroup" aria-labelledby="{{ pid }}-density-label">
+      <p id="{{ pid }}-density-label" class="display-label">Kerapatan</p>
+      <div class="display-seg display-seg--2">
+        <button type="button" role="radio" aria-checked="false" data-popover-item data-display-density="comfortable"><span>Nyaman</span></button>
+        <button type="button" role="radio" aria-checked="false" data-popover-item data-display-density="compact"><span>Ringkas</span></button>
+      </div>
+    </div>
+
+    <div class="display-group">
+      <button type="button" role="switch" aria-checked="false" class="display-switch" data-popover-item data-display-motion>
+        <span class="display-switch-text">
+          <span class="display-switch-title">Kurangi animasi</span>
+          <span class="display-switch-hint">Hentikan geser otomatis dan transisi besar.</span>
+        </span>
+        <span class="display-switch-track" aria-hidden="true"><span class="display-switch-thumb"></span></span>
+      </button>
+    </div>
+
+    <button type="button" class="display-reset" data-popover-item data-display-reset>Kembalikan ke bawaan</button>
+{%- endmacro %}
