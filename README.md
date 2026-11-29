@@ -123,7 +123,7 @@ Lencana status (ganti `OWNER/REPO` dengan milik repositori ini):
 ├── package.json, tailwind.config.js, scripts/   # hanya untuk build CSS dan alat bantu teks
 ├── app/
 │   ├── __init__.py         # create_app, registrasi blueprint, hook, context processor
-│   ├── security.py, errors.py, messages.py, navigation.py, utils.py, db.py
+│   ├── security.py, errors.py, messages.py, navigation.py, utils.py, db.py, pwa.py
 │   ├── main/               # Beranda dan API pengaturan global
 │   ├── infosys/ ecommerce/ elearning/ etutorial/ portal/ forum/
 │   ├── templates/          # base.html, _components/, satu folder per aplikasi
@@ -139,7 +139,7 @@ Struktur lengkap beserta fungsi tiap berkas:
 
 | Dokumen | Isi |
 |---------|-----|
-| [`docs/ARSITEKTUR_DAN_KEAMANAN.md`](docs/ARSITEKTUR_DAN_KEAMANAN.md) | Cara kerja inti, konfigurasi lingkungan, cookie sesi dan header keamanan (CSP), pembatas login, halaman galat, fondasi tampilan, build Tailwind offline |
+| [`docs/ARSITEKTUR_DAN_KEAMANAN.md`](docs/ARSITEKTUR_DAN_KEAMANAN.md) | Cara kerja inti, konfigurasi lingkungan, cookie sesi dan header keamanan (CSP), PWA dan mode offline, pencarian FTS5, pembatas login, halaman galat, fondasi tampilan, build Tailwind offline |
 | [`docs/PANDUAN_FITUR_APLIKASI.md`](docs/PANDUAN_FITUR_APLIKASI.md) | Fitur dan rute tiap aplikasi, navigasi 3 level, integrasi lintas modul, admin minimal, database dan akun seed |
 | [`docs/GLOSARIUM_TEKS.md`](docs/GLOSARIUM_TEKS.md) | Panduan gaya teks antarmuka, istilah baku dan istilah terlarang, katalog pesan |
 | [`docs/PERANCANGAN_ANTARMUKA.md`](docs/PERANCANGAN_ANTARMUKA.md) | Perancangan antarmuka (micro-interactions, token visual) |
@@ -154,8 +154,10 @@ Panduan uji manual: [Auth](docs/UJI_MANUAL_AUTH.md) ·
 [E-Tutorial](docs/UJI_MANUAL_ETUTORIAL.md) · [Portal](docs/UJI_MANUAL_PORTAL.md) ·
 [Forum](docs/UJI_MANUAL_FORUM.md) · [Integrasi](docs/UJI_MANUAL_INTEGRASI.md) ·
 [Tema](docs/UJI_MANUAL_TEMA.md) · [Offline](docs/UJI_MANUAL_OFFLINE.md) ·
-[Pencarian](docs/UJI_MANUAL_PENCARIAN.md) ·
-[Navigasi mobile](docs/UJI_MANUAL_NAV_MOBILE.md)
+[Pencarian (FTS5, konten terkait)](docs/UJI_MANUAL_PENCARIAN.md) ·
+[Navigasi mobile](docs/UJI_MANUAL_NAV_MOBILE.md) ·
+[Header mobile](docs/UJI_MANUAL_HEADER_MOBILE.md) ·
+[PWA dan offline](docs/UJI_MANUAL_PWA.md)
 
 Untuk meninjau semua teks tampilan: `python scripts/inventaris_teks.py --cari "kata"` atau
 `python scripts/inventaris_teks.py --csv docs/INVENTARIS_TEKS.csv`.

@@ -1,6 +1,7 @@
 {% extends "forum/layout_forum.html" %}
 {% from "_components/_icons.html" import icon %}
 {% from "forum/_components.html" import avatar, solved_badge, field_error with context %}
+{% from "_components/related_content.html" import related_content %}
 {% block title %}{{ thread.title }}{% endblock %}
 {% block main_class %}max-w-4xl{% endblock %}
 {% block module_content %}
@@ -137,4 +138,6 @@
       </section>
     {% endif %}
   </div>
+
+  {{ related_content(related_items) }}
 {% endblock %}

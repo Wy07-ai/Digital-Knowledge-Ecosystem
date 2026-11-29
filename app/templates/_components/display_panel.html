@@ -3,8 +3,10 @@
    Tombol berstatus memakai aria-checked: role=radio untuk pilihan tunggal, role=switch untuk Kurangi animasi. #}
 {% from '_components/_icons.html' import icon %}
 {% from '_components/display_panel_body.html' import body as display_body %}
-<div class="relative display-wrap" data-popover>
-  <button type="button" class="tb-btn" data-popover-toggle data-display-toggle
+{# Di layar sempit dan Mobile View tombol ini disembunyikan; panelnya dibuka dari Menu lainnya (topbar.html) lewat
+   data-popover-open. data-popover-fallback: tujuan fokus saat panel ditutup bila tombol ini tersembunyi. #}
+<div class="relative display-wrap" data-popover data-popover-fallback="[data-more-toggle]">
+  <button type="button" class="tb-btn dke-hide-mobile" data-popover-toggle data-display-toggle
           aria-haspopup="true" aria-expanded="false" aria-controls="display-panel"
           aria-label="Pengaturan tampilan" title="Pengaturan tampilan">
     {{ icon('text-size') }}

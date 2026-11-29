@@ -116,6 +116,8 @@ memang memakainya.
 | kerapatan | Nyaman atau Ringkas: jarak antar-elemen | Pengaturan tampilan | density, padat |
 | Kurangi animasi | Sakelar yang mematikan geser otomatis dan transisi besar | Pengaturan tampilan | reduce motion |
 | Kembalikan ke bawaan | Tombol yang mengembalikan semua pengaturan tampilan ke nilai awal | Pengaturan tampilan | Reset, Default |
+| Konten terkait | Bagian di bawah halaman kelas, tutorial, artikel, dan topik yang menampilkan konten dari semua aplikasi dengan kata kunci atau kategori yang sama | halaman detail | Rekomendasi, Related, Mungkin Anda suka |
+| Menu lainnya | Tombol tiga titik di bilah atas layar sempit; memuat aksi yang di desktop berupa tombol sendiri (tema, pengaturan tampilan, Mobile, profil, Keluar, Daftar) | bilah atas layar sempit dan Mobile View | overflow menu, menu tiga titik, hamburger |
 | hapus / ubah / simpan | Aksi standar tombol | Semua formulir | delete / edit / save |
 
 ## Istilah terlarang

@@ -19,6 +19,7 @@ import sqlite3
 from flask import abort, current_app, flash, g, redirect, render_template, request, url_for
 
 from ..db import get_db
+from ..search import related_for
 from ..messages import MSG_CHANGE_FAILED
 from ..module_settings import MSG_SAVE_FAILED, get_setting, msg_saved, set_setting
 from ..utils import MSG_CSRF, csrf_valid, is_safe_next, log_activity, login_required, now_iso
@@ -199,7 +200,7 @@ def tutorial(slug, step_no):
         return render_template(
             "etutorial/tutorial.html", page_title=tut["title"], tutorial=tut, steps=[], step=None,
             total=0, current=0, percent=0, bookmarked=_bookmarked(tut), font=get_font_size(),
-            format_minutes=format_minutes,
+            format_minutes=format_minutes, related_items=related_for("tutorial", tut["id"]),
         )
     if step_no < 1 or step_no > total:  # langkah di luar rentang -> langkah terdekat yang ada
         return redirect(url_for("etutorial.tutorial", slug=slug, step_no=max(1, min(step_no, total))))
@@ -219,6 +220,7 @@ def tutorial(slug, step_no):
         bookmarked=_bookmarked(tut),
         font=get_font_size(),
         format_minutes=format_minutes,
+        related_items=related_for("tutorial", tut["id"]),
     )
 
 

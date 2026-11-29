@@ -1,5 +1,6 @@
 {% extends "portal/layout_portal.html" %}
 {% from "portal/_components.html" import cover, meta, card with context %}
+{% from "_components/related_content.html" import related_content %}
 {% block title %}{{ article.title }}{% endblock %}
 {% block module_content %}
   <article class="mx-auto max-w-3xl" aria-labelledby="pt-title">
@@ -35,4 +36,6 @@
       {% endif %}
     </section>
   {% endif %}
+
+  {{ related_content(related_items) }}
 {% endblock %}

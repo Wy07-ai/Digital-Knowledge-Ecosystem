@@ -112,8 +112,11 @@ def table_columns(conn, table):
 def drop_all_tables(conn):
     """Hapus semua tabel (untuk --reset). Tidak menghapus berkas, jadi aman bila Windows mengunci berkas."""
     conn.execute("PRAGMA foreign_keys = OFF")
+    # Tabel virtual (FTS5) dihapus lebih dulu: menghapusnya otomatis menghapus tabel bayangannya (search_index_*),
+    # yang tidak boleh dihapus satu per satu. Trigger ikut hilang bersama tabel induknya.
     names = [r[0] for r in conn.execute(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")]
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' "
+        "ORDER BY (sql LIKE 'CREATE VIRTUAL%') DESC, rowid")]
     for name in names:
         conn.execute(f"DROP TABLE IF EXISTS {name}")
     conn.commit()
@@ -169,6 +172,18 @@ def apply_schema(conn):
             + "\n  - ".join(problems)
             + "\nPerubahan skema harus lewat migrasi di migrations/. Pulihkan dari cadangan, atau jalankan:"
               "  python seed.py --reset   (menghapus data lama lalu membangun ulang)")
+
+
+def run_reindex(conn, out=None):
+    """Perintah --reindex: bangun ulang indeks pencarian FTS5 dari tabel konten. Mengembalikan kode keluar."""
+    out = sys.stdout if out is None else out
+    from app.search import fts_available, rebuild_index   # impor di sini: seed.py tidak butuh Flask untuk mode lain
+    if not fts_available(conn):
+        print("Indeks pencarian belum ada. Jalankan dulu: python seed.py --migrate (butuh SQLite dengan FTS5).", file=sys.stderr)
+        return 1
+    counts = rebuild_index(conn)
+    print("Indeks pencarian dibangun ulang: " + ", ".join(f"{k} {n}" for k, n in counts.items()) + ".", file=out)
+    return 0
 
 
 def run_migrate(conn, out=None):
@@ -1291,10 +1306,24 @@ def scalar(conn, sql, params=()):
     return conn.execute(sql, params).fetchone()[0]
 
 
+def _search_index_matches(conn):
+    """Jumlah baris indeks pencarian per jenis harus sama dengan jumlah konten yang boleh tampil."""
+    if not conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'search_index'").fetchone():
+        return False
+    expected = {
+        "kelas": scalar(conn, "SELECT COUNT(*) FROM courses WHERE is_published = 1"),
+        "produk": scalar(conn, "SELECT COUNT(*) FROM products WHERE is_active = 1"),
+        "tutorial": scalar(conn, "SELECT COUNT(*) FROM tutorials"),
+        "artikel": scalar(conn, "SELECT COUNT(*) FROM articles"),
+        "topik": scalar(conn, "SELECT COUNT(*) FROM threads"),
+    }
+    actual = dict(conn.execute("SELECT kind, COUNT(*) FROM search_index GROUP BY kind"))
+    return all(actual.get(kind, 0) == n for kind, n in expected.items())
+
+
 def run_checks(conn):
     """Pemeriksaan kewajaran data. Mengembalikan jumlah pemeriksaan yang gagal."""
-    tables = {r[0] for r in conn.execute(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")}
+    tables = set(migrate.user_tables(conn))      # tanpa tabel virtual FTS5 dan bayangannya
     checks = [
         ("23 tabel sesuai Blueprint 3.2", tables == set(EXPECTED_TABLES)),
         ("kategori ada untuk 5 modul berkonten",
@@ -1333,6 +1362,7 @@ def run_checks(conn):
         ("pendaftaran dari pesanan merujuk order yang valid",
          scalar(conn, "SELECT COUNT(*) FROM enrollments e WHERE e.source = 'order' AND "
                       "NOT EXISTS (SELECT 1 FROM orders o WHERE o.id = e.order_id)") == 0),
+        ("indeks pencarian (FTS5) sesuai konten yang boleh tampil", _search_index_matches(conn)),
         ("PRAGMA foreign_key_check bersih", len(conn.execute("PRAGMA foreign_key_check").fetchall()) == 0),
         ("PRAGMA integrity_check = ok", scalar(conn, "PRAGMA integrity_check") == "ok"),
     ]
@@ -1413,15 +1443,17 @@ def main(argv=None):
                       help="hapus semua tabel lalu bangun ulang dari nol (SEMUA DATA LAMA HILANG)")
     mode.add_argument("--migrate", action="store_true",
                       help="naikkan skema database ke versi terbaru tanpa menghapus data, lalu selesai (tanpa seed)")
+    mode.add_argument("--reindex", action="store_true",
+                      help="bangun ulang indeks pencarian FTS5 dari konten yang ada, lalu selesai (tanpa seed)")
     args = parser.parse_args(argv)
 
     os.makedirs(os.path.dirname(os.path.abspath(args.db)), exist_ok=True)
     existed = os.path.exists(args.db)
     conn = sqlite3.connect(args.db)
     conn.execute("PRAGMA foreign_keys = ON")
-    if args.migrate:
+    if args.migrate or args.reindex:
         try:
-            return run_migrate(conn)
+            return run_migrate(conn) if args.migrate else run_reindex(conn)
         finally:
             conn.close()
     try:

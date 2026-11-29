@@ -18,6 +18,7 @@
       data-member="{{ '1' if current_user else '0' }}"
       data-settings-url="{{ url_for('main.update_global_settings') }}"
       data-notif-url="{{ url_for('main.read_notifications') }}"
+      data-sw-url="{{ url_for('main.service_worker') }}"
       data-pref-size="{{ settings.text_size if settings.text_size in ('small', 'normal', 'large', 'xlarge') else '' }}"
       data-pref-density="{{ settings.density if settings.density in ('comfortable', 'compact') else '' }}"
       data-pref-motion="{{ ('1' if settings.reduce_motion else '0') if settings.reduce_motion in (0, 1) else '' }}">
@@ -25,7 +26,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#132755">
   <title>{% block title %}Beranda{% endblock %} · DKE</title>
+
+  {# PWA (app/pwa.py): manifest, ikon, dan penanda aplikasi layar utama. Service worker didaftarkan oleh js/pwa.js. #}
+  <link rel="manifest" href="{{ url_for('main.web_manifest') }}">
+  <link rel="icon" href="{{ url_for('static', filename='img/pwa/icon.svg') }}" type="image/svg+xml">
+  <link rel="icon" href="{{ url_for('static', filename='img/pwa/favicon-32.png') }}" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/pwa/apple-touch-icon.png') }}">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="DKE">
 
   {# 1. Skrip anti-kedip: tema, tampilan, ukuran teks, kerapatan, dan kurangi animasi diterapkan SINKRON
         sebelum stylesheet dan body (berkas statis, bukan skrip inline, jadi CSP tanpa nonce). Tanpa defer. #}
@@ -47,6 +58,7 @@
   <script defer src="{{ url_for('static', filename='js/switcher.js') }}"></script>
   <script defer src="{{ url_for('static', filename='js/app.js') }}"></script>
   <script defer src="{{ url_for('static', filename='js/search.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='js/pwa.js') }}"></script>
   {% if current_user %}<script defer src="{{ url_for('static', filename='js/notif.js') }}"></script>{% endif %}
 </head>
 <body class="flex min-h-screen flex-col bg-page font-sans text-ink antialiased"
@@ -55,6 +67,9 @@
   <a href="#konten" class="skip-link">Lewati ke konten utama</a>
 
   {% include '_components/topbar.html' %}
+
+  {# Muncul hanya saat peramban offline (js/pwa.js). Tanpa JavaScript tetap tersembunyi. #}
+  <p id="offline-banner" class="offline-banner" role="status" hidden>Sedang offline. Halaman yang belum tersimpan belum bisa dibuka.</p>
 
   <main id="konten" class="page-enter mx-auto w-full flex-1 px-4 py-6 {% block main_class %}max-w-6xl{% endblock %}">
     {# Navigasi level 1 dan 2: tombol Kembali + breadcrumb dari hierarki (app/navigation.py).

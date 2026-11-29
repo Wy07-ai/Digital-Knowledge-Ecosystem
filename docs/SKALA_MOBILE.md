@@ -19,3 +19,11 @@ mandiri memakai `.link-tap`, lencana dan nama penulis memperluas area sentuh lew
 
 Aturan kerja: jangan menulis `text-[13px]` atau `font-size` literal untuk peran di atas; ubah token. Dijaga
 `tests/test_skala_mobile.py`. Pemeriksaan di peramban pada 320/360/390/414 px: `scripts/audit_mobile.py`.
+
+## Bilah atas di layar sempit
+
+Nama halaman di bilah atas tampil utuh pada 320-414 px (sebelumnya disembunyikan di bawah 640 px karena terpotong menjadi "Be...").
+Ruangnya dibebaskan dengan memindahkan aksi yang jarang dipakai ke **Menu lainnya** dan menyembunyikan label sekunder (teks "DKE" dan ikon
+aplikasi aktif di bawah 480 px; ikon Beranda di bawah 360 px). Nama halaman boleh dua baris pada batas kata. Tombol Masuk, Cari, Keranjang,
+lonceng, dan Menu lainnya tetap >= 44 x 44 px. Aturan: `custom.css` bagian 17a; tes: `tests/test_topbar_mobile.py`; uji manual:
+`docs/UJI_MANUAL_HEADER_MOBILE.md`.

@@ -12,6 +12,8 @@ CSS Tailwind offline. Ringkasan cepat ada di [`README.md`](../README.md); rincia
 - [Cara kerja inti](#cara-kerja-inti)
 - [Catatan skema](#catatan-skema)
 - [Cookie sesi dan header keamanan](#cookie-sesi-dan-header-keamanan-appsecuritypy)
+- [Pencarian terpadu (FTS5)](#pencarian-terpadu-fts5-appsearchpy)
+- [PWA dan mode offline](#pwa-dan-mode-offline-apppwapy)
 - [Pembatas percobaan login](#pembatas-percobaan-login-appinfosysthrottlepy)
 - [Halaman galat](#halaman-galat-blueprint-55)
 - [Istilah dan teks antarmuka](#istilah-dan-teks-antarmuka)
@@ -64,6 +66,8 @@ dke/
     ├── __init__.py         # create_app (+ cek SECRET_KEY), MODULES, registrasi blueprint, hook, context processor
     ├── db.py               # get_db, close_db, init_app
     ├── security.py         # cookie sesi, ProxyFix opsional, header keamanan + CSP (nonce)
+    ├── pwa.py              # manifest, versi cache, penanda X-DKE-Cacheable (PWA dan mode offline)
+    ├── search.py           # pencarian terpadu FTS5 + konten terkait (cadangan LIKE)
     ├── messages.py         # satu sumber kalimat pesan bersama (MSG_*), dipakai Python dan dicek terhadap JS
     ├── utils.py            # login_required, log_activity, notify, slugify
     ├── main/               # Beranda, API pengaturan global (api.py), halaman uji
@@ -74,13 +78,15 @@ dke/
     ├── templates/
     │   ├── base.html       # tailwind.css lokal, tema anti-kedip, Top-Bar sticky, toast-root
     │   ├── _components/    # topbar, breadcrumb, module_grid, module_card, empty_state, _icons
-    │   ├── main/
+    │   ├── main/           # Beranda, pencarian, offline.html
+    │   ├── pwa/sw.js       # service worker (dirender server; versi cache otomatis)
     │   └── <modul>/        # layout_<modul>.html + halaman modul
     └── static/
         ├── css/custom.css  # token Light/Dark, keyframes, Mobile View, reduced-motion
         ├── css/tailwind.css      # HASIL BUILD (di-commit; jangan diedit tangan)
         ├── css/tailwind.src.css  # sumber build: @font-face Inter + @tailwind
         ├── fonts/          # Inter latin 400/500/600/700 (woff2)
+        ├── img/pwa/        # ikon PWA (SVG sumber + PNG)
         └── js/             # theme.js toast.js switcher.js app.js elearning.js quiz.js ...
 ```
 
@@ -116,12 +122,98 @@ karena Blueprint hanya mendefinisikan kolom `message`.
 - CSP mengizinkan hanya sumber yang dipakai: skrip dari berkas sendiri + skrip inline ber-`nonce` (hanya skrip tema
   anti-kedip), stylesheet dan font dari berkas sendiri (Tailwind dan Inter lokal, **tanpa CDN**), iframe YouTube
   (`youtube-nocookie.com`) dan Vimeo, gambar `https:`/`data:`, `connect-src 'self'`, `object-src 'none'`,
-  `frame-ancestors 'none'`.
+  `frame-ancestors 'none'`, serta `worker-src 'self'` dan `manifest-src 'self'` untuk PWA (lihat bagian PWA di bawah).
 - **Skrip inline wajib memakai nonce**: tulis `<script nonce="{{ csp_nonce() }}">`. Nonce dibuat baru tiap permintaan.
   Atribut event (`onclick=...`) dan URL `javascript:` akan diblokir; pasang handler lewat berkas JS.
 - `style-src` masih memuat `'unsafe-inline'`, kini hanya karena beberapa templat memakai `style="width: N%"`
   (bukan lagi karena Tailwind). Menghapusnya butuh mengganti atribut `style` itu dengan kelas/variabel CSS.
 - Tes: `python -m unittest tests.test_security`.
+
+## Pencarian terpadu (FTS5) (`app/search.py`)
+
+Satu jalur pencarian (`/cari`, dari ikon header dan tab Cari) untuk kelas, produk, tutorial, artikel, dan topik Forum, plus bagian
+**Konten terkait** di halaman detail. Mesinnya SQLite FTS5 di berkas database yang sama: tanpa layanan luar, tanpa CDN, dan tetap bekerja
+di jaringan tertutup. (Pencarian dijalankan server; di mode PWA offline perangkat yang terputus dari server tidak bisa mencari, lihat batasan di bagian PWA.)
+
+| Bagian | Isi |
+|--------|-----|
+| `search_index` (`schema.sql`, `migrations/004_pencarian_fts5.sql`) | Tabel virtual FTS5: kolom `title` dan `body` terindeks, `kind` dan `ref_id` tersimpan. `rowid = id * 8 + kode jenis` (kelas 1, produk 2, tutorial 3, artikel 4, topik 5). Tokenizer `unicode61 remove_diacritics 2`, indeks awalan 2 dan 3 huruf |
+| Trigger `trg_search_<tabel>_{ai,au,ad}` | Menjaga indeks otomatis pada INSERT/UPDATE/DELETE. UPDATE hanya memantau kolom yang diindeks (`UPDATE OF ...`), jadi penghitung `views`, `updated_at`, dan sejenisnya tidak menulis ulang indeks. `INSERT OR REPLACE` membuatnya tahan ulang |
+| `query_terms` / `fts_query` | Menyusun teks `MATCH` aman dari kata kunci pengguna |
+| `search_all` | Satu kueri hitung dan satu kueri ambil per jenis; menggabungkan ulang ke tabel asli (alias `t`) dengan penyaring visibilitas |
+| `related_content` / `related_for` | Konten terkait lintas aplikasi (kata kunci judul + kategori) |
+| `rebuild_index`, `python seed.py --reindex` | Membangun ulang seluruh indeks dari tabel asli |
+
+**Aturan visibilitas (satu sumber: `INDEXED_KINDS` di `app/search.py`; dijaga `tests/test_search_fts.py`)**
+
+| Jenis | Boleh tampil bila | Yang diindeks |
+|-------|-------------------|----------------|
+| Kelas | `is_published = 1` | judul, deskripsi |
+| Produk | `is_active = 1` | nama, deskripsi |
+| Tutorial, artikel, topik | selalu (tabelnya tidak punya kolom status) | judul + ringkasan / kutipan / isi topik |
+
+Aturan itu dipakai **dua kali**: trigger hanya mengindeks baris yang boleh tampil, dan setiap kueri (hasil, jumlah, konten terkait) memeriksa
+ulang di tabel asli. Jadi konten yang disembunyikan tidak bocor walau indeks basi atau diubah lewat jalur lain. Tidak pernah diindeks: isi pelajaran
+(milik peserta kelas), soal kuis dan kunci jawabannya, langkah tutorial, isi artikel, balasan Forum, serta semua data akun, keranjang, dan pesanan.
+Hasil sama untuk Tamu dan Member. Bila ada kolom status baru (mis. `is_published` di artikel), ubah `visible` di `INDEXED_KINDS` **dan** syarat
+`WHERE` pada trigger di `schema.sql` dan migrasi baru.
+
+**Pencegahan injeksi.** (1) Semua nilai lewat parameter `?`; nama tabel dan kolom adalah konstanta kode. (2) Masukan pengguna tidak langsung ke
+`MATCH` (sintaks FTS5 punya operator `AND/OR/NOT`, `NEAR`, `kolom:`, `*`, kutip, dan kurung): hanya huruf/angka yang diambil (maks. 8 kata) dan tiap kata
+dikutip, sehingga operator menjadi kata biasa, tanpa galat sintaks maupun penyalahgunaan filter kolom. (3) Hasil dicetak lewat autoescape Jinja.
+Dijaga `QuerySecurityTest` (muatan SQL/FTS, kanari parameter, tabel tetap utuh).
+
+**Migrasi dan cadangan.** Versi skema 4 (`PRAGMA user_version`). `migrate.py` kini membandingkan trigger juga (`schema_signature`), dan tabel
+virtual beserta tabel bayangannya tidak dihitung sebagai tabel aplikasi (`user_tables`). Bila SQLite tidak mendukung FTS5, migrasi 004 dibatalkan dengan
+pesan jelas dan pencarian tetap berjalan lewat cadangan LIKE (`SEARCHERS`); konten terkait dilewati. Perubahan perilaku dari LIKE: pencarian kini
+per kata/awalan (bukan substring) dan tanda baca diabaikan.
+
+## PWA dan mode offline (`app/pwa.py`)
+
+DKE bisa dipasang ke layar utama (ponsel dan desktop) dan membuka Beranda serta aset statis tanpa internet. Tetap **tanpa CDN**:
+semua berkas dilayani dari situs sendiri.
+
+| Berkas | Fungsi |
+|--------|--------|
+| `/manifest.webmanifest` (`main.web_manifest`) | Nama, `display: standalone`, warna tema, ikon 192/512 dan maskable, pintasan Cari dan Daftar aplikasi |
+| `/sw.js` (`main.service_worker`, templat `app/templates/pwa/sw.js`) | Service worker. Dilayani dari akar agar cakupannya seluruh situs; `Cache-Control: no-cache` supaya pembaruan terdeteksi |
+| `/offline` (`main.offline`, `main/offline.html`) | Halaman cadangan "Sedang offline": berdiri sendiri, tanpa bilah atas dan tanpa data akun |
+| `static/js/pwa.js` | Mendaftarkan service worker (hanya HTTPS atau localhost), banner offline, tombol "Coba lagi" |
+| `static/img/pwa/` | Ikon (SVG sumber + PNG hasil `scripts/gen_pwa_icons.py`, di-commit) |
+
+**Apa yang disimpan service worker (hanya dua hal)**
+
+1. Berkas statis publik di `/static/` (CSS, font, JS, ikon): cache-first. Daftar awalnya dibuat otomatis dari folder `css`, `fonts`, `js`, `img/pwa`.
+   Nama cache memuat versi dari ukuran dan waktu ubah berkas; saat berkas berubah, `sw.js` ikut berubah, cache lama dibuang (`activate`).
+2. Salinan **Beranda (`/`) dan `/offline` versi tamu**.
+
+**Apa yang tidak pernah disimpan**: halaman lain (Akun Saya, keranjang, pembayaran, pesanan, Forum, dst.), semua permintaan selain GET,
+semua `/api/`, dan semua permintaan ke asal lain. Cara kerjanya berlapis, jadi satu kelalaian tidak cukup untuk membocorkan data akun:
+
+- **Daftar putih**: kode service worker hanya memanggil `cache.put` di dua tempat (berkas `/static/`, dan salinan tamu). Navigasi biasa tidak pernah disalin.
+- **Salinan tamu diambil tanpa cookie**: `fetch('/', {credentials: 'omit'})`. Tanpa cookie sesi server hanya bisa menjawab sebagai tamu. Respons
+  Beranda yang sedang dibuka Member langsung diteruskan ke halaman, tidak disalin.
+- **Penanda server**: respons diberi `X-DKE-Cacheable: 1` hanya bila metodenya GET, statusnya 200, tidak ada pengguna masuk, **dan** permintaan tidak
+  membawa cookie sesi (`app/pwa.py`, `init_pwa`). Service worker menolak menyimpan respons tanpa penanda itu. Hanya `main.index` dan `main.offline` yang bisa ditandai.
+- Akibatnya, **Member yang membuka Beranda saat offline melihat salinan tamu** (tanpa nama atau data akun), dengan banner "Sedang offline". Rute lain menampilkan `/offline`.
+- `/sw.js`, `/manifest.webmanifest`, dan `/offline` tidak memuat pengguna (`NO_USER_ENDPOINTS` di `app/pwa.py`): tidak ada kueri akun dan tidak ada cookie baru.
+
+**Aturan CSP (tidak dilonggarkan)** - nilai di `app/security.py` (`build_csp`):
+
+| Direktif | Nilai | Catatan |
+|----------|-------|---------|
+| `script-src` | `'self' 'nonce-...'` | Tetap tanpa `'unsafe-inline'` dan `'unsafe-eval'`. `pwa.js` dan `sw.js` adalah berkas sendiri |
+| `worker-src` | `'self'` | **Baru**, eksplisit: hanya `/sw.js` dari situs ini yang boleh jadi worker |
+| `manifest-src` | `'self'` | **Baru**, eksplisit: hanya `/manifest.webmanifest` dari situs ini |
+| `connect-src` | `'self'` | Tidak berubah. Service worker menerima CSP dari respons `/sw.js`, jadi ia hanya boleh mengambil berkas dari situs ini |
+| `default-src`, `frame-ancestors`, `object-src`, `base-uri`, `form-action` | tidak berubah | |
+
+Dua direktif baru sebenarnya sudah tercakup `default-src 'self'`; ditulis eksplisit supaya niatnya jelas dan tidak ikut melebar bila `default-src` diubah.
+Tidak ada skrip inline baru (halaman `/offline` pun memakai berkas `pwa.js`). Dijaga `tests/test_pwa.py` (kelas `CspTest`).
+
+**Batasan yang disengaja**: halaman selain Beranda tidak disimpan (lingkup awal), jadi "halaman yang pernah dibuka" belum tersedia offline selain Beranda.
+Pencarian (`/cari`, mesin FTS5 di server) dan `GET` lain tetap membutuhkan server; tanpa sambungan ke server, `/cari` menampilkan halaman "Sedang offline". Service worker hanya aktif di `https://` atau `localhost`/`127.0.0.1`.
+Tes: `python -m unittest tests.test_pwa`; uji manual: [`UJI_MANUAL_PWA.md`](UJI_MANUAL_PWA.md).
 
 ## Pembatas percobaan login (`app/infosys/throttle.py`)
 

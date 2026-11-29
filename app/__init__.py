@@ -8,6 +8,7 @@ from flask import Flask, abort, g, request, session
 from . import db
 from .errors import register_error_handlers
 from .navigation import build_nav
+from .pwa import NO_USER_ENDPOINTS, init_pwa
 from .security import default_security_config, init_security
 from .utils import csrf_token, current_login_url, notification_summary, safe_url_for
 
@@ -90,6 +91,7 @@ def create_app(test_config=None):
     _register_hooks(app)
     register_error_handlers(app)
     init_security(app)
+    init_pwa(app)
     return app
 
 
@@ -126,7 +128,7 @@ def _register_hooks(app):
         """Isi g.user dan g.settings untuk setiap permintaan."""
         g.user = None
         g.settings = dict(DEFAULT_SETTINGS)
-        if request.endpoint == "static":
+        if request.endpoint in NO_USER_ENDPOINTS:   # berkas statis, manifest, sw.js, /offline: tanpa pengguna/sesi
             return
         user_id = session.get("user_id")
         if user_id is None:  # Guest: cukup pengaturan bawaan

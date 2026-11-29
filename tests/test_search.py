@@ -216,11 +216,14 @@ class LiteralWildcardTest(SearchCase):
         links = self.result_links(self.html("/cari?q=snake_case"))
         self.assertEqual(links, ["/elearning/kelas/1"])
 
-    def test_garis_miring_terbalik_dicari_sebagai_teks_biasa(self):
+    def test_garis_miring_terbalik_tidak_menimbulkan_galat_dan_diperlakukan_sebagai_tanda_baca(self):
+        """Pencarian FTS5 per kata: `\\` dan `:` memisahkan kata (bukan wildcard, bukan sintaks), jadi "C:\\data" mencari
+        kata "c" dan "data". Judul tanpa garis miring ("C:data") ikut cocok. Sebelum FTS5 (LIKE) hanya yang persis."""
         self.course(1, title="Path C:\\data\\file")
         self.course(2, title="Path C:data")
+        self.course(3, title="Path D:lain")
         links = self.result_links(self.html("/cari?q=C:%5Cdata"))
-        self.assertEqual(links, ["/elearning/kelas/1"])
+        self.assertEqual(sorted(links), ["/elearning/kelas/1", "/elearning/kelas/2"])
 
     def test_hanya_wildcard_tidak_mencocokkan_semuanya(self):
         self.course(1, title="Kelas Apa Saja")

@@ -1,7 +1,8 @@
-from flask import abort, current_app, flash, g, redirect, render_template, request, session, url_for
+from flask import abort, current_app, flash, g, jsonify, make_response, redirect, render_template, request, session, url_for
 
 from .. import LANDED_KEY, MODULES
 from ..db import get_db
+from ..pwa import build_manifest, sw_context
 from ..search import KIND_BY_KEY, KINDS, MIN_QUERY_CHARS, normalize_query, search_all
 from . import bp
 from .launcher import HERO_INTERVAL_MS, build_widgets, hero_slides, resume_target
@@ -85,6 +86,32 @@ def search():
         search_query=q,                    # mengisi kolom pencarian di bilah atas
         search_autofocus=(state == "kosong"),
     )
+
+
+# --------------------------------------------------------------------------
+# PWA: manifest, service worker (di akar agar cakupannya seluruh situs), dan halaman cadangan offline.
+# Logika dan aturan keamanan: app/pwa.py dan app/templates/pwa/sw.js.
+# --------------------------------------------------------------------------
+@bp.route("/manifest.webmanifest")
+def web_manifest():
+    response = jsonify(build_manifest())
+    response.mimetype = "application/manifest+json"
+    response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
+@bp.route("/sw.js")
+def service_worker():
+    response = make_response(render_template("pwa/sw.js", **sw_context(current_app)))
+    response.mimetype = "text/javascript"
+    response.headers["Cache-Control"] = "no-cache"          # peramban selalu memeriksa pembaruan skrip ini
+    response.headers["Service-Worker-Allowed"] = "/"
+    return response
+
+
+@bp.route("/offline")
+def offline():
+    return render_template("main/offline.html")
 
 
 # --------------------------------------------------------------------------
