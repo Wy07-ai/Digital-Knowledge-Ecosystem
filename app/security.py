@@ -65,6 +65,10 @@ def build_csp(nonce):
                    (bukan lagi karena Tailwind: CSS-nya kini berkas statis).
     - font-src   : hanya berkas sendiri (Inter lokal).
     - img-src    : gambar produk/avatar/sampul dapat berasal dari URL https mana pun (tersimpan di database).
+    - worker-src : hanya /sw.js milik sendiri (PWA). manifest-src : hanya /manifest.webmanifest milik sendiri.
+                   Keduanya sebenarnya sudah tercakup default-src 'self'; ditulis eksplisit agar niatnya jelas dan
+                   tidak ikut melebar bila default-src suatu hari diubah. connect-src tetap 'self': service worker
+                   hanya mengambil berkas dari situs ini.
     """
     frames = " ".join(VIDEO_FRAME_HOSTS)
     directives = [
@@ -76,6 +80,8 @@ def build_csp(nonce):
         "media-src 'self' https:",
         f"frame-src {frames}",
         "connect-src 'self'",
+        "manifest-src 'self'",
+        "worker-src 'self'",
         "object-src 'none'",
         "base-uri 'self'",
         "form-action 'self'",

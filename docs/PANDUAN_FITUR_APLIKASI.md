@@ -254,17 +254,27 @@ dan cocok untuk mobile. Modal pencarian cepat bisa menjadi issue lanjutan.
 |-----|--------|--------|
 | `/cari?q=&jenis=` | GET | Mencari kelas, produk, tutorial, artikel, dan topik Forum. `jenis` = `kelas`, `produk`, `tutorial`, `artikel`, atau `topik` (opsional) |
 
-- **Kode:** rute `main.search` di `app/main/routes.py`; kueri per aplikasi di `app/search.py` (`search_courses`, `search_products`,
-  `search_tutorials`, `search_articles`, `search_threads`); templat `main/search.html`; pemicu di bilah atas
+- **Kode:** rute `main.search` di `app/main/routes.py`; mesin di `app/search.py` (FTS5: `search_all`, `query_terms`, `fts_query`,
+  `rebuild_index`, `related_content`; cadangan LIKE: `search_courses`, `search_products`, `search_tutorials`, `search_articles`,
+  `search_threads`); indeks dan trigger di `schema.sql` + `migrations/004_pencarian_fts5.sql`; templat `main/search.html`; pemicu di bilah atas
   `_components/search_trigger.html` (di-include dari `topbar.html`); pintasan keyboard `static/js/search.js`.
 - **Sumber data:** kelas (`title`, `description`, hanya `is_published = 1`), produk (`name`, `description`, hanya `is_active = 1`),
   tutorial (`title`, `summary`), artikel (`title`, `excerpt`), topik Forum (`title`, `body`). Tabel `tutorials`, `articles`, dan
   `threads` belum punya kolom status terbit, jadi semua barisnya publik. Hanya data publik yang dicari; tidak ada email atau data akun.
+- **Mesin:** SQLite FTS5, satu tabel virtual `search_index` untuk lima jenis konten, dijaga trigger (tanpa kode tambahan di tiap rute
+  yang mengubah data). Lokal di berkas database yang sama, jadi tetap bekerja tanpa internet. Database lama: `python seed.py --migrate`;
+  pemulihan indeks: `python seed.py --reindex`. Bila indeks belum ada (database v3 atau SQLite tanpa FTS5), pencarian otomatis memakai cadangan LIKE.
 - **Kata kunci:** `strip`, maksimal 100 karakter, minimal 2 karakter. Kosong, hanya spasi, atau terlalu pendek menampilkan
-  `empty_state()` tanpa mencari.
-- **Keamanan:** kueri berparameter (`LIKE ? ESCAPE '\'`); karakter `%`, `_`, dan `\` di-escape sehingga dicari sebagai teks biasa
-  (pola yang sama dengan `?q=` di katalog E-Commerce). Tidak ada `|safe`: judul dan cuplikan dipecah di Python menjadi potongan teks
+  `empty_state()` tanpa mencari. Dicocokkan **per kata**: semua kata harus ada (judul atau isi), tanpa membedakan huruf besar/kecil
+  dan aksen, kata terakhir yang diketik dianggap awalan ("pyth" menemukan "Python"), tanda baca diabaikan, maksimal 8 kata. Urutan: bm25
+  dengan bobot judul 10x isi.
+- **Keamanan:** semua nilai lewat parameter (`?`). Kata kunci tidak pernah diteruskan mentah ke `MATCH`: `query_terms` hanya mengambil
+  huruf dan angka lalu `fts_query` mengutip tiap kata, jadi `OR`, `NOT`, `NEAR`, `kolom:`, `*`, kutip, dan kurung hanyalah kata biasa (tidak
+  ada galat sintaks maupun suntikan operator). Tidak ada `|safe`: judul dan cuplikan dipecah di Python menjadi potongan teks
   biasa (`highlight_parts`), lalu dicetak lewat autoescape Jinja dengan `<mark>` hanya untuk potongan yang cocok.
+- **Hak tampil:** hanya kelas terbit dan produk aktif yang diindeks (trigger) dan setiap kueri memeriksa ulang status di tabel asli
+  (pertahanan berlapis, mis. bila indeks basi). Tidak diindeks: isi pelajaran, soal kuis dan jawabannya, langkah tutorial, isi artikel,
+  balasan, dan data akun.
 - **Hasil:** dikelompokkan per aplikasi dengan label dan aksen aplikasi (Kelas, Produk, Tutorial, Artikel, dan **Topik** untuk Forum),
   judul cocok diurutkan lebih dulu, lalu yang terbaru. Maksimal 5 hasil per jenis; ada tautan "Lihat semua N hasil" yang membuka
   `?jenis=` (maksimal 20 hasil). Jumlah di chip filter selalu jumlah sebenarnya. `jenis` tak dikenal diabaikan dengan catatan
@@ -278,7 +288,14 @@ dan cocok untuk mobile. Modal pencarian cepat bisa menjadi issue lanjutan.
   media query dan `html[data-view='mobile']`, karena kelas `md:` Tailwind tidak mengikuti Mobile View). Halaman `/cari` juga punya kolom
   sendiri untuk mobile. Saat kata kunci kosong, kolom mendapat `autofocus`. Tombol `/` memindahkan fokus ke kolom desktop
   (`search.js`, tidak wajib).
-- Uji: `python -m unittest tests.test_search`; uji manual: [`UJI_MANUAL_PENCARIAN.md`](UJI_MANUAL_PENCARIAN.md).
+- **Konten terkait** (`_components/related_content.html`, `related_for()` di `app/search.py`): bagian di halaman kelas, tutorial, artikel, dan
+  topik yang menampilkan konten dari SEMUA aplikasi dengan kata kunci judul atau kategori yang sama. Kata kunci diambil dari judul dan nama
+  kategori (kata umum dibuang); diurutkan menurut jumlah kata kunci sama, lalu kategori sama, lalu bm25; maksimal 6 item dan 2 per jenis;
+  dilengkapi konten sekategori bila kurang. Konten itu sendiri dan konten yang tidak boleh tampil tidak pernah ikut. Bagian disembunyikan bila
+  kosong. Kegagalan database di sini tidak menjatuhkan halaman.
+- **Satu jalur pencarian:** ikon kaca pembesar di bilah atas (layar sempit; kolom di desktop) dan tab **Cari** di bilah navigasi bawah
+  sama-sama menuju `/cari`.
+- Uji: `python -m unittest tests.test_search tests.test_search_fts`; uji manual: [`UJI_MANUAL_PENCARIAN.md`](UJI_MANUAL_PENCARIAN.md).
 
 **Navigasi 3 level** (Blueprint 5.2)
 
@@ -309,6 +326,14 @@ dengan empat menu (ikon dan label terlihat, tiap target minimal 44 x 44 px). Kom
   `scroll-padding-bottom`, dan `#toast-root` dipindah ke atas bilah. Tersembunyi saat cetak; warna hanya dari token tema (Terang dan Gelap).
 - **Halaman galat** mewarisi `base.html`, jadi bilah ikut tampil (tanpa menu aktif).
 - Uji: `python -m unittest tests.test_bottom_nav`; uji manual: [`UJI_MANUAL_NAV_MOBILE.md`](UJI_MANUAL_NAV_MOBILE.md).
+- **PWA**: DKE bisa dipasang ke layar utama (`/manifest.webmanifest`, `/sw.js`) dan Beranda serta aset statis terbuka tanpa internet; rute lain menampilkan
+  `/offline` ("Sedang offline"). Data akun dan transaksi tidak pernah disimpan. Rincian: `ARSITEKTUR_DAN_KEAMANAN.md`, uji: `UJI_MANUAL_PWA.md`.
+- **Bilah atas di layar sempit** (`custom.css` bagian 17a, `_components/topbar.html`): nama halaman diprioritaskan agar tampil utuh pada 320-414 px.
+  Isi bilah: ikon Beranda, nama halaman, Cari, Keranjang (hanya di E-Commerce), lonceng (Member) atau Masuk (Guest), dan **Menu lainnya**.
+  Daftar aplikasi, tema, Pengaturan tampilan, tombol Mobile, Daftar, profil, dan Keluar pindah ke Menu lainnya (`#more-panel`); panel Pengaturan
+  tampilan dibuka dari sana lewat `data-popover-open`, tanpa menggandakan isinya. Nama halaman boleh dua baris (pada batas kata; "E-Commerce" tidak
+  patah di tanda hubung) dan baru diberi elipsis bila lebih dari dua baris. Di bawah 360 px ikon Beranda di bilah atas disembunyikan karena tab
+  Beranda ada di bilah bawah. Uji: `python -m unittest tests.test_topbar_mobile`; uji manual: [`UJI_MANUAL_HEADER_MOBILE.md`](UJI_MANUAL_HEADER_MOBILE.md).
 
 Breadcrumb dan Kembali tampil **otomatis** di atas konten (`{% block page_nav %}` di `base.html`) untuk
 setiap halaman yang terdaftar di `app/navigation.py`. Contoh menambah halaman bersarang:
@@ -340,6 +365,7 @@ Contoh langsung 3 jenjang (E-Learning > judul kelas > Materi N): http://127.0.0.
 python seed.py            # aman dijalankan ulang: tidak menggandakan data, tidak menimpa kata sandi
 python seed.py --reset    # hapus semua tabel lalu bangun ulang dari nol (data lama hilang)
 python seed.py --migrate  # naikkan skema database lama ke versi terbaru (data dipertahankan; tanpa seed)
+python seed.py --reindex  # bangun ulang indeks pencarian FTS5 dari konten yang ada (tanpa seed)
 ```
 
 Versi skema ada di `PRAGMA user_version`; langkah migrasi di folder `migrations/` (`001_baseline.sql` = skema awal),

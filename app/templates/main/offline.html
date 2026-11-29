@@ -1,0 +1,31 @@
+<!doctype html>
+{#
+  Halaman cadangan "Sedang offline" (GET /offline). Disimpan service worker (app/templates/pwa/sw.js) dan tampil
+  untuk halaman yang belum tersimpan di perangkat. Sengaja berdiri sendiri (tanpa bilah atas): salinannya diambil tanpa
+  cookie, jadi tidak boleh memuat data akun, dan bilah atas akan menampilkan "Masuk" kepada Member yang sebenarnya sudah masuk.
+#}
+{% from '_components/empty_state.html' import empty_state %}
+<html lang="id" data-theme="system" data-view="desktop" data-member="0">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#132755">
+  <title>Sedang offline · DKE</title>
+  <script src="{{ url_for('static', filename='js/prefs-init.js') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/custom.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/tailwind.css') }}">
+  <link rel="icon" href="{{ url_for('static', filename='img/pwa/favicon-32.png') }}" sizes="32x32" type="image/png">
+  <script defer src="{{ url_for('static', filename='js/pwa.js') }}"></script>
+</head>
+<body class="flex min-h-screen flex-col bg-page font-sans text-ink antialiased" data-app-key="launcher" data-offline-page>
+  <main id="konten" class="mx-auto w-full max-w-md flex-1 px-4 py-10">
+    {{ empty_state('Sedang offline',
+                   'Halaman ini belum tersimpan di perangkat, jadi sambungkan ke internet lalu coba lagi.',
+                   'Buka Beranda', url_for('main.index'), 'wifi-off') }}
+    <p class="text-center">
+      <button type="button" class="btn btn-secondary" data-reload>Coba lagi</button>
+    </p>
+  </main>
+</body>
+</html>

@@ -1,6 +1,7 @@
 berkas,baris,jenis,teks
-app\templates\base.html,24,html-teks,Beranda · DKE
-app\templates\base.html,65,html-teks,Lewati ke konten utama
+app\templates\base.html,30,html-teks,Beranda · DKE
+app\templates\base.html,67,html-teks,Lewati ke konten utama
+app\templates\base.html,72,html-teks,Sedang offline. Halaman yang belum tersimpan belum bisa dibuka.
 app\templates\_components\bottom_nav.html,5,html-atribut,Navigasi bawah
 app\templates\_components\bottom_nav.html,10,html-teks,Beranda
 app\templates\_components\bottom_nav.html,16,html-teks,Aplikasi
@@ -11,39 +12,78 @@ app\templates\_components\breadcrumb.html,24,html-atribut,Tampilkan jenjang sebe
 app\templates\_components\breadcrumb.html,52,html-atribut,Kembali
 app\templates\_components\breadcrumb.html,53,html-teks,Kembali
 app\templates\_components\breadcrumb.html,53,html-teks,ke
+app\templates\_components\display_fab.html,7,html-atribut,Pengaturan tampilan
+app\templates\_components\display_fab.html,7,html-atribut,Pengaturan tampilan
+app\templates\_components\display_fab.html,12,html-atribut,Pengaturan tampilan
+app\templates\_components\display_panel.html,9,html-atribut,Pengaturan tampilan
+app\templates\_components\display_panel.html,9,html-atribut,Pengaturan tampilan
+app\templates\_components\display_panel.html,14,html-atribut,Pengaturan tampilan
+app\templates\_components\display_panel_body.html,5,html-teks,Tampilan
+app\templates\_components\display_panel_body.html,9,html-teks,Ukuran teks
+app\templates\_components\display_panel_body.html,11,html-teks,Kecil
+app\templates\_components\display_panel_body.html,12,html-teks,Normal
+app\templates\_components\display_panel_body.html,13,html-teks,Besar
+app\templates\_components\display_panel_body.html,14,html-teks,Sangat besar
+app\templates\_components\display_panel_body.html,19,html-teks,Tema
+app\templates\_components\display_panel_body.html,21,html-teks,Terang
+app\templates\_components\display_panel_body.html,22,html-teks,Gelap
+app\templates\_components\display_panel_body.html,23,html-teks,Ikuti perangkat
+app\templates\_components\display_panel_body.html,28,html-teks,Kerapatan
+app\templates\_components\display_panel_body.html,30,html-teks,Nyaman
+app\templates\_components\display_panel_body.html,31,html-teks,Ringkas
+app\templates\_components\display_panel_body.html,38,html-teks,Kurangi animasi
+app\templates\_components\display_panel_body.html,39,html-teks,Hentikan geser otomatis dan transisi besar.
+app\templates\_components\display_panel_body.html,45,html-teks,Kembalikan ke bawaan
+app\templates\_components\display_settings_section.html,6,html-teks,Pengaturan tampilan
+app\templates\_components\display_settings_section.html,7,html-teks,Perubahan langsung terlihat.
 app\templates\_components\hero_carousel.html,15,html-atribut,Sorotan aplikasi
 app\templates\_components\hero_carousel.html,38,html-atribut,Pilih slide
 app\templates\_components\hero_carousel.html,40,html-atribut,Slide :
 app\templates\_components\hero_carousel.html,46,html-atribut,Sebelumnya
 app\templates\_components\hero_carousel.html,48,html-atribut,Berikutnya
 app\templates\_components\module_card.html,46,html-atribut,Progres
+app\templates\_components\related_content.html,8,html-teks,Konten terkait
+app\templates\_components\related_content.html,9,html-teks,Dari semua aplikasi DKE dengan kategori atau kata kunci yang sama.
 app\templates\_components\search_trigger.html,11,html-atribut,Cari di DKE
 app\templates\_components\search_trigger.html,15,html-atribut,"Cari kelas, produk, tutorial..."
 app\templates\_components\search_trigger.html,19,html-atribut,Cari
 app\templates\_components\search_trigger.html,13,html-teks,"Cari kelas, produk, tutorial, artikel, atau topik"
-app\templates\_components\topbar.html,5,jinja,Beranda
-app\templates\_components\topbar.html,9,html-atribut,Daftar aplikasi
-app\templates\_components\topbar.html,15,html-atribut,Beranda DKE
-app\templates\_components\topbar.html,30,html-atribut,"Keranjang belanja, item"
-app\templates\_components\topbar.html,47,html-atribut,Pilih tema
-app\templates\_components\topbar.html,56,html-atribut,Tema tampilan
-app\templates\_components\topbar.html,71,html-atribut,Tampilan Mobile
-app\templates\_components\topbar.html,71,html-atribut,Tampilan Mobile (aktif/nonaktif)
-app\templates\_components\topbar.html,80,html-atribut,"Notifikasi , belum dibaca"
-app\templates\_components\topbar.html,125,html-atribut,Menu profil
-app\templates\_components\topbar.html,19,html-teks,DKE
-app\templates\_components\topbar.html,35,html-teks,Keranjang
-app\templates\_components\topbar.html,59,html-teks,Terang
-app\templates\_components\topbar.html,62,html-teks,Gelap
-app\templates\_components\topbar.html,65,html-teks,Sistem
-app\templates\_components\topbar.html,73,html-teks,Mobile
-app\templates\_components\topbar.html,93,html-teks,Notifikasi
-app\templates\_components\topbar.html,95,html-teks,Tandai semua dibaca
-app\templates\_components\topbar.html,118,html-teks,Belum ada notifikasi.
-app\templates\_components\topbar.html,138,html-teks,Profil Pengaturan
-app\templates\_components\topbar.html,142,html-teks,Keluar
-app\templates\_components\topbar.html,147,html-teks,Masuk
-app\templates\_components\topbar.html,148,html-teks,Daftar
+app\templates\_components\topbar.html,10,jinja,Beranda
+app\templates\_components\topbar.html,14,html-atribut,Daftar aplikasi
+app\templates\_components\topbar.html,20,html-atribut,Beranda DKE
+app\templates\_components\topbar.html,36,html-atribut,"Keranjang belanja, item"
+app\templates\_components\topbar.html,56,html-atribut,Pilih tema
+app\templates\_components\topbar.html,65,html-atribut,Tema tampilan
+app\templates\_components\topbar.html,80,html-atribut,Tampilan Mobile
+app\templates\_components\topbar.html,80,html-atribut,Tampilan Mobile (aktif/nonaktif)
+app\templates\_components\topbar.html,89,html-atribut,"Notifikasi , belum dibaca"
+app\templates\_components\topbar.html,134,html-atribut,Menu profil
+app\templates\_components\topbar.html,164,html-atribut,Menu lainnya
+app\templates\_components\topbar.html,164,html-atribut,Menu lainnya
+app\templates\_components\topbar.html,169,html-atribut,Menu lainnya
+app\templates\_components\topbar.html,182,html-atribut,Tema tampilan
+app\templates\_components\topbar.html,24,html-teks,DKE
+app\templates\_components\topbar.html,41,html-teks,Keranjang
+app\templates\_components\topbar.html,68,html-teks,Terang
+app\templates\_components\topbar.html,71,html-teks,Gelap
+app\templates\_components\topbar.html,74,html-teks,Ikuti perangkat
+app\templates\_components\topbar.html,82,html-teks,Mobile
+app\templates\_components\topbar.html,102,html-teks,Notifikasi
+app\templates\_components\topbar.html,104,html-teks,Tandai semua dibaca
+app\templates\_components\topbar.html,127,html-teks,Belum ada notifikasi.
+app\templates\_components\topbar.html,147,html-teks,Profil Pengaturan
+app\templates\_components\topbar.html,151,html-teks,Keluar
+app\templates\_components\topbar.html,156,html-teks,Masuk
+app\templates\_components\topbar.html,157,html-teks,Daftar
+app\templates\_components\topbar.html,176,html-teks,Profil Pengaturan
+app\templates\_components\topbar.html,178,html-teks,Daftar
+app\templates\_components\topbar.html,180,html-teks,Daftar aplikasi
+app\templates\_components\topbar.html,184,html-teks,Tema terang
+app\templates\_components\topbar.html,187,html-teks,Tema gelap
+app\templates\_components\topbar.html,190,html-teks,Ikuti perangkat
+app\templates\_components\topbar.html,197,html-teks,Pengaturan tampilan
+app\templates\_components\topbar.html,201,html-teks,Tampilan Mobile
+app\templates\_components\topbar.html,210,html-teks,Keluar
 app\templates\ecommerce\cart.html,13,jinja,Keranjang masih kosong
 app\templates\ecommerce\cart.html,13,jinja,Produk yang Anda tambahkan akan muncul di sini.
 app\templates\ecommerce\cart.html,13,jinja,Jelajahi katalog
@@ -161,36 +201,36 @@ app\templates\elearning\_course_card.html,30,html-teks,dari materi
 app\templates\elearning\_course_card.html,41,html-teks,Tinjau ulang Lanjutkan belajar Mulai belajar
 app\templates\elearning\_course_card.html,45,html-teks,Buka kelas
 app\templates\elearning\_course_card.html,47,html-teks,Detail kelas
-app\templates\elearning\course_detail.html,18,jinja,Deskripsi kelas belum tersedia.
-app\templates\elearning\course_detail.html,34,jinja,Video
-app\templates\elearning\course_detail.html,34,jinja,Bacaan
-app\templates\elearning\course_detail.html,50,jinja,Gratis
-app\templates\elearning\course_detail.html,71,jinja,· sudah lulus
-app\templates\elearning\course_detail.html,44,html-atribut,Ikuti kelas
-app\templates\elearning\course_detail.html,56,html-atribut,Progres belajar
-app\templates\elearning\course_detail.html,11,html-teks,Pengajar:
-app\templates\elearning\course_detail.html,17,html-teks,Tentang kelas
-app\templates\elearning\course_detail.html,20,html-teks,Daftar materi ( )
-app\templates\elearning\course_detail.html,26,html-teks,Selesai
-app\templates\elearning\course_detail.html,34,html-teks,· mnt
-app\templates\elearning\course_detail.html,40,html-teks,Materi belum tersedia.
-app\templates\elearning\course_detail.html,47,html-teks,Tingkat
-app\templates\elearning\course_detail.html,48,html-teks,Materi
-app\templates\elearning\course_detail.html,49,html-teks,Durasi
-app\templates\elearning\course_detail.html,50,html-teks,Harga
-app\templates\elearning\course_detail.html,55,html-teks,dari materi
-app\templates\elearning\course_detail.html,61,html-teks,Tinjau ulang Lanjutkan belajar Mulai belajar
-app\templates\elearning\course_detail.html,66,html-teks,Coba kuis lagi Kerjakan kuis
-app\templates\elearning\course_detail.html,69,html-teks,soal · lulus bila nilai ≥
-app\templates\elearning\course_detail.html,71,html-teks,Nilai terbaik
-app\templates\elearning\course_detail.html,74,html-teks,Anda sudah terdaftar di kelas ini.
-app\templates\elearning\course_detail.html,76,html-teks,Belum ada materi
-app\templates\elearning\course_detail.html,81,html-teks,Ikuti kelas gratis
-app\templates\elearning\course_detail.html,84,html-teks,Masuk untuk mengikuti kelas
-app\templates\elearning\course_detail.html,85,html-teks,"Kelas ini gratis. Setelah masuk, Anda kembali ke halaman ini."
-app\templates\elearning\course_detail.html,89,html-teks,Beli di E-Commerce
-app\templates\elearning\course_detail.html,90,html-teks,"Setelah membayar, kelas langsung muncul di Kelas Saya."
-app\templates\elearning\course_detail.html,92,html-teks,Belum dijual
+app\templates\elearning\course_detail.html,19,jinja,Deskripsi kelas belum tersedia.
+app\templates\elearning\course_detail.html,35,jinja,Video
+app\templates\elearning\course_detail.html,35,jinja,Bacaan
+app\templates\elearning\course_detail.html,51,jinja,Gratis
+app\templates\elearning\course_detail.html,72,jinja,· sudah lulus
+app\templates\elearning\course_detail.html,45,html-atribut,Ikuti kelas
+app\templates\elearning\course_detail.html,57,html-atribut,Progres belajar
+app\templates\elearning\course_detail.html,12,html-teks,Pengajar:
+app\templates\elearning\course_detail.html,18,html-teks,Tentang kelas
+app\templates\elearning\course_detail.html,21,html-teks,Daftar materi ( )
+app\templates\elearning\course_detail.html,27,html-teks,Selesai
+app\templates\elearning\course_detail.html,35,html-teks,· mnt
+app\templates\elearning\course_detail.html,41,html-teks,Materi belum tersedia.
+app\templates\elearning\course_detail.html,48,html-teks,Tingkat
+app\templates\elearning\course_detail.html,49,html-teks,Materi
+app\templates\elearning\course_detail.html,50,html-teks,Durasi
+app\templates\elearning\course_detail.html,51,html-teks,Harga
+app\templates\elearning\course_detail.html,56,html-teks,dari materi
+app\templates\elearning\course_detail.html,62,html-teks,Tinjau ulang Lanjutkan belajar Mulai belajar
+app\templates\elearning\course_detail.html,67,html-teks,Coba kuis lagi Kerjakan kuis
+app\templates\elearning\course_detail.html,70,html-teks,soal · lulus bila nilai ≥
+app\templates\elearning\course_detail.html,72,html-teks,Nilai terbaik
+app\templates\elearning\course_detail.html,75,html-teks,Anda sudah terdaftar di kelas ini.
+app\templates\elearning\course_detail.html,77,html-teks,Belum ada materi
+app\templates\elearning\course_detail.html,82,html-teks,Ikuti kelas gratis
+app\templates\elearning\course_detail.html,85,html-teks,Masuk untuk mengikuti kelas
+app\templates\elearning\course_detail.html,86,html-teks,"Kelas ini gratis. Setelah masuk, Anda kembali ke halaman ini."
+app\templates\elearning\course_detail.html,90,html-teks,Beli di E-Commerce
+app\templates\elearning\course_detail.html,91,html-teks,"Setelah membayar, kelas langsung muncul di Kelas Saya."
+app\templates\elearning\course_detail.html,93,html-teks,Belum dijual
 app\templates\elearning\index.html,35,jinja,Belum ada kelas tingkat
 app\templates\elearning\index.html,35,jinja,Coba tingkat lain atau tampilkan semua kelas.
 app\templates\elearning\index.html,35,jinja,Tampilkan semua kelas
@@ -347,36 +387,36 @@ app\templates\etutorial\settings.html,49,html-teks,"Pasang Flask dengan pip, lal
 app\templates\etutorial\settings.html,52,html-teks,bash
 app\templates\etutorial\settings.html,53,html-teks,pip install Flask pip show flask
 app\templates\etutorial\settings.html,58,html-teks,Simpan pengaturan
-app\templates\etutorial\tutorial.html,34,jinja,Hapus dari Tersimpan
-app\templates\etutorial\tutorial.html,34,jinja,Simpan tutorial
-app\templates\etutorial\tutorial.html,41,jinja,Kecil
-app\templates\etutorial\tutorial.html,41,jinja,Sedang
-app\templates\etutorial\tutorial.html,41,jinja,Besar
-app\templates\etutorial\tutorial.html,126,jinja,Tutorial ini belum punya langkah
-app\templates\etutorial\tutorial.html,126,jinja,"Langkah tutorial ini sedang disiapkan, coba tutorial lain dulu."
-app\templates\etutorial\tutorial.html,126,jinja,Kembali ke daftar
-app\templates\etutorial\tutorial.html,48,html-atribut,Langkah tutorial
-app\templates\etutorial\tutorial.html,53,html-atribut,Posisi langkah
-app\templates\etutorial\tutorial.html,53,html-atribut,Langkah dari
-app\templates\etutorial\tutorial.html,62,html-atribut,Langkah :
-app\templates\etutorial\tutorial.html,86,html-atribut,Salin kode Langkah
-app\templates\etutorial\tutorial.html,91,html-atribut,Kode Langkah
+app\templates\etutorial\tutorial.html,35,jinja,Hapus dari Tersimpan
+app\templates\etutorial\tutorial.html,35,jinja,Simpan tutorial
+app\templates\etutorial\tutorial.html,42,jinja,Kecil
+app\templates\etutorial\tutorial.html,42,jinja,Sedang
+app\templates\etutorial\tutorial.html,42,jinja,Besar
+app\templates\etutorial\tutorial.html,127,jinja,Tutorial ini belum punya langkah
+app\templates\etutorial\tutorial.html,127,jinja,"Langkah tutorial ini sedang disiapkan, coba tutorial lain dulu."
+app\templates\etutorial\tutorial.html,127,jinja,Kembali ke daftar
+app\templates\etutorial\tutorial.html,49,html-atribut,Langkah tutorial
+app\templates\etutorial\tutorial.html,54,html-atribut,Posisi langkah
+app\templates\etutorial\tutorial.html,54,html-atribut,Langkah dari
+app\templates\etutorial\tutorial.html,63,html-atribut,Langkah :
+app\templates\etutorial\tutorial.html,87,html-atribut,Salin kode Langkah
+app\templates\etutorial\tutorial.html,92,html-atribut,Kode Langkah
 app\templates\etutorial\tutorial.html,1,html-teks,· Langkah max-w-3xl
-app\templates\etutorial\tutorial.html,21,html-teks,Perkiraan waktu
-app\templates\etutorial\tutorial.html,38,html-teks,Masuk untuk menyimpan
-app\templates\etutorial\tutorial.html,40,html-teks,Ukuran huruf: · Ubah
-app\templates\etutorial\tutorial.html,50,html-teks,Langkah dari
-app\templates\etutorial\tutorial.html,75,html-teks,Langkah
-app\templates\etutorial\tutorial.html,88,html-teks,Salin
-app\templates\etutorial\tutorial.html,99,html-teks,Sebelumnya
-app\templates\etutorial\tutorial.html,103,html-teks,Sebelumnya
-app\templates\etutorial\tutorial.html,106,html-teks,Berikutnya
-app\templates\etutorial\tutorial.html,110,html-teks,Selesai
-app\templates\etutorial\tutorial.html,116,html-teks,Tutorial selesai
-app\templates\etutorial\tutorial.html,117,html-teks,Ini langkah terakhir. Coba ulangi tanpa menyalin kode untuk menguji pemahaman Anda.
-app\templates\etutorial\tutorial.html,119,html-teks,Ulangi dari Langkah 1
-app\templates\etutorial\tutorial.html,120,html-teks,Tutorial lainnya
-app\templates\etutorial\tutorial.html,121,html-teks,Buka Tersimpan
+app\templates\etutorial\tutorial.html,22,html-teks,Perkiraan waktu
+app\templates\etutorial\tutorial.html,39,html-teks,Masuk untuk menyimpan
+app\templates\etutorial\tutorial.html,41,html-teks,Ukuran huruf: · Ubah
+app\templates\etutorial\tutorial.html,51,html-teks,Langkah dari
+app\templates\etutorial\tutorial.html,76,html-teks,Langkah
+app\templates\etutorial\tutorial.html,89,html-teks,Salin
+app\templates\etutorial\tutorial.html,100,html-teks,Sebelumnya
+app\templates\etutorial\tutorial.html,104,html-teks,Sebelumnya
+app\templates\etutorial\tutorial.html,107,html-teks,Berikutnya
+app\templates\etutorial\tutorial.html,111,html-teks,Selesai
+app\templates\etutorial\tutorial.html,117,html-teks,Tutorial selesai
+app\templates\etutorial\tutorial.html,118,html-teks,Ini langkah terakhir. Coba ulangi tanpa menyalin kode untuk menguji pemahaman Anda.
+app\templates\etutorial\tutorial.html,120,html-teks,Ulangi dari Langkah 1
+app\templates\etutorial\tutorial.html,121,html-teks,Tutorial lainnya
+app\templates\etutorial\tutorial.html,122,html-teks,Buka Tersimpan
 app\templates\forum\_components.html,54,html-atribut,Halaman
 app\templates\forum\_components.html,61,html-atribut,Halaman
 app\templates\forum\_components.html,10,html-teks,Terjawab
@@ -480,39 +520,39 @@ app\templates\forum\settings.html,47,html-teks,Nonaktif
 app\templates\forum\settings.html,48,html-teks,Jangan kirim notifikasi balasan.
 app\templates\forum\settings.html,55,html-teks,Simpan pengaturan
 app\templates\forum\settings.html,56,html-teks,Kembali ke diskusi
-app\templates\forum\thread.html,48,html-atribut,Balasan dari
-app\templates\forum\thread.html,119,html-atribut,Balasan
-app\templates\forum\thread.html,119,html-atribut,Tulis balasan yang membantu. Teks ditampilkan apa adanya.
+app\templates\forum\thread.html,49,html-atribut,Balasan dari
+app\templates\forum\thread.html,120,html-atribut,Balasan
+app\templates\forum\thread.html,120,html-atribut,Tulis balasan yang membantu. Teks ditampilkan apa adanya.
 app\templates\forum\thread.html,1,html-teks,max-w-4xl
-app\templates\forum\thread.html,23,html-teks,dilihat
-app\templates\forum\thread.html,31,html-teks,Lihat balasan yang menjadi solusi
-app\templates\forum\thread.html,33,html-teks,"Bila ada balasan yang menjawab pertanyaan Anda, pilih"
-app\templates\forum\thread.html,33,html-teks,Tandai sebagai solusi
-app\templates\forum\thread.html,33,html-teks,pada balasan itu.
-app\templates\forum\thread.html,40,html-teks,balasan
-app\templates\forum\thread.html,41,html-teks,Tulis balasan
-app\templates\forum\thread.html,52,html-teks,Penulis topik
-app\templates\forum\thread.html,53,html-teks,Solusi
-app\templates\forum\thread.html,58,html-teks,Balasan tingkat .
-app\templates\forum\thread.html,58,html-teks,Membalas
-app\templates\forum\thread.html,69,html-teks,Balas
-app\templates\forum\thread.html,76,html-teks,Batalkan tanda solusi
-app\templates\forum\thread.html,80,html-teks,Tandai sebagai solusi
-app\templates\forum\thread.html,85,html-teks,Ubah
-app\templates\forum\thread.html,85,html-teks,balasan Anda
-app\templates\forum\thread.html,86,html-teks,Hapus
+app\templates\forum\thread.html,24,html-teks,dilihat
+app\templates\forum\thread.html,32,html-teks,Lihat balasan yang menjadi solusi
+app\templates\forum\thread.html,34,html-teks,"Bila ada balasan yang menjawab pertanyaan Anda, pilih"
+app\templates\forum\thread.html,34,html-teks,Tandai sebagai solusi
+app\templates\forum\thread.html,34,html-teks,pada balasan itu.
+app\templates\forum\thread.html,41,html-teks,balasan
+app\templates\forum\thread.html,42,html-teks,Tulis balasan
+app\templates\forum\thread.html,53,html-teks,Penulis topik
+app\templates\forum\thread.html,54,html-teks,Solusi
+app\templates\forum\thread.html,59,html-teks,Balasan tingkat .
+app\templates\forum\thread.html,59,html-teks,Membalas
+app\templates\forum\thread.html,70,html-teks,Balas
+app\templates\forum\thread.html,77,html-teks,Batalkan tanda solusi
+app\templates\forum\thread.html,81,html-teks,Tandai sebagai solusi
+app\templates\forum\thread.html,86,html-teks,Ubah
 app\templates\forum\thread.html,86,html-teks,balasan Anda
-app\templates\forum\thread.html,94,html-teks,Balasan yang bersarang lebih dari tingkat ditampilkan sejajar dengan tingkat dan diberi keterangan Membalas .
-app\templates\forum\thread.html,97,html-teks,Belum ada balasan. Jadilah yang pertama membantu.
-app\templates\forum\thread.html,105,html-teks,Tulis balasan
-app\templates\forum\thread.html,111,html-teks,Membalas topik ini.
-app\templates\forum\thread.html,112,html-teks,Membalas
-app\templates\forum\thread.html,114,html-teks,Batal membalas
-app\templates\forum\thread.html,118,html-teks,Isi balasan
-app\templates\forum\thread.html,128,html-teks,Kirim balasan
-app\templates\forum\thread.html,134,html-teks,Ingin ikut membahas?
-app\templates\forum\thread.html,135,html-teks,"Masuk dulu untuk membalas topik ini. Setelah masuk, Anda kembali ke halaman ini."
-app\templates\forum\thread.html,136,html-teks,Masuk untuk membalas
+app\templates\forum\thread.html,87,html-teks,Hapus
+app\templates\forum\thread.html,87,html-teks,balasan Anda
+app\templates\forum\thread.html,95,html-teks,Balasan yang bersarang lebih dari tingkat ditampilkan sejajar dengan tingkat dan diberi keterangan Membalas .
+app\templates\forum\thread.html,98,html-teks,Belum ada balasan. Jadilah yang pertama membantu.
+app\templates\forum\thread.html,106,html-teks,Tulis balasan
+app\templates\forum\thread.html,112,html-teks,Membalas topik ini.
+app\templates\forum\thread.html,113,html-teks,Membalas
+app\templates\forum\thread.html,115,html-teks,Batal membalas
+app\templates\forum\thread.html,119,html-teks,Isi balasan
+app\templates\forum\thread.html,129,html-teks,Kirim balasan
+app\templates\forum\thread.html,135,html-teks,Ingin ikut membahas?
+app\templates\forum\thread.html,136,html-teks,"Masuk dulu untuk membalas topik ini. Setelah masuk, Anda kembali ke halaman ini."
+app\templates\forum\thread.html,137,html-teks,Masuk untuk membalas
 app\templates\infosys\_auth.html,22,html-teks,Tampilkan
 app\templates\infosys\_panel.html,10,html-atribut,Menu Akun Saya
 app\templates\infosys\_panel.html,18,html-atribut,Tab Akun Saya
@@ -584,39 +624,39 @@ app\templates\infosys\admin_confirm.html,15,html-teks,Batal
 app\templates\infosys\index.html,9,jinja,Masuk untuk melihat akun Anda
 app\templates\infosys\index.html,9,jinja,"Profil, log aktivitas, dan keamanan akun tersedia setelah Anda masuk."
 app\templates\infosys\index.html,9,jinja,Masuk
-app\templates\infosys\index.html,45,jinja,Pesanan
-app\templates\infosys\index.html,46,jinja,Kelas diikuti
-app\templates\infosys\index.html,47,jinja,Rata-rata progres
-app\templates\infosys\index.html,48,jinja,Tutorial tersimpan
-app\templates\infosys\index.html,17,html-atribut,Akun
+app\templates\infosys\index.html,48,jinja,Pesanan
+app\templates\infosys\index.html,49,jinja,Kelas diikuti
+app\templates\infosys\index.html,50,jinja,Rata-rata progres
+app\templates\infosys\index.html,51,jinja,Tutorial tersimpan
+app\templates\infosys\index.html,20,html-atribut,Akun
 app\templates\infosys\index.html,1,html-teks,Information System
 app\templates\infosys\index.html,7,html-teks,Information System
 app\templates\infosys\index.html,10,html-teks,Belum punya akun?
 app\templates\infosys\index.html,10,html-teks,Daftar gratis
-app\templates\infosys\index.html,14,html-teks,Ringkasan
-app\templates\infosys\index.html,15,html-teks,Ringkasan akun dan aktivitas Anda.
-app\templates\infosys\index.html,23,html-teks,Bio belum diisi.
-app\templates\infosys\index.html,23,html-teks,Lengkapi profil
-app\templates\infosys\index.html,24,html-teks,Anggota sejak Terakhir masuk Ini pertama kalinya Anda masuk
-app\templates\infosys\index.html,29,html-teks,Ubah profil
-app\templates\infosys\index.html,34,html-teks,Statistik singkat
-app\templates\infosys\index.html,35,html-teks,Lihat semua
-app\templates\infosys\index.html,38,html-teks,Belum ada data. Mulai dengan
-app\templates\infosys\index.html,39,html-teks,ikut kelas
-app\templates\infosys\index.html,40,html-teks,simpan tutorial
-app\templates\infosys\index.html,40,html-teks,", atau"
-app\templates\infosys\index.html,41,html-teks,bertanya di forum
-app\templates\infosys\index.html,55,html-teks,Aktivitas terbaru
-app\templates\infosys\index.html,56,html-teks,Lihat semua ( )
-app\templates\infosys\index.html,70,html-teks,Belum ada aktivitas. Aktivitas Anda akan muncul di sini.
-app\templates\infosys\login.html,15,jinja,Email
-app\templates\infosys\login.html,16,jinja,Kata sandi
+app\templates\infosys\index.html,17,html-teks,Ringkasan
+app\templates\infosys\index.html,18,html-teks,Ringkasan akun dan aktivitas Anda.
+app\templates\infosys\index.html,26,html-teks,Bio belum diisi.
+app\templates\infosys\index.html,26,html-teks,Lengkapi profil
+app\templates\infosys\index.html,27,html-teks,Anggota sejak Terakhir masuk Ini pertama kalinya Anda masuk
+app\templates\infosys\index.html,32,html-teks,Ubah profil
+app\templates\infosys\index.html,37,html-teks,Statistik singkat
+app\templates\infosys\index.html,38,html-teks,Lihat semua
+app\templates\infosys\index.html,41,html-teks,Belum ada data. Mulai dengan
+app\templates\infosys\index.html,42,html-teks,ikut kelas
+app\templates\infosys\index.html,43,html-teks,simpan tutorial
+app\templates\infosys\index.html,43,html-teks,", atau"
+app\templates\infosys\index.html,44,html-teks,bertanya di forum
+app\templates\infosys\index.html,60,html-teks,Aktivitas terbaru
+app\templates\infosys\index.html,61,html-teks,Lihat semua ( )
+app\templates\infosys\index.html,75,html-teks,Belum ada aktivitas. Aktivitas Anda akan muncul di sini.
+app\templates\infosys\login.html,16,jinja,Email
+app\templates\infosys\login.html,17,jinja,Kata sandi
 app\templates\infosys\login.html,1,html-teks,Masuk max-w-md
-app\templates\infosys\login.html,7,html-teks,Masuk
-app\templates\infosys\login.html,8,html-teks,"Masuk untuk memakai keranjang, kelas, tutorial tersimpan, dan forum."
-app\templates\infosys\login.html,18,html-teks,Masuk
-app\templates\infosys\login.html,21,html-teks,Belum punya akun?
-app\templates\infosys\login.html,24,html-teks,Daftar
+app\templates\infosys\login.html,8,html-teks,Masuk
+app\templates\infosys\login.html,9,html-teks,"Masuk untuk memakai keranjang, kelas, tutorial tersimpan, dan forum."
+app\templates\infosys\login.html,19,html-teks,Masuk
+app\templates\infosys\login.html,22,html-teks,Belum punya akun?
+app\templates\infosys\login.html,25,html-teks,Daftar
 app\templates\infosys\profile.html,16,jinja,Nama lengkap
 app\templates\infosys\profile.html,17,jinja,Bio
 app\templates\infosys\profile.html,17,jinja,Ceritakan singkat tentang diri Anda.
@@ -752,6 +792,11 @@ app\templates\main\nav_demo.html,37,html-teks,Dua baris di
 app\templates\main\nav_demo.html,37,html-teks,app/navigation.py
 app\templates\main\nav_demo.html,37,html-teks,sudah cukup; template tidak perlu diubah.
 app\templates\main\nav_demo.html,38,html-teks,"node(""main.nav_demo_course"", _course_title, parent=""elearning.index"") node(""main.nav_demo_lesson"", _lesson_title, parent=""main.nav_demo_course"")"
+app\templates\main\offline.html,23,jinja,Sedang offline
+app\templates\main\offline.html,23,jinja,"Halaman ini belum tersimpan di perangkat, jadi sambungkan ke internet lalu coba lagi."
+app\templates\main\offline.html,23,jinja,Buka Beranda
+app\templates\main\offline.html,14,html-teks,Sedang offline · DKE
+app\templates\main\offline.html,27,html-teks,Coba lagi
 app\templates\main\search.html,36,jinja,Cari di seluruh DKE
 app\templates\main\search.html,36,jinja,"Ketik kata kunci di kolom pencarian untuk menemukan kelas, produk, tutorial, artikel, dan topik."
 app\templates\main\search.html,36,jinja,Jelajahi kelas
@@ -850,10 +895,10 @@ app\templates\portal\_components.html,66,html-teks,Sebelumnya
 app\templates\portal\_components.html,67,html-teks,Sebelumnya
 app\templates\portal\_components.html,76,html-teks,Berikutnya
 app\templates\portal\_components.html,77,html-teks,Berikutnya
-app\templates\portal\article.html,11,html-teks,Pilihan
-app\templates\portal\article.html,27,html-teks,Artikel terkait di
-app\templates\portal\article.html,33,html-teks,Belum ada artikel lain di kategori ini.
-app\templates\portal\article.html,34,html-teks,Lihat semua artikel
+app\templates\portal\article.html,12,html-teks,Pilihan
+app\templates\portal\article.html,28,html-teks,Artikel terkait di
+app\templates\portal\article.html,34,html-teks,Belum ada artikel lain di kategori ini.
+app\templates\portal\article.html,35,html-teks,Lihat semua artikel
 app\templates\portal\index.html,55,jinja,Belum ada artikel di kategori
 app\templates\portal\index.html,55,jinja,Artikel di kategori ini akan muncul di sini setelah ditambahkan.
 app\templates\portal\index.html,55,jinja,Lihat semua artikel
@@ -888,15 +933,15 @@ app\templates\portal\settings.html,31,html-teks,"Belum ada kategori favorit, jad
 app\templates\portal\settings.html,37,html-teks,Simpan pengaturan
 app\templates\portal\settings.html,38,html-teks,Hapus preferensi
 app\templates\portal\settings.html,39,html-teks,Lihat beranda Portal
-app\__init__.py,38,py,Information System
-app\__init__.py,38,py,"Profil, log aktivitas, dan statistik dari semua aplikasi."
-app\__init__.py,39,py,"Katalog produk, keranjang, dan pembayaran."
-app\__init__.py,40,py,"Kelas, materi, kuis, dan progres belajar."
-app\__init__.py,41,py,Tutorial langkah demi langkah dengan contoh kode.
-app\__init__.py,42,py,Portal
-app\__init__.py,42,py,Artikel dan berita pilihan per kategori.
-app\__init__.py,43,py,Forum
-app\__init__.py,43,py,"Diskusi, tanya jawab, dan balasan komunitas."
+app\__init__.py,39,py,Information System
+app\__init__.py,39,py,"Profil, log aktivitas, dan statistik dari semua aplikasi."
+app\__init__.py,40,py,"Katalog produk, keranjang, dan pembayaran."
+app\__init__.py,41,py,"Kelas, materi, kuis, dan progres belajar."
+app\__init__.py,42,py,Tutorial langkah demi langkah dengan contoh kode.
+app\__init__.py,43,py,Portal
+app\__init__.py,43,py,Artikel dan berita pilihan per kategori.
+app\__init__.py,44,py,Forum
+app\__init__.py,44,py,"Diskusi, tanya jawab, dan balasan komunitas."
 app\errors.py,37,py,Permintaan belum bisa diproses
 app\errors.py,38,py,Muat ulang halaman lalu coba lagi.
 app\errors.py,31,py,Akun Anda tidak punya izin untuk tindakan ini.
@@ -987,33 +1032,56 @@ app\navigation.py,86,py,Topik
 app\navigation.py,97,py,Anggota
 app\navigation.py,182,py,Halaman
 app\navigation.py,57,py,Kelas
-app\search.py,31,py,Kelas
-app\search.py,32,py,Produk
-app\search.py,33,py,Tutorial
-app\search.py,34,py,Artikel
-app\search.py,35,py,Topik
-app\search.py,96,py,LIKE ? ESCAPE '\'
-app\search.py,97,py,LIKE ? ESCAPE '\')
-app\search.py,120,py,", slug"
-app\search.py,127,py,", slug"
-app\search.py,134,py,", slug"
-app\search.py,103,py,"AS id,"
-app\search.py,103,py,"AS title,"
-app\search.py,103,py,AS text
-app\search.py,104,py,"THEN 0 ELSE 1 END,"
-app\search.py,104,py,LIMIT ?
+app\pwa.py,67,py,Digital Knowledge Ecosystem
+app\pwa.py,69,py,"Satu akun untuk belajar, berbelanja, membaca, dan berdiskusi di enam aplikasi."
+app\pwa.py,84,py,Cari
+app\pwa.py,84,py,Cari
+app\pwa.py,85,py,Daftar aplikasi
+app\pwa.py,85,py,Aplikasi
+app\search.py,51,py,Kelas
+app\search.py,52,py,Produk
+app\search.py,53,py,Tutorial
+app\search.py,54,py,Artikel
+app\search.py,55,py,Topik
+app\search.py,133,py,LIKE ? ESCAPE '\'
+app\search.py,134,py,LIKE ? ESCAPE '\')
+app\search.py,262,py,", t.slug AS slug"
+app\search.py,361,py,", t.slug AS slug"
+app\search.py,157,py,", slug"
+app\search.py,164,py,", slug"
+app\search.py,171,py,", slug"
+app\search.py,432,py,", t.slug AS slug"
+app\search.py,281,py,", COALESCE(t."
+app\search.py,140,py,"AS id,"
+app\search.py,140,py,"AS title,"
+app\search.py,140,py,AS text
+app\search.py,141,py,"THEN 0 ELSE 1 END,"
+app\search.py,141,py,LIMIT ?
+app\search.py,264,py,"AS title, t."
+app\search.py,264,py,AS text
+app\search.py,265,py,LIMIT ?
+app\search.py,364,py,"AS title, t."
+app\search.py,364,py,"AS text, t.category_id AS cid"
+app\search.py,365,py,) AND
+app\search.py,413,py,Kata kunci sama:
+app\search.py,415,py,Kategori sama
+app\search.py,434,py,"AS title, t."
+app\search.py,434,py,"AS text, t.category_id AS cid"
+app\search.py,436,py,LIMIT ?
 app\security.py,42,py,Lax
-app\security.py,71,py,default-src 'self'
-app\security.py,73,py,style-src 'self' 'unsafe-inline'
-app\security.py,74,py,font-src 'self'
-app\security.py,75,py,img-src 'self' data: https:
-app\security.py,76,py,media-src 'self' https:
-app\security.py,78,py,connect-src 'self'
-app\security.py,79,py,object-src 'none'
-app\security.py,80,py,base-uri 'self'
-app\security.py,81,py,form-action 'self'
-app\security.py,82,py,frame-ancestors 'none'
-app\security.py,72,py,script-src 'self' 'nonce-
+app\security.py,75,py,default-src 'self'
+app\security.py,77,py,style-src 'self' 'unsafe-inline'
+app\security.py,78,py,font-src 'self'
+app\security.py,79,py,img-src 'self' data: https:
+app\security.py,80,py,media-src 'self' https:
+app\security.py,82,py,connect-src 'self'
+app\security.py,83,py,manifest-src 'self'
+app\security.py,84,py,worker-src 'self'
+app\security.py,85,py,object-src 'none'
+app\security.py,86,py,base-uri 'self'
+app\security.py,87,py,form-action 'self'
+app\security.py,88,py,frame-ancestors 'none'
+app\security.py,76,py,script-src 'self' 'nonce-
 app\utils.py,208,py,AND id = ?
 app\ecommerce\routes.py,21,py,Kursus digital
 app\ecommerce\routes.py,23,py,Template & aset
@@ -1058,56 +1126,56 @@ app\ecommerce\routes.py,512,py,dibuat (
 app\ecommerce\routes.py,523,py,Pembayaran simulasi belum berhasil. Keranjang Anda aman. Coba lagi sebentar lagi.
 app\ecommerce\routes.py,421,py,Pembayaran
 app\ecommerce\routes.py,562,py,Pengaturan E-Commerce
-app\elearning\routes.py,42,py,+7 hours
-app\elearning\routes.py,30,py,Pemula
-app\elearning\routes.py,30,py,Menengah
-app\elearning\routes.py,30,py,Lanjut
-app\elearning\routes.py,229,py,Normal (1×)
-app\elearning\routes.py,224,py,Kecepatan video
-app\elearning\routes.py,344,py,Daftar Kelas
-app\elearning\routes.py,409,py,"Kelas ini berbayar. Beli lewat E-Commerce, lalu kelas muncul otomatis di Kelas Saya."
-app\elearning\routes.py,412,py,"Kelas ini belum punya materi, jadi belum bisa diikuti. Coba lagi nanti."
-app\elearning\routes.py,422,py,Pendaftaran kelas berhasil
-app\elearning\routes.py,436,py,Berhasil mengikuti kelas
-app\elearning\routes.py,474,py,Kelas Saya
-app\elearning\routes.py,567,py,Materi tidak ditemukan.
-app\elearning\routes.py,626,py,Kelas ini belum memiliki kuis.
-app\elearning\routes.py,759,py,Pilih salah satu kecepatan yang tersedia.
-app\elearning\routes.py,785,py,Pengaturan E-Learning
-app\elearning\routes.py,57,py,Rp
-app\elearning\routes.py,421,py,Mendaftar kelas gratis:
-app\elearning\routes.py,423,py,Anda terdaftar di
-app\elearning\routes.py,433,py,Pendaftaran belum bisa disimpan. Coba lagi sebentar lagi.
-app\elearning\routes.py,586,py,Progres belum bisa disimpan. Coba lagi sebentar lagi.
-app\elearning\routes.py,697,py,Jawaban belum bisa dikumpulkan. Coba lagi; jawaban Anda masih tersimpan di peramban ini.
-app\elearning\routes.py,762,py,Isi target dengan angka bulat antara
-app\elearning\routes.py,687,py,Kelas selesai
-app\elearning\routes.py,766,py,Target belajar antara
-app\elearning\routes.py,98,py,AND c.id = ?
-app\elearning\routes.py,579,py,Materi
-app\elearning\routes.py,688,py,Anda lulus kuis dan menyelesaikan kelas
-app\elearning\routes.py,731,py,Hasil
-app\elearning\routes.py,769,py,Pengaturan E-Learning
-app\elearning\routes.py,454,py,", e.source AS enroll_source, e.enrolled_at AS enrolled_at, e.completed_at AS completed_at"
-app\etutorial\routes.py,27,py,Mudah
-app\etutorial\routes.py,27,py,Menengah
-app\etutorial\routes.py,27,py,Sulit
-app\etutorial\routes.py,31,py,Kecil
-app\etutorial\routes.py,31,py,Sedang
-app\etutorial\routes.py,31,py,Besar
-app\etutorial\routes.py,122,py,Ukuran huruf bacaan:
-app\etutorial\routes.py,165,py,Daftar Tutorial
-app\etutorial\routes.py,284,py,Tersimpan
-app\etutorial\routes.py,321,py,Pengaturan E-Tutorial
-app\etutorial\routes.py,212,py,· Langkah
-app\etutorial\routes.py,255,py,Tutorial disimpan ke Tersimpan.
-app\etutorial\routes.py,255,py,Tutorial ini sudah ada di Tersimpan.
-app\etutorial\routes.py,264,py,Tutorial dihapus dari Tersimpan.
-app\etutorial\routes.py,264,py,Tutorial ini belum ada di Tersimpan.
-app\etutorial\routes.py,315,py,Lax
-app\etutorial\routes.py,317,py,Ukuran huruf bacaan:
-app\etutorial\routes.py,301,py,Pengaturan E-Tutorial
-app\etutorial\routes.py,303,py,Pilih salah satu ukuran huruf yang tersedia.
+app\elearning\routes.py,43,py,+7 hours
+app\elearning\routes.py,31,py,Pemula
+app\elearning\routes.py,31,py,Menengah
+app\elearning\routes.py,31,py,Lanjut
+app\elearning\routes.py,230,py,Normal (1×)
+app\elearning\routes.py,225,py,Kecepatan video
+app\elearning\routes.py,345,py,Daftar Kelas
+app\elearning\routes.py,411,py,"Kelas ini berbayar. Beli lewat E-Commerce, lalu kelas muncul otomatis di Kelas Saya."
+app\elearning\routes.py,414,py,"Kelas ini belum punya materi, jadi belum bisa diikuti. Coba lagi nanti."
+app\elearning\routes.py,424,py,Pendaftaran kelas berhasil
+app\elearning\routes.py,438,py,Berhasil mengikuti kelas
+app\elearning\routes.py,476,py,Kelas Saya
+app\elearning\routes.py,569,py,Materi tidak ditemukan.
+app\elearning\routes.py,628,py,Kelas ini belum memiliki kuis.
+app\elearning\routes.py,761,py,Pilih salah satu kecepatan yang tersedia.
+app\elearning\routes.py,787,py,Pengaturan E-Learning
+app\elearning\routes.py,58,py,Rp
+app\elearning\routes.py,423,py,Mendaftar kelas gratis:
+app\elearning\routes.py,425,py,Anda terdaftar di
+app\elearning\routes.py,435,py,Pendaftaran belum bisa disimpan. Coba lagi sebentar lagi.
+app\elearning\routes.py,588,py,Progres belum bisa disimpan. Coba lagi sebentar lagi.
+app\elearning\routes.py,699,py,Jawaban belum bisa dikumpulkan. Coba lagi; jawaban Anda masih tersimpan di peramban ini.
+app\elearning\routes.py,764,py,Isi target dengan angka bulat antara
+app\elearning\routes.py,689,py,Kelas selesai
+app\elearning\routes.py,768,py,Target belajar antara
+app\elearning\routes.py,99,py,AND c.id = ?
+app\elearning\routes.py,581,py,Materi
+app\elearning\routes.py,690,py,Anda lulus kuis dan menyelesaikan kelas
+app\elearning\routes.py,733,py,Hasil
+app\elearning\routes.py,771,py,Pengaturan E-Learning
+app\elearning\routes.py,456,py,", e.source AS enroll_source, e.enrolled_at AS enrolled_at, e.completed_at AS completed_at"
+app\etutorial\routes.py,28,py,Mudah
+app\etutorial\routes.py,28,py,Menengah
+app\etutorial\routes.py,28,py,Sulit
+app\etutorial\routes.py,32,py,Kecil
+app\etutorial\routes.py,32,py,Sedang
+app\etutorial\routes.py,32,py,Besar
+app\etutorial\routes.py,123,py,Ukuran huruf bacaan:
+app\etutorial\routes.py,166,py,Daftar Tutorial
+app\etutorial\routes.py,286,py,Tersimpan
+app\etutorial\routes.py,323,py,Pengaturan E-Tutorial
+app\etutorial\routes.py,213,py,· Langkah
+app\etutorial\routes.py,257,py,Tutorial disimpan ke Tersimpan.
+app\etutorial\routes.py,257,py,Tutorial ini sudah ada di Tersimpan.
+app\etutorial\routes.py,266,py,Tutorial dihapus dari Tersimpan.
+app\etutorial\routes.py,266,py,Tutorial ini belum ada di Tersimpan.
+app\etutorial\routes.py,317,py,Lax
+app\etutorial\routes.py,319,py,Ukuran huruf bacaan:
+app\etutorial\routes.py,303,py,Pengaturan E-Tutorial
+app\etutorial\routes.py,305,py,Pilih salah satu ukuran huruf yang tersedia.
 app\forum\logic.py,36,py,Jan
 app\forum\logic.py,36,py,Feb
 app\forum\logic.py,36,py,Mar
@@ -1140,29 +1208,29 @@ app\forum\logic.py,69,py,Judul terlalu panjang. Maksimal
 app\forum\logic.py,69,py,karakter (sekarang
 app\forum\logic.py,84,py,Isi terlalu panjang. Maksimal
 app\forum\logic.py,84,py,karakter (sekarang
-app\forum\routes.py,269,py,Topik berhasil dibuat. Tunggu balasan dari anggota lain.
-app\forum\routes.py,325,py,", t.body AS body"
-app\forum\routes.py,337,py,", t.body AS body"
-app\forum\routes.py,376,py,Balasan terkirim.
-app\forum\routes.py,200,py,c.slug = ?
-app\forum\routes.py,213,py,Forum
+app\forum\routes.py,270,py,Topik berhasil dibuat. Tunggu balasan dari anggota lain.
 app\forum\routes.py,327,py,", t.body AS body"
-app\forum\routes.py,402,py,Tanda solusi dibatalkan. Topik kembali berstatus belum terjawab.
-app\forum\routes.py,413,py,Balasan ditandai sebagai solusi. Topik kini berlabel Terjawab.
-app\forum\routes.py,476,py,Balasan dihapus.
-app\forum\routes.py,479,py,Hapus Balasan
-app\forum\routes.py,498,py,Topik Saya
-app\forum\routes.py,534,py,Pengaturan Forum
-app\forum\routes.py,231,py,Buat Topik
-app\forum\routes.py,349,py,Balasan yang dituju tidak ditemukan. Muat ulang halaman lalu coba lagi.
-app\forum\routes.py,449,py,Balasan diperbarui.
-app\forum\routes.py,451,py,Ubah Balasan
-app\forum\routes.py,516,py,Pilihan tidak dikenali. Pilih salah satu opsi yang tersedia.
-app\forum\routes.py,530,py,Forum
-app\forum\routes.py,363,py,membalas topik Anda
-app\forum\routes.py,408,py,Balasan yang dipilih tidak ditemukan di topik ini.
-app\forum\routes.py,522,py,Privasi profil:
-app\forum\routes.py,208,py,LIMIT ? OFFSET ?
+app\forum\routes.py,339,py,", t.body AS body"
+app\forum\routes.py,378,py,Balasan terkirim.
+app\forum\routes.py,201,py,c.slug = ?
+app\forum\routes.py,214,py,Forum
+app\forum\routes.py,329,py,", t.body AS body"
+app\forum\routes.py,404,py,Tanda solusi dibatalkan. Topik kembali berstatus belum terjawab.
+app\forum\routes.py,415,py,Balasan ditandai sebagai solusi. Topik kini berlabel Terjawab.
+app\forum\routes.py,478,py,Balasan dihapus.
+app\forum\routes.py,481,py,Hapus Balasan
+app\forum\routes.py,500,py,Topik Saya
+app\forum\routes.py,536,py,Pengaturan Forum
+app\forum\routes.py,232,py,Buat Topik
+app\forum\routes.py,351,py,Balasan yang dituju tidak ditemukan. Muat ulang halaman lalu coba lagi.
+app\forum\routes.py,451,py,Balasan diperbarui.
+app\forum\routes.py,453,py,Ubah Balasan
+app\forum\routes.py,518,py,Pilihan tidak dikenali. Pilih salah satu opsi yang tersedia.
+app\forum\routes.py,532,py,Forum
+app\forum\routes.py,365,py,membalas topik Anda
+app\forum\routes.py,410,py,Balasan yang dipilih tidak ditemukan di topik ini.
+app\forum\routes.py,524,py,Privasi profil:
+app\forum\routes.py,209,py,LIMIT ? OFFSET ?
 app\infosys\admin.py,31,py,Topik
 app\infosys\admin.py,31,py,Balasan
 app\infosys\admin.py,31,py,Akun
@@ -1275,13 +1343,15 @@ app\infosys\routes.py,414,py,Masuk
 app\infosys\routes.py,343,py,Daftar
 app\infosys\routes.py,349,py,Daftar
 app\infosys\throttle.py,75,py,Percobaan masuk gagal (ref
-app\main\api.py,59,py,Data notifikasi belum sesuai. Muat ulang halaman lalu coba lagi.
-app\main\api.py,65,py,Pilih notifikasi yang akan ditandai dibaca.
-app\main\api.py,69,py,Notifikasi belum bisa diperbarui. Coba lagi sebentar lagi.
-app\main\api.py,87,py,Pengaturan tidak dikenal:
-app\main\api.py,98,py,", updated_at) VALUES (?,"
-app\main\api.py,90,py,Nilai
-app\main\api.py,90,py,belum sesuai. Pilih salah satu:
+app\main\api.py,65,py,Data notifikasi belum sesuai. Muat ulang halaman lalu coba lagi.
+app\main\api.py,71,py,Pilih notifikasi yang akan ditandai dibaca.
+app\main\api.py,75,py,Notifikasi belum bisa diperbarui. Coba lagi sebentar lagi.
+app\main\api.py,93,py,Pengaturan tidak dikenal:
+app\main\api.py,107,py,", updated_at) VALUES (?,"
+app\main\api.py,97,py,Nilai
+app\main\api.py,97,py,belum sesuai. Pilih aktif atau nonaktif.
+app\main\api.py,99,py,Nilai
+app\main\api.py,99,py,belum sesuai. Pilih salah satu:
 app\main\launcher.py,20,py,Jan
 app\main\launcher.py,20,py,Feb
 app\main\launcher.py,20,py,Mar
@@ -1328,39 +1398,39 @@ app\main\launcher.py,146,py,Belum ada tutorial
 app\main\launcher.py,168,py,Lihat diskusi
 app\main\launcher.py,168,py,Belum ada diskusi
 app\main\launcher.py,198,py,Ringkasan belum tersedia
-app\main\routes.py,112,py,Pesan tanpa kategori (bawaan Flask) tampil sebagai toast info.
-app\main\routes.py,37,py,Beranda
-app\main\routes.py,50,py,Aplikasi
-app\main\routes.py,76,py,Pencarian
-app\main\routes.py,101,py,Uji Komponen
-app\main\routes.py,123,py,Contoh Navigasi
-app\main\routes.py,129,py,Contoh Navigasi
-app\portal\routes.py,45,py,Redaksi DKE
-app\portal\routes.py,49,py,Jan
-app\portal\routes.py,49,py,Feb
-app\portal\routes.py,49,py,Mar
-app\portal\routes.py,49,py,Apr
-app\portal\routes.py,49,py,Mei
-app\portal\routes.py,49,py,Jun
-app\portal\routes.py,49,py,Jul
-app\portal\routes.py,49,py,Agu
-app\portal\routes.py,49,py,Sep
-app\portal\routes.py,49,py,Okt
-app\portal\routes.py,49,py,Nov
-app\portal\routes.py,49,py,Des
-app\portal\routes.py,148,py,Sampul artikel:
-app\portal\routes.py,184,py,Preferensi kategori dihapus
-app\portal\routes.py,196,py,CASE WHEN c.slug IN (
-app\portal\routes.py,196,py,") THEN 0 ELSE 1 END,"
-app\portal\routes.py,215,py,c.slug = ?
-app\portal\routes.py,307,py,Portal
-app\portal\routes.py,380,py,Pengaturan Portal
-app\portal\routes.py,184,py,Kategori favorit:
-app\portal\routes.py,375,py,Preferensi dihapus. Beranda Portal kembali diurutkan dari yang terbaru.
-app\portal\routes.py,373,py,Portal
-app\portal\routes.py,327,py,", a.body AS body"
-app\portal\routes.py,373,py,Beranda Portal kini mendahulukan:
-app\portal\routes.py,332,py,", a.body AS body"
+app\main\routes.py,139,py,Pesan tanpa kategori (bawaan Flask) tampil sebagai toast info.
+app\main\routes.py,38,py,Beranda
+app\main\routes.py,51,py,Aplikasi
+app\main\routes.py,77,py,Pencarian
+app\main\routes.py,128,py,Uji Komponen
+app\main\routes.py,150,py,Contoh Navigasi
+app\main\routes.py,156,py,Contoh Navigasi
+app\portal\routes.py,46,py,Redaksi DKE
+app\portal\routes.py,50,py,Jan
+app\portal\routes.py,50,py,Feb
+app\portal\routes.py,50,py,Mar
+app\portal\routes.py,50,py,Apr
+app\portal\routes.py,50,py,Mei
+app\portal\routes.py,50,py,Jun
+app\portal\routes.py,50,py,Jul
+app\portal\routes.py,50,py,Agu
+app\portal\routes.py,50,py,Sep
+app\portal\routes.py,50,py,Okt
+app\portal\routes.py,50,py,Nov
+app\portal\routes.py,50,py,Des
+app\portal\routes.py,149,py,Sampul artikel:
+app\portal\routes.py,185,py,Preferensi kategori dihapus
+app\portal\routes.py,197,py,CASE WHEN c.slug IN (
+app\portal\routes.py,197,py,") THEN 0 ELSE 1 END,"
+app\portal\routes.py,216,py,c.slug = ?
+app\portal\routes.py,308,py,Portal
+app\portal\routes.py,382,py,Pengaturan Portal
+app\portal\routes.py,185,py,Kategori favorit:
+app\portal\routes.py,377,py,Preferensi dihapus. Beranda Portal kembali diurutkan dari yang terbaru.
+app\portal\routes.py,375,py,Portal
+app\portal\routes.py,328,py,", a.body AS body"
+app\portal\routes.py,375,py,Beranda Portal kini mendahulukan:
+app\portal\routes.py,333,py,", a.body AS body"
 app\static\js\app.js,26,js,Produk ditambahkan ke keranjang.
 app\static\js\app.js,27,js,Email atau kata sandi salah. Periksa kembali dan coba lagi.
 app\static\js\app.js,28,js,Progres belajar tersimpan otomatis.
@@ -1374,8 +1444,8 @@ app\static\js\auth.js,23,js,Nama lengkap belum diisi. Tulis nama Anda.
 app\static\js\auth.js,24,js,Nama lengkap terlalu panjang. Maksimal 100 karakter.
 app\static\js\auth.js,155,js,Sembunyikan
 app\static\js\auth.js,155,js,Tampilkan
-app\static\js\carousel.js,139,js,Home
-app\static\js\carousel.js,140,js,End
+app\static\js\carousel.js,145,js,Home
+app\static\js\carousel.js,146,js,End
 app\static\js\cart.js,11,js,Rp
 app\static\js\cart.js,26,js,"Keranjang belanja,"
 app\static\js\cart.js,66,js,Keranjang belum bisa diperbarui.
@@ -1385,6 +1455,10 @@ app\static\js\cart.js,92,js,Keranjang belum bisa diperbarui. Periksa koneksi lal
 app\static\js\copy.js,12,js,Kode disalin
 app\static\js\copy.js,13,js,Gagal menyalin kode. Pilih kode lalu salin secara manual.
 app\static\js\copy.js,71,js,Tersalin
+app\static\js\display.js,27,js,Tampilan belum tersimpan ke akun Anda. Periksa koneksi lalu coba lagi.
+app\static\js\display.js,28,js,Sesi Anda berakhir. Masuk lagi untuk menyimpan tampilan.
+app\static\js\display.js,29,js,Tampilan dikembalikan ke bawaan.
+app\static\js\display.js,50,js,Accept
 app\static\js\elearning.js,29,js,Selesai · Batalkan
 app\static\js\elearning.js,29,js,Tandai selesai
 app\static\js\elearning.js,69,js,Accept
@@ -1425,9 +1499,9 @@ app\static\js\quiz.js,92,js,Soal
 app\static\js\quiz.js,95,js,Soal
 app\static\js\quiz.js,125,js,Soal nomor
 app\static\js\quiz.js,131,js,Soal kosong dihitung salah. Kumpulkan sekarang?
-app\static\js\switcher.js,107,js,Escape
-app\static\js\switcher.js,128,js,Home
-app\static\js\switcher.js,129,js,End
+app\static\js\switcher.js,119,js,Escape
+app\static\js\switcher.js,140,js,Home
+app\static\js\switcher.js,141,js,End
 app\static\js\theme.js,56,js,Accept
 app\static\js\theme.js,65,js,Sesi Anda berakhir. Masuk lagi untuk menyimpan pengaturan.
 app\static\js\theme.js,66,js,Pengaturan belum tersimpan ke akun Anda. Periksa koneksi lalu coba lagi.

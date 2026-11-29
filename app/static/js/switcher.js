@@ -6,7 +6,8 @@
    Popover ber-[data-popover-focus] (tombol mengambang): fokus masuk ke panel saat dibuka, kembali ke tombol saat ditutup.
    Pemicu tambahan: tombol ber-[data-popover-open] + aria-controls=<id panel> membuka panel
    yang sama tanpa menggandakan isinya. aria-expanded semua pemicu dijaga sama, dan Esc
-   mengembalikan fokus ke pemicu yang dipakai. */
+   mengembalikan fokus ke pemicu yang dipakai. Popover ber-[data-popover-fallback="<selector>"]: bila
+   tombolnya tersembunyi dan pemicu tambahan juga tidak terlihat, fokus kembali ke elemen itu. */
 (function (global) {
   'use strict';
 
@@ -31,7 +32,15 @@
   }
   function focusTargetOf(p) {
     var o = openers.get(p);
-    return o && o.offsetParent !== null ? o : toggleOf(p);   // pemicu tambahan bisa tersembunyi bila layar berubah
+    if (o && o.offsetParent !== null) return o;              // pemicu tambahan bisa tersembunyi bila layar berubah
+    var t = toggleOf(p);
+    if (t.offsetParent === null && p.getAttribute('data-popover-fallback')) {
+      // Tombol bilah atas tersembunyi (layar sempit) dan pemicu tambahan ada di panel yang sudah tertutup:
+      // fokus kembali ke tujuan cadangan (mis. Menu lainnya) agar pengguna keyboard tidak kehilangan posisi.
+      var f = document.querySelector(p.getAttribute('data-popover-fallback'));
+      if (f && f.offsetParent !== null) return f;
+    }
+    return t;
   }
   function itemsOf(p) {
     return Array.prototype.filter.call(

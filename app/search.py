@@ -1,20 +1,36 @@
-"""Pencarian terpadu DKE: kelas, produk, tutorial, artikel, dan topik Forum (halaman /cari).
+"""Pencarian terpadu DKE: kelas, produk, tutorial, artikel, dan topik Forum (halaman /cari) + konten terkait.
 
-Hanya data publik yang dicari: judul, deskripsi, ringkasan, kutipan, dan isi topik. Tidak ada
-email atau data akun. Aturan keamanan:
+Mesin: SQLite FTS5 (tabel virtual `search_index`, schema.sql dan migrations/004). Semuanya lokal di berkas
+database yang sama, tanpa layanan luar, sehingga bekerja di jaringan tertutup/tanpa internet. Bila indeks belum ada
+(database belum dimigrasi, atau SQLite tanpa FTS5), pencarian otomatis memakai cadangan LIKE (`SEARCHERS`).
 
-  * Semua nilai dari pengguna masuk lewat parameter (`?`), tidak pernah digabung ke teks SQL.
-    Nama tabel dan kolom di bawah adalah konstanta kode.
-  * Karakter `%`, `_`, dan `\\` pada kata kunci di-escape (`like_pattern`), jadi dicari sebagai teks
-    biasa, bukan wildcard. Pola yang sama dengan katalog E-Commerce (app/ecommerce/routes.py).
-  * Cuplikan dikembalikan sebagai potongan teks biasa (`highlight_parts`), bukan HTML. Template
-    mencetaknya lewat autoescape Jinja dan membungkus potongan yang cocok dengan <mark>.
+Aturan keamanan:
 
-Penyaring status (lihat schema.sql): kelas hanya `is_published = 1`, produk hanya `is_active = 1`.
-Tabel `tutorials`, `articles`, dan `threads` tidak punya kolom status terbit, jadi semua barisnya
-publik. Bila kolom status ditambahkan nanti, cukup ubah `where` pada fungsi pencarian aplikasinya.
+  * Semua nilai dari pengguna masuk lewat parameter (`?`), tidak pernah digabung ke teks SQL. Nama tabel dan
+    kolom di bawah adalah konstanta kode.
+  * Kata kunci TIDAK diteruskan mentah ke MATCH (sintaks FTS5 punya operator `AND/OR/NOT`, `NEAR`, `kolom:`, `*`,
+    kutip, dan kurung; masukan mentah bisa menimbulkan galat atau mengubah arti kueri). `query_terms` mengambil kata
+    saja (huruf/angka), maksimal 8 kata, lalu `fts_query` mengutip tiap kata ("kata"), jadi AND/OR/NEAR/`kolom:`
+    hanyalah kata biasa. Hasilnya berupa kata-kata yang dikutip dan digabung spasi (AND implisit).
+  * Cuplikan dikembalikan sebagai potongan teks biasa (`highlight_parts`), bukan HTML. Template mencetaknya lewat
+    autoescape Jinja dan membungkus potongan yang cocok dengan <mark>.
+
+Cara mencocokkan: per kata (bukan substring), tanpa membedakan huruf besar/kecil dan aksen; kata yang diketik
+di akhir kueri dianggap awalan ("pyth" menemukan "Python"), kata lain harus utuh. Tanda baca diabaikan ("snake_case"
+= "snake case", "100%" = "100"; "100" tidak mencocokkan "1000"). Urutan: bm25 dengan bobot judul 10x isi.
+
+Hak akses dan visibilitas (satu tempat: `INDEXED_KINDS`, dan trigger di schema.sql yang harus sejalan):
+
+  * Kelas hanya `is_published = 1`, produk hanya `is_active = 1`. Tutorial, artikel, dan topik tidak punya kolom
+    status, jadi semuanya publik. Aturan ini dipakai DUA kali: trigger hanya mengindeks baris yang boleh tampil,
+    dan setiap kueri menggabungkan kembali ke tabel aslinya dengan penyaring yang sama (tidak percaya indeks begitu saja,
+    mis. bila baris diubah lewat jalur lain).
+  * Yang diindeks hanya judul + deskripsi/ringkasan/kutipan (topik: judul + isi). Isi pelajaran, soal kuis dan kunci
+    jawabannya, langkah tutorial, isi artikel, balasan, dan data akun tidak ada di indeks.
+  * Hasil identik untuk semua pengunjung (Tamu maupun Member): tidak ada konten per-pengguna di indeks.
 """
 import re
+import unicodedata
 
 from flask import url_for
 
@@ -25,6 +41,10 @@ MAX_QUERY_CHARS = 100
 LIMIT_PER_KIND = 5        # hasil per jenis pada tampilan semua jenis
 LIMIT_SINGLE_KIND = 20    # hasil bila satu jenis dipilih lewat ?jenis=
 SNIPPET_CHARS = 140
+MAX_TERMS = 8             # kata yang dipakai dari satu kueri (batas kerja FTS)
+TITLE_WEIGHT = 10.0       # bobot bm25 kolom judul dibanding isi
+RELATED_LIMIT = 6         # konten terkait per halaman
+RELATED_PER_KIND = 2      # maksimum per jenis, agar satu aplikasi tidak memenuhi daftar
 
 # Urutan = urutan kelompok di halaman. "app" = kunci aplikasi (aksen, nama, halaman utama).
 KINDS = (
@@ -54,12 +74,32 @@ def like_pattern(q):
 # --------------------------------------------------------------------------
 # Cuplikan
 # --------------------------------------------------------------------------
+def _pattern(q):
+    """Regex penanda kecocokan. `q` berupa teks (dicari apa adanya, jalur cadangan LIKE) atau daftar kata
+    (jalur FTS5: kata dicocokkan di awal kata, jadi "pyth" menandai "Python" tetapi tidak "olympython")."""
+    if isinstance(q, str):
+        return re.compile(re.escape(q), re.IGNORECASE) if q else None
+    # Tiap unsur: kata (utuh) atau (kata, awalan). Kata awalan disorot sampai akhir kata ("Python" untuk "pyth");
+    # kata utuh hanya disorot bila berdiri sendiri ("100" tidak menyorot bagian dari "1000").
+    parts = {}
+    for item in q:
+        word, prefix = item if isinstance(item, tuple) else (item, False)
+        if word:
+            parts[word] = parts.get(word, False) or prefix
+    if not parts:
+        return None
+    alternatives = [re.escape(w) + (r"[^\W_]*" if prefix else r"(?![^\W_])")
+                    for w, prefix in sorted(parts.items(), key=lambda kv: len(kv[0]), reverse=True)]
+    return re.compile(r"(?<![^\W_])(?:" + "|".join(alternatives) + ")", re.IGNORECASE)
+
+
 def make_snippet(text, q, width=SNIPPET_CHARS):
     """Potongan teks sepanjang `width` di sekitar kecocokan pertama (awal teks bila tak ada)."""
     flat = " ".join((text or "").split())
     if len(flat) <= width:
         return flat
-    hit = re.search(re.escape(q), flat, re.IGNORECASE)
+    pattern = _pattern(q)
+    hit = pattern.search(flat) if pattern else None
     start = 0 if hit is None else max(0, hit.start() - width // 4)
     end = start + width
     piece = flat[start:end].strip()
@@ -69,11 +109,16 @@ def make_snippet(text, q, width=SNIPPET_CHARS):
 def highlight_parts(text, q):
     """Pecah teks menjadi [(potongan, cocok)]; potongan cocok = kata kunci (huruf besar/kecil diabaikan).
 
+    `q`: teks kata kunci utuh, atau daftar dari `query_terms` (jalur FTS5; unsur berupa kata atau (kata, awalan)).
+
     Hasilnya teks biasa. Template yang memberi <mark>, sehingga tidak perlu |safe.
     """
     text = text or ""
+    pattern = _pattern(q)
+    if pattern is None:
+        return [(text, False)] if text else []
     parts, pos = [], 0
-    for m in re.finditer(re.escape(q), text, re.IGNORECASE):
+    for m in pattern.finditer(text):
         if m.start() > pos:
             parts.append((text[pos:m.start()], False))
         parts.append((m.group(0), True))
@@ -162,6 +207,99 @@ def _url(kind, row):
     return url_for("forum.thread", thread_id=row["id"])
 
 
+# --------------------------------------------------------------------------
+# FTS5
+# --------------------------------------------------------------------------
+# Satu baris per jenis. `code` = kode di rowid indeks (id * 8 + code, sama dengan trigger di schema.sql).
+# `visible` = penyaring hak tampil pada tabel asli (alias t); harus sama dengan syarat di trigger indeks.
+# `slug`: kolom tambahan untuk membentuk URL; `category`: kolom kategori; `order`: urutan seri bm25.
+INDEXED_KINDS = {
+    "kelas":    {"code": 1, "table": "courses",   "title": "title", "text": "description", "visible": "t.is_published = 1",
+                 "slug": False, "order": "t.created_at DESC, t.id DESC"},
+    "produk":   {"code": 2, "table": "products",  "title": "name",  "text": "description", "visible": "t.is_active = 1",
+                 "slug": True,  "order": "t.created_at DESC, t.id DESC"},
+    "tutorial": {"code": 3, "table": "tutorials", "title": "title", "text": "summary",     "visible": "1 = 1",
+                 "slug": True,  "order": "t.created_at DESC, t.id DESC"},
+    "artikel":  {"code": 4, "table": "articles",  "title": "title", "text": "excerpt",     "visible": "1 = 1",
+                 "slug": True,  "order": "t.published_at DESC, t.id DESC"},
+    "topik":    {"code": 5, "table": "threads",   "title": "title", "text": "body",        "visible": "1 = 1",
+                 "slug": False, "order": "t.created_at DESC, t.id DESC"},
+}
+KIND_BY_CODE = {spec["code"]: key for key, spec in INDEXED_KINDS.items()}
+
+_TERM_RE = re.compile(r"[^\W_]+")        # huruf/angka Unicode; "_" dan tanda baca memisahkan kata (seperti tokenizer FTS5)
+
+
+def query_terms(q):
+    """Kata-kata kueri sebagai [(kata, awalan)]; maksimal MAX_TERMS.
+
+    Hanya huruf dan angka yang dipertahankan, jadi tidak ada karakter sintaks FTS5 yang lolos. Kata terakhir
+    dianggap awalan (pencarian saat mengetik) hanya bila kueri benar-benar berakhir pada kata itu; "100%" tetap
+    mencari kata "100" utuh.
+    """
+    q = normalize_query(q).lower()
+    found = _TERM_RE.findall(q)
+    terms = [(t, False) for t in found[:MAX_TERMS]]
+    if terms and len(found) <= MAX_TERMS and q.endswith(found[-1]):
+        terms[-1] = (found[-1], True)
+    return terms
+
+
+def fts_query(terms):
+    """Teks MATCH aman dari [(kata, awalan)]: tiap kata dikutip, digabung spasi (AND). Kosong bila tak ada kata."""
+    return " ".join('"' + t.replace('"', '""') + '"' + ("*" if prefix else "") for t, prefix in terms)
+
+
+def fts_available(db):
+    """True bila tabel indeks `search_index` ada (database sudah dimigrasi ke versi 4 dan SQLite mendukung FTS5)."""
+    return db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'search_index'").fetchone() is not None
+
+
+def _fts_from(spec):
+    return (f"FROM search_index s JOIN {spec['table']} t ON t.id = s.ref_id "
+            f"WHERE search_index MATCH ? AND s.kind = ? AND {spec['visible']}")
+
+
+def _search_fts(db, key, match, limit):
+    """(total, [baris]) satu jenis lewat FTS5, digabung ulang ke tabel asli dengan penyaring visibilitas."""
+    spec = INDEXED_KINDS[key]
+    base = _fts_from(spec)
+    total = db.execute(f"SELECT COUNT(*) {base}", (match, key)).fetchone()[0]
+    if not limit or not total:
+        return total, []
+    slug = ", t.slug AS slug" if spec["slug"] else ""
+    rows = db.execute(
+        f"SELECT t.id AS id, t.{spec['title']} AS title, t.{spec['text']} AS text{slug} {base} "
+        f"ORDER BY bm25(search_index, {TITLE_WEIGHT}, 1.0), {spec['order']} LIMIT ?",
+        (match, key, limit),
+    ).fetchall()
+    return total, rows
+
+
+def rebuild_index(db):
+    """Bangun ulang seluruh indeks dari tabel asli (untuk pemulihan atau setelah impor data massal).
+
+    Hanya konten yang boleh tampil yang dimasukkan. Mengembalikan jumlah baris indeks per jenis.
+    """
+    db.execute("DELETE FROM search_index")
+    for key, spec in INDEXED_KINDS.items():
+        where = "" if spec["visible"] == "1 = 1" else " WHERE " + spec["visible"]
+        db.execute(
+            f"INSERT INTO search_index(rowid, title, body, kind, ref_id) "
+            f"SELECT t.id * 8 + {spec['code']}, t.{spec['title']}, COALESCE(t.{spec['text']}, ''), ?, t.id "
+            f"FROM {spec['table']} t{where}", (key,))
+    db.commit()
+    return index_counts(db)
+
+
+def index_counts(db):
+    """{jenis: jumlah baris di indeks}; untuk pemeriksaan dan diagnosis."""
+    counts = {key: 0 for key in INDEXED_KINDS}
+    for kind, n in db.execute("SELECT kind, COUNT(*) FROM search_index GROUP BY kind"):
+        counts[kind] = n
+    return counts
+
+
 def search_all(db, q, kind=None):
     """Cari di semua jenis; mengembalikan satu kelompok per jenis (urutan KINDS).
 
@@ -169,16 +307,24 @@ def search_all(db, q, kind=None):
     dihitung untuk semua jenis. Baris hanya diambil untuk jenis terpilih (`kind`, maks. 20) atau,
     tanpa `kind`, untuk semua jenis (maks. 5 per jenis). Tiap hasil: {"title_parts", "snippet_parts", "url"}.
     """
+    use_fts = fts_available(db)
+    terms = query_terms(q)
+    match = fts_query(terms)
     groups = []
     for spec in KINDS:
         key = spec["key"]
         wanted = kind is None or kind == key
         limit = (LIMIT_SINGLE_KIND if kind else LIMIT_PER_KIND) if wanted else 0
-        total, rows = SEARCHERS[key](db, q, limit)
+        if use_fts:
+            total, rows = _search_fts(db, key, match, limit) if match else (0, [])
+            mark = terms
+        else:
+            total, rows = SEARCHERS[key](db, q, limit)
+            mark = q
         results = [
             {
-                "title_parts": highlight_parts(row["title"], q),
-                "snippet_parts": highlight_parts(make_snippet(row["text"], q), q),
+                "title_parts": highlight_parts(row["title"], mark),
+                "snippet_parts": highlight_parts(make_snippet(row["text"], mark), mark),
                 "url": _url(key, row),
             }
             for row in rows
@@ -186,3 +332,131 @@ def search_all(db, q, kind=None):
         groups.append({"key": key, "label": spec["label"], "app": MODULE_BY_KEY[spec["app"]],
                        "total": total, "results": results})
     return groups
+
+
+# --------------------------------------------------------------------------
+# Konten terkait (halaman kelas, tutorial, artikel, dan topik)
+# --------------------------------------------------------------------------
+# Kata umum yang tidak membedakan topik. Daftar kecil sengaja: kata kunci diambil dari judul, bukan dari kamus.
+_STOPWORDS = frozenset(
+    "dan atau yang di ke dari untuk pada dengan dalam ini itu adalah akan juga serta bagi oleh agar saat ketika "
+    "cara tips tentang lebih semua kita anda bukan sekadar apa saja bisa harus sebuah jadi the and for with from this that are you your how what why".split())
+
+
+def _fold(text):
+    """Huruf kecil tanpa aksen, sama seperti tokenizer FTS5 (remove_diacritics)."""
+    decomposed = unicodedata.normalize("NFKD", (text or "").lower())
+    return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+
+
+def keywords_for(title, category_name=""):
+    """Kata kunci dari judul dan nama kategori (unik, urutan kemunculan, maks. MAX_TERMS)."""
+    seen, out = set(), []
+    for source in (title, category_name):
+        for word in _TERM_RE.findall(_fold(source)):
+            if len(word) >= 3 and not word.isdigit() and word not in _STOPWORDS and word not in seen:
+                seen.add(word)
+                out.append(word)
+    return out[:MAX_TERMS]
+
+
+def _related_rows(db, key, ids):
+    """Baris tampil untuk `ids` satu jenis. Penyaring visibilitas dipakai lagi di sini (jangan percaya indeks)."""
+    spec = INDEXED_KINDS[key]
+    if not ids:
+        return {}
+    slug = ", t.slug AS slug" if spec["slug"] else ""
+    marks = ",".join("?" for _ in ids)
+    rows = db.execute(
+        f"SELECT t.id AS id, t.{spec['title']} AS title, t.{spec['text']} AS text, t.category_id AS cid{slug} "
+        f"FROM {spec['table']} t WHERE t.id IN ({marks}) AND {spec['visible']}", tuple(ids)).fetchall()
+    return {row["id"]: row for row in rows}
+
+
+def related_content(db, kind, ref_id, limit=RELATED_LIMIT):
+    """Konten dari SEMUA aplikasi yang berkaitan dengan satu konten, berdasarkan kata kunci judul + kategori.
+
+    Urutan: jumlah kata kunci yang sama (terbanyak dulu), lalu kategori yang sama, lalu bm25. Maksimal
+    RELATED_PER_KIND per jenis supaya satu aplikasi tidak memenuhi daftar. Bila kata kunci kurang, dilengkapi
+    konten sekategori di aplikasi yang sama. Konten itu sendiri dan konten yang tidak boleh tampil (kelas belum
+    terbit, produk nonaktif) tidak pernah ikut. Tiap item: {"kind", "label", "app", "title", "snippet", "url", "reason"}.
+    """
+    if kind not in INDEXED_KINDS or not fts_available(db):
+        return []
+    spec = INDEXED_KINDS[kind]
+    src = db.execute(
+        f"SELECT t.{spec['title']} AS title, t.category_id AS cid, c.name AS cname "
+        f"FROM {spec['table']} t LEFT JOIN categories c ON c.id = t.category_id WHERE t.id = ?", (ref_id,)).fetchone()
+    if src is None:
+        return []
+    keywords = keywords_for(src["title"], src["cname"])
+    scored = {}                                   # (jenis, id) -> skor bm25
+    if keywords:
+        match = " OR ".join('"' + k.replace('"', '""') + '"' for k in keywords)
+        for row in db.execute(
+                f"SELECT kind, ref_id, bm25(search_index, {TITLE_WEIGHT}, 1.0) AS score FROM search_index "
+                "WHERE search_index MATCH ? AND rowid != ? ORDER BY score LIMIT 60",
+                (match, ref_id * 8 + spec["code"])):
+            scored[(row["kind"], row["ref_id"])] = row["score"]
+
+    candidates = []
+    by_kind = {}
+    for (k, rid) in scored:
+        by_kind.setdefault(k, []).append(rid)
+    for k, ids in by_kind.items():
+        for rid, row in _related_rows(db, k, ids).items():
+            words = set(_TERM_RE.findall(_fold(f"{row['title']} {row['text'] or ''}")))
+            matched = [w for w in keywords if w in words]
+            same_cat = row["cid"] == src["cid"] and k == kind
+            candidates.append((-len(matched), 0 if same_cat else 1, scored[(k, rid)], k, rid, row, matched, same_cat))
+    candidates.sort(key=lambda c: c[:5])
+
+    items, per_kind, seen = [], {}, {(kind, ref_id)}
+
+    def add(k, row, matched, same_cat):
+        kind_spec = KIND_BY_KEY[k]
+        reason = []
+        if matched:
+            reason.append("Kata kunci sama: " + ", ".join(matched[:3]))
+        if same_cat:
+            reason.append("Kategori sama" + (f": {src['cname']}" if src["cname"] else ""))
+        items.append({
+            "kind": k, "label": kind_spec["label"], "app": MODULE_BY_KEY[kind_spec["app"]],
+            "title": row["title"], "snippet": make_snippet(row["text"], matched, width=110),
+            "url": _url(k, row), "reason": " \u00b7 ".join(reason),
+        })
+        per_kind[k] = per_kind.get(k, 0) + 1
+        seen.add((k, row["id"]))
+
+    for _neg, _cat, _score, k, rid, row, matched, same_cat in candidates:
+        if len(items) >= limit:
+            break
+        if per_kind.get(k, 0) < RELATED_PER_KIND and (k, rid) not in seen:
+            add(k, row, matched, same_cat)
+
+    # Lengkapi dengan konten sekategori di aplikasi yang sama bila masih kurang.
+    if len(items) < limit and src["cid"] is not None and per_kind.get(kind, 0) < RELATED_PER_KIND:
+        slug = ", t.slug AS slug" if spec["slug"] else ""
+        rows = db.execute(
+            f"SELECT t.id AS id, t.{spec['title']} AS title, t.{spec['text']} AS text, t.category_id AS cid{slug} "
+            f"FROM {spec['table']} t WHERE t.category_id = ? AND t.id != ? AND {spec['visible']} "
+            f"ORDER BY {spec['order']} LIMIT ?", (src["cid"], ref_id, RELATED_PER_KIND + 3)).fetchall()
+        for row in rows:
+            if len(items) >= limit or per_kind.get(kind, 0) >= RELATED_PER_KIND:
+                break
+            if (kind, row["id"]) not in seen:
+                add(kind, row, [], True)
+    return items
+
+
+def related_for(kind, ref_id):
+    """`related_content` untuk halaman detail: memakai koneksi permintaan dan tidak pernah menjatuhkan halaman.
+
+    Konten terkait hanyalah pelengkap; bila indeks bermasalah, halaman tetap tampil tanpa bagian itu.
+    """
+    import sqlite3
+    from .db import get_db
+    try:
+        return related_content(get_db(), kind, ref_id)
+    except sqlite3.Error:
+        return []

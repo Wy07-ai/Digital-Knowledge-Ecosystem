@@ -24,6 +24,7 @@ from datetime import datetime, timedelta, timezone
 from flask import abort, current_app, flash, g, redirect, render_template, request, session, url_for
 
 from ..db import get_db
+from ..search import related_for
 from ..module_settings import MSG_SAVE_FAILED, get_setting, msg_saved, set_setting
 from ..utils import MSG_CSRF, csrf_valid, log_activity, login_required
 from . import bp
@@ -337,6 +338,7 @@ def article(slug):
         page_title=item["title"],
         article=item,
         related=related_articles(db, item),
+        related_items=related_for("artikel", item["id"]),
         cover_size=(COVER_WIDTH, COVER_HEIGHT),
     )
 

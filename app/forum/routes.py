@@ -23,6 +23,7 @@ import sqlite3
 from flask import abort, current_app, flash, g, redirect, render_template, request, session, url_for
 
 from ..db import get_db
+from ..search import related_for
 from ..module_settings import MSG_SAVE_FAILED, get_setting, msg_saved, set_setting
 from ..messages import MSG_CHANGE_FAILED
 from ..utils import MSG_CSRF, csrf_valid, log_activity, login_required, notify, now_iso
@@ -316,6 +317,7 @@ def _render_thread(db, thread, *, reply_error=None, reply_body="", reply_parent_
         reply_body=reply_body,
         max_level=lg.MAX_DISPLAY_LEVEL,
         limits=LIMITS,
+        related_items=related_for("topik", thread["id"]),
     ), status
 
 

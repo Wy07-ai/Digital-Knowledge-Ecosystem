@@ -1,5 +1,6 @@
 {% extends "elearning/layout_elearning.html" %}
 {% from "_components/_icons.html" import icon %}
+{% from "_components/related_content.html" import related_content %}
 {% block title %}{{ course.title }}{% endblock %}
 {% block module_content %}
   <section class="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
@@ -96,4 +97,6 @@
       </aside>
     </div>
   </section>
+
+  {{ related_content(related_items) }}
 {% endblock %}

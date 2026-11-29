@@ -318,7 +318,10 @@ class SettingsUniformityTest(IntegrationCase):
 
 # --------------------------------------------------------------------------
 class NavigationCoverageTest(IntegrationCase):
-    NO_NODE_OK = {"main.ui_test", "main.ui_test_flash", "infosys.register", "infosys.login", "infosys.logout"}
+    # main.apps: tujuan tingkat atas yang dicapai dari bilah navigasi bawah (tidak butuh tombol Kembali). Sebelumnya
+    # tes ini sudah gagal karena main.apps tidak terdaftar. PWA: manifest, sw.js, dan /offline bukan halaman bernavigasi.
+    NO_NODE_OK = {"main.ui_test", "main.ui_test_flash", "infosys.register", "infosys.login", "infosys.logout",
+                  "main.apps", "main.web_manifest", "main.service_worker", "main.offline"}
 
     def test_semua_halaman_modul_ada_di_hierarki_navigasi(self):
         """Halaman baru tanpa node di app/navigation.py tidak punya breadcrumb/Kembali: tes ini mencegahnya."""

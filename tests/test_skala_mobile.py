@@ -123,8 +123,11 @@ class SkalaMobileTest(unittest.TestCase):
     def test_form_16px_di_layar_sempit(self):
         self.assertRegex(media_block("@media (max-width: 767px) {\n  input:not"), r"font-size: 1rem !important")
 
-    def test_label_aplikasi_topbar_tidak_terpotong_di_ponsel(self):
-        self.assertRegex(CSS, r"\.topbar-current > \.truncate \{\s*position: absolute; width: 1px")
+    def test_label_aplikasi_topbar_tampil_utuh_di_ponsel(self):
+        """Sebelumnya label disembunyikan (sr-only) karena terpotong menjadi "Be...". Kini ruangnya dibebaskan
+        (Menu lainnya), jadi label harus tampil; aturan lengkapnya dijaga tests/test_topbar_mobile.py."""
+        self.assertNotRegex(CSS, r"\.topbar-current > \.truncate \{\s*position: absolute; width: 1px")
+        self.assertIn("-webkit-line-clamp: 2", CSS)
 
 
 if __name__ == "__main__":

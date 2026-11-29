@@ -19,6 +19,7 @@ from flask import (abort, current_app, flash, g, jsonify, make_response, redirec
                    request, session, url_for)
 
 from ..db import get_db
+from ..search import related_for
 from ..module_settings import MSG_SAVE_FAILED, get_setting, msg_saved, set_setting
 from ..messages import (
     MSG_ALREADY_ENROLLED, MSG_API_LOGIN_REQUIRED, MSG_DATA_INVALID, MSG_JSON_REQUIRED,
@@ -379,6 +380,7 @@ def course_detail(course_id):
         progress=progress,
         resume=resume,
         quiz=quiz,
+        related_items=related_for("kelas", course_id),
         format_rupiah=format_rupiah,
         format_minutes=format_minutes,
     )

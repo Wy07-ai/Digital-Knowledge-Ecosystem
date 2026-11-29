@@ -33,6 +33,7 @@
   --c-header:      30 58 138;     /* #1E3A8A Deep Blue */
   --c-success:     4 120 87;      /* #047857 teks sukses */
   --c-success-fill:16 185 129;    /* #10B981 isi/ikon sukses */
+  --c-warning-fill:245 158 11;    /* #F59E0B penanda peringatan (banner offline) */
   --c-outer:       226 232 240;   /* latar di luar bingkai Mobile View */
   --c-header-deep: 19 39 85;      /* deep navy untuk hero dan top-bar */
   --radius-card:   1.25rem;
@@ -113,6 +114,7 @@ html.dark {
   --c-header:      30 58 138;     /* Deep Blue tetap sama di Dark */
   --c-success:     52 211 153;    /* #34D399 */
   --c-success-fill:52 211 153;
+  --c-warning-fill:251 191 36;    /* #FBBF24 */
   --c-outer:       2 6 23;
   color-scheme: dark;
 }
@@ -1591,20 +1593,49 @@ a.badge::after, .fm-author::after {
 [data-toggle-password] { min-height: var(--tap); min-width: var(--tap); }
 [data-toast-close], .toast-close { min-width: var(--tap); min-height: var(--tap); }
 
-/* Top-Bar di layar sempit: label aplikasi aktif tidak muat (tersisa 3-16 px, tampil "Be..."), jadi disembunyikan
-   secara visual dan tetap dibaca pembaca layar; ikon aplikasi aktif tetap tampil. Nama halaman ada di judul halaman. */
-@media (max-width: 639px) {
-  .topbar-current { margin-left: 0; padding-left: 0; gap: 0; border-left: 0; flex: none; }
-  .topbar-current > .truncate {
-    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
-    clip: rect(0 0 0 0); white-space: nowrap; border: 0;
-  }
+/* ---------- 17a. Bilah atas di layar sempit dan Mobile View ----------
+   Tujuan: nama halaman (Beranda, Aplikasi, Pencarian, nama aplikasi) terbaca utuh pada lebar 320-414 px.
+   Cara: (1) ikon yang jarang dipakai pindah ke Menu lainnya (topbar.html, kelas dke-hide-mobile / dke-show-mobile);
+   (2) label sekunder disembunyikan (teks "DKE" dan ikon aplikasi aktif di bawah 480 px / Mobile View; aksen aplikasi tetap
+   terlihat pada garis bawah bilah); (3) nama halaman boleh turun ke baris kedua pada batas kata (bukan dipotong di
+   tengah kata pendek) dan baru diberi elipsis bila lebih dari dua baris; (4) tombol Masuk dan ikon aksi tetap 44 px.
+   Dijaga tests/test_topbar_mobile.py; ukur di peramban dengan scripts/audit_mobile.py. */
+@media (max-width: 767px) {
+.topbar .topbar-row { gap: .125rem; padding-inline: .5rem; }
+.topbar .brand-link { padding-inline: .25rem .375rem; }
+.topbar .topbar-current { flex: 1 1 0; min-width: min-content; margin-left: .25rem; padding-left: .5rem; }
+.topbar .topbar-current > .topbar-title {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  overflow: hidden; white-space: normal; text-overflow: ellipsis; overflow-wrap: break-word; line-height: 1.2;
 }
-html[data-view='mobile'] .topbar-current { margin-left: 0; padding-left: 0; gap: 0; border-left: 0; flex: none; }
-html[data-view='mobile'] .topbar-current > .truncate {
-  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
-  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+.topbar .auth-action { margin-left: 0; padding-inline: .5rem; }
+.topbar .search-trigger-icon-btn { margin-left: 0; }
+.topbar .topbar-row > .ml-1, .topbar [data-cart-link] { margin-left: 0; }
 }
+@media (max-width: 479px) {
+.topbar .brand-text, .topbar .topbar-module-icon { display: none; }
+.topbar .topbar-current { margin-left: 0; padding-left: 0; border-left: 0; }
+}
+/* Ponsel sangat kecil (320-359 px): ikon Beranda di bilah atas disembunyikan karena tab Beranda ada di bilah navigasi bawah.
+   Tanpa ini halaman E-Commerce (ada tombol Keranjang) memaksa bilah terbungkus ke dua baris. Mobile View lebarnya 430 px, tidak terkena. */
+@media (max-width: 359px) {
+.topbar .brand-link { display: none; }
+}
+.topbar-nowrap { white-space: nowrap; }
+html[data-view='mobile'] .topbar .topbar-row { gap: .125rem; padding-inline: .5rem; }
+html[data-view='mobile'] .topbar .brand-link { padding-inline: .25rem .375rem; }
+html[data-view='mobile'] .topbar .topbar-current { flex: 1 1 0; min-width: min-content; margin-left: .25rem; padding-left: .5rem; }
+html[data-view='mobile'] .topbar .topbar-current > .topbar-title {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  overflow: hidden; white-space: normal; text-overflow: ellipsis; overflow-wrap: break-word; line-height: 1.2;
+}
+html[data-view='mobile'] .topbar .auth-action { margin-left: 0; padding-inline: .5rem; }
+html[data-view='mobile'] .topbar .search-trigger-icon-btn { margin-left: 0; }
+html[data-view='mobile'] .topbar .topbar-row > .ml-1, html[data-view='mobile'] .topbar [data-cart-link] { margin-left: 0; }
+html[data-view='mobile'] .topbar .brand-text, html[data-view='mobile'] .topbar .topbar-module-icon { display: none; }
+html[data-view='mobile'] .topbar .topbar-current { margin-left: 0; padding-left: 0; border-left: 0; }
+
+.more-panel { width: 17rem; max-width: calc(100vw - 1rem); max-height: calc(100vh - 5rem); max-height: calc(100dvh - 5rem); overflow-y: auto; overscroll-behavior: contain; }
 
 /* E-Tutorial: judul pembaca mengikuti skala judul di layar sempit (ukuran Besar tetap lebih besar sesuai pilihan). */
 @media (max-width: 767px) {
@@ -1735,10 +1766,10 @@ html[data-reduce-motion='1'] ::view-transition-new(*) { animation: none !importa
    semua muat satu baris seperti sebelumnya. Hanya bilah atas yang berubah; target sentuh tetap 44 px. */
 @media (max-width: 767px) {
   .topbar > .h-14 { height: auto; min-height: 3.5rem; flex-wrap: wrap; }
-  .topbar .topbar-current { flex: 1 1 0; min-width: 4rem; }
+  .topbar .topbar-current { flex: 1 1 0; min-width: min-content; }
 }
 html[data-view='mobile'] .topbar > .h-14 { height: auto; min-height: 3.5rem; flex-wrap: wrap; }
-html[data-view='mobile'] .topbar .topbar-current { flex: 1 1 0; min-width: 4rem; }
+html[data-view='mobile'] .topbar .topbar-current { flex: 1 1 0; min-width: min-content; }
 
 /* Panel Pengaturan Tampilan di bilah atas. */
 .display-panel {
@@ -1832,3 +1863,11 @@ html[data-view='mobile'] .topbar .display-panel { right: .5rem; width: auto; max
 html[data-reduce-motion='1'] .display-fab-btn { transition: none; }
 html[data-reduce-motion='1'] .display-fab-btn:hover { transform: none; }
 .display-fab-panel.popover-enter { transform-origin: bottom right; }
+
+/* ---------- 18. PWA: banner offline ---------- */
+.offline-banner {
+  margin: 0; padding: .5rem 1rem; text-align: center; font-size: var(--fs-small); font-weight: 600;
+  background: rgb(var(--c-surface)); color: rgb(var(--c-ink));
+  border-bottom: 2px solid rgb(var(--c-warning-fill));
+}
+.offline-banner[hidden] { display: none; }

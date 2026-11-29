@@ -68,8 +68,12 @@ def get_version(conn):
 
 
 def user_tables(conn):
-    return [r[0] for r in conn.execute(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")]
+    """Tabel aplikasi (23 tabel Blueprint). Tabel virtual FTS5 dan tabel bayangannya (search_index_*) tidak dihitung:
+    itu indeks turunan yang dibuat ulang dari tabel konten, bukan data."""
+    rows = conn.execute(
+        "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").fetchall()
+    virtual = [n for n, sql in rows if (sql or "").upper().startswith("CREATE VIRTUAL")]
+    return [n for n, _ in rows if n not in virtual and not any(n.startswith(v + "_") for v in virtual)]
 
 
 _NOISE_RE = re.compile(r"'(?:[^']|'')*'|--[^\n]*")
@@ -82,13 +86,14 @@ def _normalize_sql(sql):
 
 
 def schema_signature(conn):
-    """{(jenis, nama): sql ternormalisasi} untuk semua tabel dan indeks buatan pengguna.
+    """{(jenis, nama): sql ternormalisasi} untuk semua tabel, indeks, dan trigger buatan pengguna.
 
-    Mencakup tipe, NOT NULL, DEFAULT, CHECK, UNIQUE, FK, dan indeks (bukan hanya nama kolom).
+    Mencakup tipe, NOT NULL, DEFAULT, CHECK, UNIQUE, FK, indeks, dan trigger (mis. penjaga indeks pencarian FTS5),
+    bukan hanya nama kolom. Tabel bayangan FTS5 (search_index_*) ikut tercatat karena SQLite menyimpannya sebagai tabel.
     """
     rows = conn.execute(
         "SELECT type, name, sql FROM sqlite_master "
-        "WHERE type IN ('table', 'index') AND name NOT LIKE 'sqlite_%' AND sql IS NOT NULL")
+        "WHERE type IN ('table', 'index', 'trigger') AND name NOT LIKE 'sqlite_%' AND sql IS NOT NULL")
     return {(t, n): _normalize_sql(s) for t, n, s in rows}
 
 
@@ -160,7 +165,11 @@ def _apply_step(conn, migration, expected_before, body=None):
         if isinstance(exc, MigrationError):
             raise
         if isinstance(exc, Exception):
-            raise MigrationError(f"{migration.name} gagal dan dibatalkan: {exc}") from exc
+            hint = ""
+            if "fts5" in str(exc).lower():
+                hint = (" SQLite pada Python ini tidak mendukung FTS5. Pakai Python resmi (python.org) atau SQLite lebih baru;"
+                        " sementara itu pencarian tetap berjalan dengan cadangan LIKE.")
+            raise MigrationError(f"{migration.name} gagal dan dibatalkan: {exc}.{hint}".replace("..", ".")) from exc
         raise
 
 
