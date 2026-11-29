@@ -6,7 +6,7 @@
              perubahan dibatalkan dan toast error ditampilkan.
    Klik manual pada pilihan tema memakai efek "circular reveal": warna tema baru tumbuh
    dari ikon tema (View Transitions API). Tanpa dukungan API itu, atau saat
-   prefers-reduced-motion aktif, tema langsung berganti seperti biasa. Perubahan otomatis
+   prefers-reduced-motion / "Kurangi animasi" aktif, tema langsung berganti seperti biasa. Perubahan otomatis
    (mode Sistem mengikuti OS, sinkron antartab, pembatalan gagal simpan) tidak beranimasi.
    API: DKE.prefs.getTheme(), setTheme(t), getView(), setView(v), isDark() */
 (function (global) {
@@ -92,8 +92,10 @@
   }
 
   /* ---------- transisi lingkaran ---------- */
+  // Aktif bila OS meminta, atau pengguna memilih "Kurangi animasi" di Pengaturan Tampilan (display.js).
   function prefersReducedMotion() {
-    return !!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    return root.getAttribute('data-reduce-motion') === '1' ||
+      !!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches);
   }
 
   function setAnimating(on) {
@@ -186,7 +188,7 @@
     }
   });
 
-  // Mode "Sistem": ikuti perubahan preferensi OS secara langsung.
+  // Mode "Ikuti perangkat" (nilai system): ikuti perubahan preferensi OS secara langsung.
   if (mq) {
     var onSystemChange = function () { if (state.theme === 'system') apply(); };
     if (mq.addEventListener) mq.addEventListener('change', onSystemChange);

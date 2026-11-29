@@ -110,7 +110,12 @@ memang memakainya.
 | peramban | Aplikasi untuk membuka web | Pesan galat | browser |
 | foto profil | Gambar pengguna | Profil | avatar |
 | tingkat | Pemula/Menengah/Lanjut pada kelas dan tutorial | Filter, detail kelas | level |
-| tema | Terang/gelap | bilah atas | skin |
+| tema | Terang, Gelap, Ikuti perangkat (nilai internal `system`) | bilah atas, Pengaturan tampilan | skin, Sistem |
+| pengaturan tampilan | Panel di bilah atas untuk ukuran teks, tema, kerapatan, animasi (berlaku di desktop dan Mobile) | bilah atas | display, appearance, preferensi |
+| ukuran teks | Kecil (87,5%), Normal (100%), Besar (112,5%), Sangat besar (125%) | Pengaturan tampilan | font size, zoom |
+| kerapatan | Nyaman atau Ringkas: jarak antar-elemen | Pengaturan tampilan | density, padat |
+| Kurangi animasi | Sakelar yang mematikan geser otomatis dan transisi besar | Pengaturan tampilan | reduce motion |
+| Kembalikan ke bawaan | Tombol yang mengembalikan semua pengaturan tampilan ke nilai awal | Pengaturan tampilan | Reset, Default |
 | hapus / ubah / simpan | Aksi standar tombol | Semua formulir | delete / edit / save |
 
 ## Istilah terlarang

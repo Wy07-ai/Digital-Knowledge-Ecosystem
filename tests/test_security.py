@@ -172,7 +172,10 @@ class SecurityHeaderTests(SecurityTestCase):
         html = r.get_data(as_text=True)
         inline = re.findall(r"<script(?![^>]*\bsrc=)([^>]*)>", html)
         executable = [a for a in inline if "application/json" not in a]
-        self.assertGreaterEqual(len(executable), 1)           # skrip tema anti-kedip
+        # Skrip anti-kedip (tema, ukuran teks, kerapatan, animasi) kini berkas statis prefs-init.js:
+        # dimuat sinkron di <head>, jadi tidak ada lagi skrip inline yang wajib ber-nonce di halaman dasar.
+        self.assertRegex(html, r'<script src="[^"]*js/prefs-init\.js"></script>')
+        self.assertLess(html.index("js/prefs-init.js"), html.index("css/custom.css"))
         for attrs in executable:
             self.assertIn(f'nonce="{nonce}"', attrs)
 

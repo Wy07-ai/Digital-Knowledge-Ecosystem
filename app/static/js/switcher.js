@@ -48,7 +48,8 @@
     if (openPop === p) openPop = null;
     panel.setAttribute('aria-hidden', 'true');
     panel.inert = true;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (document.documentElement.getAttribute('data-reduce-motion') === '1' ||
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       finishClose(panel);
     } else {
       panel.classList.add('popover-exit');

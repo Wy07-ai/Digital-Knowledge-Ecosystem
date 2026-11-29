@@ -6,7 +6,8 @@
    - Geser otomatis memakai jeda dari data-interval pada elemen carousel.
      Bila atribut hilang atau bukan angka positif, tidak ada geser otomatis.
    - Berhenti sementara saat hover, fokus, sentuhan, atau tab tersembunyi.
-   - prefers-reduced-motion: reduce mematikan geser otomatis; perubahan pengaturan dipantau lewat matchMedia.
+   - prefers-reduced-motion: reduce atau pilihan "Kurangi animasi" (data-reduce-motion) mematikan geser otomatis;
+     perubahan dipantau lewat matchMedia dan event dke:displaychange.
    - Keyboard pada kontrol: ArrowLeft/ArrowRight, Home, End. Geser sentuh (swipe) dengan ambang 40 px.
    - aria-live "off" saat geser otomatis, "polite" saat dijeda atau dipindah manual.
    - Tanpa JavaScript: slide pertama tampil dan kontrol tersembunyi; kelas .carousel-js memunculkan kontrol. */
@@ -31,13 +32,18 @@
   var canAuto = interval > 0;                      // NaN > 0 bernilai false
   var reducedQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
 
+  // "Kurangi animasi" di Pengaturan Tampilan (display.js) menandai <html data-reduce-motion="1">.
+  function userReduced() {
+    return document.documentElement.getAttribute('data-reduce-motion') === '1';
+  }
+
   var state = {
     index: 0,
     hover: false,
     focus: false,
     touch: false,
     hidden: !!document.hidden,
-    reduced: !!(reducedQuery && reducedQuery.matches),
+    reduced: userReduced() || !!(reducedQuery && reducedQuery.matches),
     manual: false                                  // slide baru saja dipindah manual (untuk aria-live)
   };
   var timer = null;
@@ -176,12 +182,18 @@
   // ---- prefers-reduced-motion: dipantau terus, bukan hanya saat muat ----
   if (reducedQuery) {
     var onReducedChange = function (e) {
-      state.reduced = !!e.matches;
+      state.reduced = userReduced() || !!e.matches;
       schedule();
     };
     if (reducedQuery.addEventListener) reducedQuery.addEventListener('change', onReducedChange);
     else if (reducedQuery.addListener) reducedQuery.addListener(onReducedChange);
   }
+
+  // Pilihan "Kurangi animasi" berubah tanpa muat ulang halaman: geser otomatis berhenti/berjalan lagi saat itu juga.
+  document.addEventListener('dke:displaychange', function () {
+    state.reduced = userReduced() || !!(reducedQuery && reducedQuery.matches);
+    schedule();
+  });
 
   // ---- geser sentuh (swipe) ----
   var startX = null;
