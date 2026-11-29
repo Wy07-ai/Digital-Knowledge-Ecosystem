@@ -3,6 +3,7 @@
    Markup: <div data-popover> <button data-popover-toggle> <div data-popover-panel hidden>
    Keyboard: Esc menutup dan mengembalikan fokus; panah/Home/End berpindah antar
    [data-popover-item]; Tab keluar dari panel menutupnya. Hanya satu panel terbuka.
+   Popover ber-[data-popover-focus] (tombol mengambang): fokus masuk ke panel saat dibuka, kembali ke tombol saat ditutup.
    Pemicu tambahan: tombol ber-[data-popover-open] + aria-controls=<id panel> membuka panel
    yang sama tanpa menggandakan isinya. aria-expanded semua pemicu dijaga sama, dan Esc
    mengembalikan fokus ke pemicu yang dipakai. */
@@ -96,7 +97,8 @@
     var toggle = e.target.closest('[data-popover-toggle]');
     if (toggle) {
       var p = toggle.closest('[data-popover]');
-      if (openPop === p) close(p); else { openers.delete(p); open(p); }
+      if (openPop === p) close(p, p.hasAttribute('data-popover-focus'));
+      else { openers.delete(p); open(p, p.hasAttribute('data-popover-focus')); }
       return;
     }
     if (openPop && !openPop.contains(e.target)) close(openPop);

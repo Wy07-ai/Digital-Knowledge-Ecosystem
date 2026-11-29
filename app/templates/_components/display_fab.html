@@ -1,0 +1,16 @@
+{# Tombol mengambang Pengaturan tampilan (Issue 6): hanya desktop; di layar sempit dan Mobile View disembunyikan CSS
+   (custom.css bagian 9b). Memakai popover yang sama (switcher.js): Esc, klik di luar, klik tombol lagi menutup.
+   data-popover-focus: fokus pindah ke panel saat dibuka dan kembali ke tombol saat ditutup. #}
+{% from '_components/_icons.html' import icon %}
+{% from '_components/display_panel_body.html' import body as display_body %}
+<div class="display-fab" data-popover data-popover-focus>
+  <button type="button" class="display-fab-btn" data-popover-toggle
+          aria-haspopup="true" aria-expanded="false" aria-controls="display-fab-panel"
+          aria-label="Pengaturan tampilan" title="Pengaturan tampilan">
+    {{ icon('sliders', 'h-6 w-6') }}
+  </button>
+  <div id="display-fab-panel" data-popover-panel hidden role="group" aria-label="Pengaturan tampilan"
+       class="display-fab-panel popover-enter rounded-xl border border-line bg-surface p-3 text-ink shadow-xl">
+    {{ display_body('dfab') }}
+  </div>
+</div>

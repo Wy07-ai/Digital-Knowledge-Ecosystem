@@ -1802,3 +1802,33 @@ html[data-view='mobile'] .topbar .display-panel { right: .5rem; width: auto; max
   color: rgb(var(--c-ink)); font-size: var(--fs-small); font-weight: 650; cursor: pointer;
 }
 .display-reset:hover { background: rgb(var(--c-border) / .6); }
+
+/* 9b. Tombol mengambang Pengaturan tampilan (Issue 6). Hanya desktop (>= 768 px dan bukan Mobile View).
+   z-index 45: di atas bilah atas (40), di bawah toast (60) yang berada di kanan atas. Jarak dari tepi 1.5rem;
+   body diberi ruang bawah agar konten terakhir dan tombol aksi halaman tidak tertimpa. */
+.display-fab { display: none; }
+@media (min-width: 768px) {
+  html:not([data-view='mobile']) .display-fab {
+    display: block; position: fixed; z-index: 45;
+    right: 1.5rem; bottom: 1.5rem; right: max(1.5rem, env(safe-area-inset-right, 0px)); bottom: max(1.5rem, env(safe-area-inset-bottom, 0px));
+  }
+  html:not([data-view='mobile']) body { padding-bottom: 5rem; }
+}
+.display-fab-btn {
+  display: flex; width: 3rem; height: 3rem; align-items: center; justify-content: center; border: 0; border-radius: 9999px;
+  background: rgb(var(--c-primary)); color: rgb(var(--c-on-primary)); cursor: pointer;
+  box-shadow: 0 4px 14px rgb(0 0 0 / .28); transition: transform 150ms ease-out, box-shadow 150ms ease-out;
+}
+.display-fab-btn:hover { transform: scale(1.06); box-shadow: 0 6px 18px rgb(0 0 0 / .32); }
+.display-fab-btn:focus-visible { outline: 3px solid rgb(var(--c-ink)); outline-offset: 3px; }
+.display-fab-btn[aria-expanded='true'] { --sl-fill: currentColor; }
+/* Panel membuka ke atas, rata kanan tombol; tinggi dibatasi agar tidak terpotong di jendela pendek. */
+.display-fab-panel {
+  position: absolute; right: 0; bottom: calc(100% + .75rem); z-index: 1;
+  width: 21rem; max-width: calc(100vw - 3rem);
+  max-height: calc(100vh - 6.5rem); max-height: calc(100dvh - 6.5rem); overflow-y: auto; overscroll-behavior: contain;
+}
+.display-fab-panel[hidden] { display: none; }
+html[data-reduce-motion='1'] .display-fab-btn { transition: none; }
+html[data-reduce-motion='1'] .display-fab-btn:hover { transform: none; }
+.display-fab-panel.popover-enter { transform-origin: bottom right; }

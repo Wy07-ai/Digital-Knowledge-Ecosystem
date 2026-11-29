@@ -66,6 +66,9 @@
   {# Bilah navigasi bawah (hanya layar sempit dan Mobile View). Kosongkan blok ini untuk menyembunyikannya di halaman tertentu. #}
   {% block bottom_nav %}{% include '_components/bottom_nav.html' %}{% endblock %}
 
+  {# Tombol mengambang Pengaturan tampilan (desktop saja). #}
+  {% include '_components/display_fab.html' %}
+
   {# Wadah toast. Pesan flash() Flask dikirim sebagai JSON aman dan ditampilkan oleh app.js. #}
   <div id="toast-root"></div>
   {% with flashes = get_flashed_messages(with_categories=true) %}
