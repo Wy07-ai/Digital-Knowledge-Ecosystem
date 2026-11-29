@@ -1,0 +1,10 @@
+{# Pengaturan tampilan inline untuk halaman Akun, memakai opsi dan perilaku panel yang sama. #}
+{% from '_components/display_panel_body.html' import body as display_body %}
+{% macro display_settings_section(pid) -%}
+<section class="display-settings-section mt-6 rounded-xl border border-line bg-surface p-4"
+         aria-labelledby="{{ pid }}-heading" data-display-settings>
+  <h2 id="{{ pid }}-heading" class="text-lg font-semibold">Pengaturan tampilan</h2>
+  <p class="mt-1 text-sm text-muted">Perubahan langsung terlihat.</p>
+  {{ display_body(pid, false) }}
+</section>
+{%- endmacro %}

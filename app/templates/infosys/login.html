@@ -1,5 +1,6 @@
 {% extends "infosys/layout_infosys.html" %}
 {% from "infosys/_auth.html" import auth_field %}
+{% from "_components/display_settings_section.html" import display_settings_section %}
 {% block title %}Masuk{% endblock %}
 {% block main_class %}max-w-md{% endblock %}
 {% block module_content %}
@@ -24,5 +25,6 @@
          href="{{ url_for('infosys.register', next=next_url) if next_url else url_for('infosys.register') }}">Daftar</a>
     </p>
   </section>
+  {{ display_settings_section('infosys-login-display') }}
 {% endblock %}
 {% block scripts_extra %}<script defer src="{{ url_for('static', filename='js/auth.js') }}"></script>{% endblock %}
