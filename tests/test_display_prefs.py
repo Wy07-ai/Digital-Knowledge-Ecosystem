@@ -168,6 +168,44 @@ class DisplayPrefsServerTests(unittest.TestCase):
                           "Kembalikan ke bawaan"):
                 self.assertIn(label, html)
 
+    def test_pengaturan_tampilan_ada_di_tab_akun_guest_dan_member(self):
+        for client, path in ((self.guest, "/infosys/login"), (self.guest, "/infosys/"),
+                             (self.member, "/infosys/")):
+            response = client.get(path)
+            self.assertEqual(response.status_code, 200, path)
+            html = response.get_data(as_text=True)
+            section = re.search(r'<section[^>]*data-display-settings.*?</section>', html, re.S)
+            self.assertIsNotNone(section, path)
+            self.assertIn("Pengaturan tampilan", section.group(0))
+            for needle in ('data-display-size="small"', 'data-display-size="normal"',
+                           'data-display-size="large"', 'data-display-size="xlarge"',
+                           'data-display-theme="light"', 'data-display-theme="dark"',
+                           'data-display-theme="system"', 'data-display-density="comfortable"',
+                           'data-display-density="compact"', "data-display-motion", "data-display-reset"):
+                self.assertIn(needle, section.group(0), path)
+            self.assertIn('aria-labelledby=', section.group(0), path)
+
+        guest_html = self.guest.get("/infosys/login").get_data(as_text=True)
+        self.assertIn('type="submit" class="btn btn-primary mt-6 w-full" data-submit>Masuk', guest_html)
+
+    def test_pengaturan_akun_memakai_macro_opsi_panel_yang_sama(self):
+        body = read("app", "templates", "_components", "display_panel_body.html")
+        section = read("app", "templates", "_components", "display_settings_section.html")
+        self.assertIn("display_body(pid, false)", section)
+        self.assertIn("data-display-size", body)
+        self.assertIn("data-display-theme", body)
+        self.assertIn("data-display-density", body)
+        self.assertIn("data-display-motion", body)
+        self.assertIn("data-display-reset", body)
+
+    def test_kontrol_pengaturan_tampilan_memenuhi_target_sentuh(self):
+        css = read("app", "static", "css", "custom.css")
+        self.assertIn("--tap:           44px", css)
+        for selector in (".display-seg > button", ".display-switch", ".display-reset"):
+            rule = re.search(re.escape(selector) + r"\s*\{([^}]*)\}", css)
+            self.assertIsNotNone(rule, selector)
+            self.assertIn("min-height: var(--tap)", rule.group(1), selector)
+
     def test_panel_dapat_dijangkau_keyboard(self):
         html = self.guest.get("/").get_data(as_text=True)
         panel = html[html.index('id="display-panel"'):]

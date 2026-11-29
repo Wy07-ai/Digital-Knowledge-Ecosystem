@@ -8,9 +8,12 @@
   <p class="mt-1 text-muted">{{ current_module.desc }}</p>
   {{ empty_state('Masuk untuk melihat akun Anda', 'Profil, log aktivitas, dan keamanan akun tersedia setelah Anda masuk.', 'Masuk', login_url()) }}
   <p class="text-center text-sm text-muted">Belum punya akun? <a class="font-semibold text-primary underline underline-offset-2" href="{{ url_for('infosys.register') }}">Daftar gratis</a></p>
+  {% from "_components/display_settings_section.html" import display_settings_section %}
+  {{ display_settings_section('infosys-guest-display') }}
 {% endblock %}
 
 {% block panel %}
+  {% from "_components/display_settings_section.html" import display_settings_section %}
   <h1 class="page-title font-bold tracking-tight">Ringkasan</h1>
   <p class="mt-1 text-muted">Ringkasan akun dan aktivitas Anda.</p>
 
@@ -49,6 +52,8 @@
       </div>
     {% endif %}
   </section>
+
+  {{ display_settings_section('infosys-member-display') }}
 
   <section class="mt-6" aria-labelledby="h-terbaru">
     <div class="flex items-center justify-between gap-2">

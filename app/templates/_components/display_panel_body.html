@@ -1,7 +1,9 @@
 {# Isi panel Pengaturan Tampilan, dipakai bilah atas (pid='display') dan tombol mengambang (pid='dfab').#}
-{% macro body(pid) -%}
+{% macro body(pid, show_title=True) -%}
 {% from '_components/_icons.html' import icon %}
+{% if show_title %}
     <p class="display-title">Tampilan</p>
+{% endif %}
 
     <div class="display-group" role="radiogroup" aria-labelledby="{{ pid }}-size-label">
       <p id="{{ pid }}-size-label" class="display-label">Ukuran teks</p>

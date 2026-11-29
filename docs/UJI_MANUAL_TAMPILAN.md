@@ -6,7 +6,8 @@ Berkas terkait: `app/static/js/prefs-init.js` (penerap awal, dimuat sinkron di `
 
 Tes otomatis: `python -m unittest tests.test_display_prefs -v` (bagian perilaku memakai Node, dilewati bila Node tidak ada).
 
-Panel dibuka dari ikon "Pengaturan tampilan" (huruf T) di bilah atas, di desktop maupun Mobile View.
+Panel dibuka dari ikon "Pengaturan tampilan" (huruf T) di bilah atas, di desktop maupun Mobile View. Di layar mobile,
+opsi yang sama juga tersedia pada tab Akun untuk Guest (`/infosys/login`) dan Member (`/infosys/`).
 
 | # | Langkah | Hasil yang diharapkan |
 |---|---------|-----------------------|
