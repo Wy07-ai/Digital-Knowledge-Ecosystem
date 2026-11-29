@@ -1613,3 +1613,192 @@ html[data-view='mobile'] .topbar-current > .truncate {
 }
 html[data-view='mobile'] .et-reader:not([data-font='lg']) .et-title { font-size: var(--fs-title); }
 html[data-view='mobile'] .et-reader:not([data-font='lg']) .et-step-title { font-size: calc(var(--et-fs) * 1.2); }
+
+/* ---------- 9. Pengaturan Tampilan (docs/UJI_MANUAL_TAMPILAN.md) ----------
+   Diatur oleh static/js/prefs-init.js (diterapkan sebelum halaman digambar) dan display.js (panel). Atribut di <html>:
+     style="font-size: 87.5% | 112.5% | 125%"  : ukuran teks. Tailwind dan token --fs-* memakai rem, jadi seluruh
+                                                 teks dan jarak berbasis rem ikut berskala. Target sentuh (--tap, px) tetap 44 px.
+     data-text-size = small | normal | large | xlarge
+     data-density   = comfortable | compact    : Ringkas merapatkan jarak di area konten (bukan bilah atas/bawah)
+     data-reduce-motion = 1 | 0                : mematikan geser otomatis dan transisi besar
+   Pengaturan Tampilan tidak mengubah skala mobile (bagian 1b): keduanya saling mengalikan. */
+
+/* Teks panjang tidak boleh mendorong halaman melebar saat ukuran teks besar di layar sempit. */
+main#konten { overflow-wrap: break-word; }
+main#konten :is(h1, h2, h3, h4, p, li, dd, dt, a, label, td, th) { min-width: 0; }
+
+/* Kerapatan "Ringkas": token jarak bersama (dipakai main#konten dan komponen yang membaca token). */
+html[data-density='compact'] {
+  --space-page-y:  .75rem;
+  --space-section: 1.5rem;
+  --space-gap:     .5rem;
+}
+html[data-density='compact'][data-view='mobile'] { --space-section: 1rem; }
+@media (max-width: 767px) {
+  html[data-density='compact'] { --space-section: 1rem; }
+}
+html[data-density='compact'] main#konten .card { padding: .875rem; }
+html[data-density='compact'] .menu-item { min-height: var(--tap); padding-block: .25rem; }
+
+/* Utilitas jarak versi 75% (dihasilkan dari tailwind.css; jalankan ulang skrip bila kelas jarak baru muncul). */
+/* GENERATED:kerapatan-ringkas BEGIN (python scripts/gen_kerapatan_css.py --tulis; jangan sunting tangan) */
+html[data-density='compact'] main#konten .-m-3{margin:-.5625rem}
+html[data-density='compact'] main#konten .-mt-6{margin-top:-1.125rem}
+html[data-density='compact'] main#konten .gap-1\.5{gap:.25rem}
+html[data-density='compact'] main#konten .gap-2{gap:.375rem}
+html[data-density='compact'] main#konten .gap-3{gap:.5625rem}
+html[data-density='compact'] main#konten .gap-4{gap:.75rem}
+html[data-density='compact'] main#konten .gap-5{gap:.9375rem}
+html[data-density='compact'] main#konten .gap-6{gap:1.125rem}
+html[data-density='compact'] main#konten .gap-x-3{column-gap:.5625rem}
+html[data-density='compact'] main#konten .gap-x-4{column-gap:.75rem}
+html[data-density='compact'] main#konten .gap-x-5{column-gap:.9375rem}
+html[data-density='compact'] main#konten .gap-x-6{column-gap:1.125rem}
+html[data-density='compact'] main#konten .gap-y-2{row-gap:.375rem}
+html[data-density='compact'] main#konten .mb-2{margin-bottom:.375rem}
+html[data-density='compact'] main#konten .mb-3{margin-bottom:.5625rem}
+html[data-density='compact'] main#konten .mb-4{margin-bottom:.75rem}
+html[data-density='compact'] main#konten .mb-5{margin-bottom:.9375rem}
+html[data-density='compact'] main#konten .mb-6{margin-bottom:1.125rem}
+html[data-density='compact'] main#konten .mb-8{margin-bottom:1.5rem}
+html[data-density='compact'] main#konten .ml-1\.5{margin-left:.25rem}
+html[data-density='compact'] main#konten .mt-10{margin-top:1.875rem}
+html[data-density='compact'] main#konten .mt-12{margin-top:2.25rem}
+html[data-density='compact'] main#konten .mt-1\.5{margin-top:.25rem}
+html[data-density='compact'] main#konten .mt-2{margin-top:.375rem}
+html[data-density='compact'] main#konten .mt-3{margin-top:.5625rem}
+html[data-density='compact'] main#konten .mt-4{margin-top:.75rem}
+html[data-density='compact'] main#konten .mt-5{margin-top:.9375rem}
+html[data-density='compact'] main#konten .mt-6{margin-top:1.125rem}
+html[data-density='compact'] main#konten .mt-7{margin-top:1.3125rem}
+html[data-density='compact'] main#konten .mt-8{margin-top:1.5rem}
+html[data-density='compact'] main#konten .my-8{margin-top:1.5rem;margin-bottom:1.5rem}
+html[data-density='compact'] main#konten .p-1\.5{padding:.25rem}
+html[data-density='compact'] main#konten .p-2{padding:.375rem}
+html[data-density='compact'] main#konten .p-3{padding:.5625rem}
+html[data-density='compact'] main#konten .p-4{padding:.75rem}
+html[data-density='compact'] main#konten .p-5{padding:.9375rem}
+html[data-density='compact'] main#konten .p-6{padding:1.125rem}
+html[data-density='compact'] main#konten .pb-2{padding-bottom:.375rem}
+html[data-density='compact'] main#konten .pb-3{padding-bottom:.5625rem}
+html[data-density='compact'] main#konten .pb-6{padding-bottom:1.125rem}
+html[data-density='compact'] main#konten .pb-8{padding-bottom:1.5rem}
+html[data-density='compact'] main#konten .pl-3{padding-left:.5625rem}
+html[data-density='compact'] main#konten .pl-5{padding-left:.9375rem}
+html[data-density='compact'] main#konten .pr-24{padding-right:4.5rem}
+html[data-density='compact'] main#konten .pt-1\.5{padding-top:.25rem}
+html[data-density='compact'] main#konten .pt-2{padding-top:.375rem}
+html[data-density='compact'] main#konten .pt-3{padding-top:.5625rem}
+html[data-density='compact'] main#konten .pt-4{padding-top:.75rem}
+html[data-density='compact'] main#konten .pt-5{padding-top:.9375rem}
+html[data-density='compact'] main#konten .pt-8{padding-top:1.5rem}
+html[data-density='compact'] main#konten .px-2{padding-left:.375rem;padding-right:.375rem}
+html[data-density='compact'] main#konten .px-3{padding-left:.5625rem;padding-right:.5625rem}
+html[data-density='compact'] main#konten .px-4{padding-left:.75rem;padding-right:.75rem}
+html[data-density='compact'] main#konten .px-6{padding-left:1.125rem;padding-right:1.125rem}
+html[data-density='compact'] main#konten .py-10{padding-top:1.875rem;padding-bottom:1.875rem}
+html[data-density='compact'] main#konten .py-2{padding-top:.375rem;padding-bottom:.375rem}
+html[data-density='compact'] main#konten .py-3{padding-top:.5625rem;padding-bottom:.5625rem}
+html[data-density='compact'] main#konten .py-4{padding-top:.75rem;padding-bottom:.75rem}
+html[data-density='compact'] main#konten .py-6{padding-top:1.125rem;padding-bottom:1.125rem}
+html[data-density='compact'] main#konten .py-8{padding-top:1.5rem;padding-bottom:1.5rem}
+html[data-density='compact'] main#konten .space-y-2>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.375rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.375rem*var(--tw-space-y-reverse))}
+html[data-density='compact'] main#konten .space-y-3>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.5625rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.5625rem*var(--tw-space-y-reverse))}
+html[data-density='compact'] main#konten .space-y-4>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.75rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.75rem*var(--tw-space-y-reverse))}
+html[data-density='compact'] main#konten .space-y-6>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.125rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.125rem*var(--tw-space-y-reverse))}
+@media (min-width: 640px) {
+  html[data-density='compact'] main#konten .sm\:gap-4{gap:.75rem}
+  html[data-density='compact'] main#konten .sm\:p-6{padding:1.125rem}
+  html[data-density='compact'] main#konten .sm\:p-7{padding:1.3125rem}
+  html[data-density='compact'] main#konten .sm\:p-8{padding:1.5rem}
+}
+@media (min-width: 1024px) {
+  html[data-density='compact'] main#konten .lg\:gap-4{gap:.75rem}
+}
+/* GENERATED:kerapatan-ringkas END */
+
+/* Kurangi animasi: sama dengan prefers-reduced-motion (bagian 7), tetapi atas pilihan pengguna. */
+html[data-reduce-motion='1'] *,
+html[data-reduce-motion='1'] *::before,
+html[data-reduce-motion='1'] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+html[data-reduce-motion='1'] ::view-transition-group(*),
+html[data-reduce-motion='1'] ::view-transition-old(*),
+html[data-reduce-motion='1'] ::view-transition-new(*) { animation: none !important; }
+
+/* Bilah atas di layar sempit dan Mobile View: bila ikon dan tombol tidak muat satu baris (ukuran teks Besar atau
+   Sangat besar, atau tombol Masuk di akun tamu), isinya turun ke baris kedua. Tanpa ini halaman melebar dan
+   muncul geseran horizontal. Judul aplikasi menyusut lebih dulu (basis 0, minimum 4rem); di ukuran Normal
+   semua muat satu baris seperti sebelumnya. Hanya bilah atas yang berubah; target sentuh tetap 44 px. */
+@media (max-width: 767px) {
+  .topbar > .h-14 { height: auto; min-height: 3.5rem; flex-wrap: wrap; }
+  .topbar .topbar-current { flex: 1 1 0; min-width: 4rem; }
+}
+html[data-view='mobile'] .topbar > .h-14 { height: auto; min-height: 3.5rem; flex-wrap: wrap; }
+html[data-view='mobile'] .topbar .topbar-current { flex: 1 1 0; min-width: 4rem; }
+
+/* Panel Pengaturan Tampilan di bilah atas. */
+.display-panel {
+  width: 21rem; max-width: calc(100vw - 1rem);
+  max-height: calc(100vh - 8rem); max-height: calc(100dvh - 8rem); overflow-y: auto; overscroll-behavior: contain;
+}
+/* Layar sempit dan Mobile View: tombol ini berada di tengah bilah, jadi panel berpatokan pada bilah atas
+   (selebar bilah, rata kanan) agar tidak keluar dari layar di sebelah kiri. */
+@media (max-width: 767px) {
+  .topbar .display-wrap { position: static; }
+  .topbar .display-panel { right: .5rem; width: auto; max-width: calc(100% - 1rem); left: auto; }
+}
+html[data-view='mobile'] .topbar .display-wrap { position: static; }
+html[data-view='mobile'] .topbar .display-panel { right: .5rem; width: auto; max-width: calc(100% - 1rem); left: auto; }
+
+.display-title { margin: 0 0 .5rem; padding: 0 .25rem; font-size: var(--fs-label); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: rgb(var(--c-muted)); }
+.display-group { margin-top: .75rem; }
+.display-label { margin: 0 0 .375rem; padding: 0 .25rem; font-size: var(--fs-small); font-weight: 650; color: rgb(var(--c-ink)); }
+.display-seg { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.25rem, 1fr)); gap: .375rem; }
+.display-seg--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.display-seg > button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .125rem;
+  min-height: var(--tap); padding: .375rem .5rem; border: 1px solid rgb(var(--c-border)); border-radius: .625rem;
+  background: rgb(var(--c-surface)); color: rgb(var(--c-ink)); font-size: var(--fs-small); font-weight: 550; line-height: 1.25;
+  text-align: center; cursor: pointer; transition: background-color 150ms ease-out, border-color 150ms ease-out;
+}
+.display-seg > button:hover { background: rgb(var(--c-border) / .6); }
+.display-seg > button[aria-checked='true'] {
+  border-color: rgb(var(--c-primary)); background: rgb(var(--c-primary)); color: rgb(var(--c-on-primary)); font-weight: 700;
+}
+.display-aa { font-weight: 700; line-height: 1; }
+.display-aa--small { font-size: .875rem; }
+.display-aa--normal { font-size: 1rem; }
+.display-aa--large { font-size: 1.125rem; }
+.display-aa--xlarge { font-size: 1.25rem; }
+/* Contoh huruf "A" memakai ukuran rem pada panel, bukan skala halaman: tetap terbaca sebagai perbandingan antarpilihan. */
+
+.display-switch {
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem; width: 100%;
+  min-height: var(--tap); padding: .5rem .625rem; border: 1px solid rgb(var(--c-border)); border-radius: .625rem;
+  background: rgb(var(--c-surface)); color: rgb(var(--c-ink)); text-align: left; cursor: pointer;
+}
+.display-switch:hover { background: rgb(var(--c-border) / .6); }
+.display-switch-text { display: flex; min-width: 0; flex-direction: column; }
+.display-switch-title { font-size: var(--fs-small); font-weight: 650; }
+.display-switch-hint { font-size: var(--fs-caption); color: rgb(var(--c-muted)); line-height: 1.35; }
+.display-switch-track {
+  position: relative; flex: none; width: 2.5rem; height: 1.5rem; border-radius: 9999px;
+  background: rgb(var(--c-muted) / .55); transition: background-color 150ms ease-out;
+}
+.display-switch-thumb {
+  position: absolute; top: .1875rem; left: .1875rem; width: 1.125rem; height: 1.125rem; border-radius: 9999px;
+  background: rgb(255 255 255); box-shadow: 0 1px 3px rgb(0 0 0 / .35); transition: transform 150ms ease-out;
+}
+.display-switch[aria-checked='true'] .display-switch-track { background: rgb(var(--c-primary)); }
+.display-switch[aria-checked='true'] .display-switch-thumb { transform: translateX(1rem); }
+
+.display-reset {
+  display: flex; align-items: center; justify-content: center; width: 100%; min-height: var(--tap); margin-top: .875rem;
+  border: 1px solid rgb(var(--c-border)); border-radius: .625rem; background: transparent;
+  color: rgb(var(--c-ink)); font-size: var(--fs-small); font-weight: 650; cursor: pointer;
+}
+.display-reset:hover { background: rgb(var(--c-border) / .6); }

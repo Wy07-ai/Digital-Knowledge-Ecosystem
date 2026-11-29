@@ -4,7 +4,9 @@ Dipanggil oleh static/js/theme.js saat Member mengganti tema atau tampilan.
 Guest tidak memakai endpoint ini (disimpan di localStorage).
 Body JSON (sebagian atau semua kolom):
     {"theme": "light|dark|system", "view_mode": "desktop|mobile",
-     "landing_mode": "launcher|last_module"}
+     "landing_mode": "launcher|last_module",
+     "text_size": "small|normal|large|xlarge", "density": "comfortable|compact", "reduce_motion": true|false}
+Tiga kolom terakhir adalah Pengaturan Tampilan (static/js/display.js); tema dan tampilan tetap dari theme.js.
 
 POST /api/notifications/read menandai notifikasi Member sebagai dibaca (dipanggil notif.js):
     {"id": <id notifikasi>}  atau  {"all": true}   ->  {"ok": true, "unread": <sisa belum dibaca>}
@@ -25,7 +27,11 @@ ALLOWED = {
     "theme": ("light", "dark", "system"),
     "view_mode": ("desktop", "mobile"),
     "landing_mode": ("launcher", "last_module"),
+    "text_size": ("small", "normal", "large", "xlarge"),
+    "density": ("comfortable", "compact"),
 }
+# Kolom ber-nilai boolean JSON (true/false, bukan 0/1/teks); disimpan sebagai INTEGER 0/1.
+BOOLEAN_FIELDS = ("reduce_motion",)
 
 
 def _json_error(message, status):
@@ -82,11 +88,14 @@ def update_global_settings():
     if not isinstance(data, dict) or not data:
         return _json_error(MSG_DATA_INVALID, 400)
 
-    unknown = sorted(set(data) - set(ALLOWED))
+    unknown = sorted(set(data) - set(ALLOWED) - set(BOOLEAN_FIELDS))
     if unknown:
         return _json_error(f"Pengaturan tidak dikenal: {', '.join(unknown)}.", 400)
     for key, value in data.items():
-        if value not in ALLOWED[key]:
+        if key in BOOLEAN_FIELDS:
+            if not isinstance(value, bool):
+                return _json_error(f"Nilai {key} belum sesuai. Pilih aktif atau nonaktif.", 400)
+        elif not isinstance(value, str) or value not in ALLOWED[key]:
             return _json_error(f"Nilai {key} belum sesuai. Pilih salah satu: {', '.join(ALLOWED[key])}.", 400)
 
     columns = list(data)                                   # sudah lolos daftar putih
@@ -98,7 +107,7 @@ def update_global_settings():
             f"INSERT INTO user_settings (user_id, {', '.join(columns)}, updated_at) "
             f"VALUES (?, {placeholders}, ?) "
             f"ON CONFLICT(user_id) DO UPDATE SET {updates}",
-            [g.user["id"], *[data[c] for c in columns], now_iso()],
+            [g.user["id"], *[int(data[c]) if c in BOOLEAN_FIELDS else data[c] for c in columns], now_iso()],
         )
         conn.commit()
     except sqlite3.Error:

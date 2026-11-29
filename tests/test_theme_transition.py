@@ -46,8 +46,11 @@ class ThemeSourceTests(unittest.TestCase):
         self.assertIn("/api/settings/global", self.js)
 
     def test_anti_flicker_script_untouched(self):
+        # Skrip anti-kedip kini berkas statis (prefs-init.js), dimuat sinkron di <head> base.html.
+        init = read("app", "static", "js", "prefs-init.js")
+        self.assertIn("d.classList.toggle('dark', dark);", init)
         base = read("app", "templates", "base.html")
-        self.assertIn("d.classList.toggle('dark', dark);", base)
+        self.assertIn("js/prefs-init.js", base)
         self.assertNotIn("startViewTransition", base)
 
     def test_topbar_marks_toggle(self):
@@ -66,6 +69,7 @@ function makeEnv() {
     dataset: { theme: 'light', view: 'desktop', member: scenario.member ? '1' : '0' },
     classList: { toggle(c, on) { on ? classes.add(c) : classes.delete(c); }, contains: c => classes.has(c) },
     attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; },
+    getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; },
     animate(kf, opt) { log.animate.push({ kf, opt }); }
   };
   const icon = { classList: { add() {}, remove() {} }, offsetWidth: 0,

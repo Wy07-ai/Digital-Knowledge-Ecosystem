@@ -36,7 +36,11 @@ CREATE TABLE IF NOT EXISTS user_settings (      -- pengaturan GLOBAL (1 baris pe
   landing_mode TEXT NOT NULL DEFAULT 'launcher',-- launcher | last_module
   last_module TEXT, last_path TEXT,             -- Smart Landing / Session Persistence
   updated_at TEXT
-);
+  -- Pengaturan Tampilan (versi 3); NULL = belum pernah diatur di akun. Koma di awal baris sengaja:
+  -- bentuknya sama persis dengan hasil ALTER TABLE di migrations/003, yang dicek tests/test_migrations.py.
+  , text_size TEXT CHECK (text_size IN ('small', 'normal', 'large', 'xlarge')),
+  density TEXT CHECK (density IN ('comfortable', 'compact')),
+  reduce_motion INTEGER CHECK (reduce_motion IN (0, 1)));
 
 CREATE TABLE IF NOT EXISTS module_settings (    -- pengaturan per MODUL (key-value)
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -267,4 +271,4 @@ CREATE INDEX IF NOT EXISTS idx_threads_user            ON threads(user_id, creat
 -- ===== VERSI SKEMA =====
 -- Harus sama dengan nomor migrasi terbaru di migrations/ (dijaga tests/test_migrations.py).
 -- schema.sql hanya dipakai untuk database KOSONG; database yang sudah ada dinaikkan lewat `python seed.py --migrate`.
-PRAGMA user_version = 2;
+PRAGMA user_version = 3;

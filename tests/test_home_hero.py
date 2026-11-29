@@ -165,13 +165,11 @@ class ScriptAndCspTests(HeroTestCase):
             self.assertNotRegex(html, r"\son(click|change|keydown|mouseover|mouseenter|focus|load)=")
 
     def test_tidak_ada_skrip_inline_baru(self):
-        """Satu-satunya skrip inline yang dieksekusi adalah skrip tema ber-nonce di base.html."""
-        r = self.client.get("/")
-        html = r.get_data(as_text=True)
-        nonce = re.search(r"'nonce-([^']+)'", r.headers["Content-Security-Policy"]).group(1)
+        """Tidak ada skrip inline yang dieksekusi: skrip anti-kedip kini berkas statis prefs-init.js."""
+        html = self.client.get("/").get_data(as_text=True)
         executable = [a for a in re.findall(r"<script(?![^>]*\bsrc=)([^>]*)>", html) if "application/json" not in a]
-        self.assertEqual(len(executable), 1)
-        self.assertIn(f'nonce="{nonce}"', executable[0])
+        self.assertEqual(executable, [])
+        self.assertIn("/static/js/prefs-init.js", html)
 
     def test_csp_tidak_dilonggarkan(self):
         csp = self.client.get("/").headers["Content-Security-Policy"]

@@ -42,6 +42,9 @@
 
     <div class="ml-1 flex flex-none items-center">
 
+      {# --- Pengaturan tampilan: ukuran teks, tema, kerapatan, kurangi animasi --- #}
+      {% include '_components/display_panel.html' %}
+
       {# --- Sakelar tema: Terang / Gelap / Sistem --- #}
       <div class="relative" data-popover>
         <button type="button" class="tb-btn" data-popover-toggle data-theme-toggle
@@ -62,7 +65,7 @@
             {{ icon('moon') }}<span>Gelap</span><span data-check>{{ icon('check', 'h-4 w-4') }}</span>
           </button>
           <button type="button" role="menuitemradio" aria-checked="false" class="menu-item" data-popover-item data-theme-option="system">
-            {{ icon('monitor') }}<span>Sistem</span><span data-check>{{ icon('check', 'h-4 w-4') }}</span>
+            {{ icon('monitor') }}<span>Ikuti perangkat</span><span data-check>{{ icon('check', 'h-4 w-4') }}</span>
           </button>
         </div>
       </div>

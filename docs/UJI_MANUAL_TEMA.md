@@ -14,8 +14,8 @@ Tes otomatis: `python -m unittest tests.test_theme_transition -v` (pemeriksaan f
 | 6 | Aktifkan Mobile View (tombol Mobile), ulangi langkah 1-3 | Lingkaran tetap tumbuh dari ikon dan menutupi seluruh layar, termasuk area di luar bingkai |
 | 7 | Perkecil jendela hingga lebar ponsel (<768 px), ulangi | Sama seperti langkah 6 |
 | 8 | Muat ulang halaman setelah memilih Gelap | Halaman langsung gelap tanpa kedip (skrip anti-kedip di `base.html` tidak berubah) |
-| 9 | Pilih "Sistem" saat OS bertema sama dengan tema sekarang | Tema berganti tanpa lingkaran (warna tidak berubah); centang menu pindah ke "Sistem" |
-| 10 | Pilih "Sistem", lalu ubah tema OS | Tema ikut berubah langsung tanpa lingkaran (efek hanya untuk klik manual) |
+| 9 | Pilih "Ikuti perangkat" saat OS bertema sama dengan tema sekarang | Tema berganti tanpa lingkaran (warna tidak berubah); centang menu pindah ke "Ikuti perangkat" |
+| 10 | Pilih "Ikuti perangkat", lalu ubah tema OS | Tema ikut berubah langsung tanpa lingkaran (efek hanya untuk klik manual) |
 | 11 | Aktifkan "Reduce motion" di OS (Windows: Efek animasi nonaktif), ulangi langkah 1 | Tema berganti langsung, tanpa lingkaran dan tanpa ikon berputar |
 | 12 | Firefox lama / Safari tanpa View Transitions (atau di konsol: `document.startViewTransition = undefined` sebelum klik) | Tema berganti langsung seperti sebelumnya; tidak ada galat di konsol |
 | 13 | Guest: setelah mengganti tema, buka DevTools > Application > Local Storage | `dke-theme` berisi `light`/`dark`/`system` sesuai pilihan |

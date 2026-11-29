@@ -51,6 +51,10 @@ DEFAULT_SETTINGS = {
     "landing_mode": "launcher",  # launcher | last_module (Smart Landing)
     "last_module": None,
     "last_path": None,
+    # Pengaturan Tampilan (dke:prefs). None = belum diatur di akun; perangkat memakai nilai lokalnya atau bawaan.
+    "text_size": None,         # small | normal | large | xlarge
+    "density": None,           # comfortable | compact
+    "reduce_motion": None,     # 0 | 1
 }
 
 # Penanda sesi: Member sudah "mendarat" (sudah membuka halaman apa pun) di sesi ini. Dipakai Beranda

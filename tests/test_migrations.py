@@ -34,8 +34,10 @@ def schema_db(path=":memory:"):
 
 
 def legacy_db(path):
-    """DB buatan skema lama: tabel dari schema.sql, tetapi tanpa user_version, dan berisi data."""
-    conn = schema_db(path)
+    """DB buatan skema lama: bentuk baseline (versi 1, sebelum migrasi apa pun), tanpa user_version, berisi data."""
+    conn = sqlite3.connect(path)
+    for stmt in migrate._statements(read(BASELINE)):
+        conn.execute(stmt)
     conn.execute("PRAGMA user_version = 0")
     conn.execute("INSERT INTO users (id, full_name, email, password_hash) VALUES (1, 'Ani', 'ani@x.test', 'h')")
     conn.execute("INSERT INTO users (id, full_name, email, password_hash) VALUES (2, 'Budi', 'b@x.test', 'h')")
@@ -128,7 +130,11 @@ class LegacyDbTests(TmpCase):
 
         conn = sqlite3.connect(self.db)
         self.assertEqual(migrate.get_version(conn), migrate.latest_version())
-        self.assertEqual(dump(conn), before)
+        after = dump(conn)
+        # Migrasi boleh menambah kolom di ujung baris; data lama (kolom awal) harus utuh.
+        for table, rows in before.items():
+            self.assertEqual([r[:len(b)] for r, b in zip(after[table], rows)], rows, table)
+            self.assertEqual(len(after[table]), len(rows), table)
         conn.close()
 
     def test_migrate_dua_kali_tidak_berefek_pada_kali_kedua(self):
