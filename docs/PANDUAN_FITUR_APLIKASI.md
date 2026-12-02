@@ -240,7 +240,7 @@ Uji: `python -m unittest tests.test_forum`; panduan manual: [`UJI_MANUAL_FORUM.m
   Jalurnya divalidasi ulang tiap tampil (lokal, masih cocok dengan rute, sesuai modul); bila tidak valid
   tombol disembunyikan. Label halaman diambil dari hierarki di `app/navigation.py`.
 - **landing_mode**: `launcher` menampilkan Beranda; `last_module` mengalihkan ke halaman terakhir, tetapi
-  hanya pada kedatangan pertama di sesi (penanda sesi `dke_landed`), supaya tombol DKE di Top-Bar tetap
+  hanya pada kedatangan pertama di sesi (penanda sesi `dke_landed`), supaya ikon Beranda di Top-Bar tetap
   bisa membuka Beranda. Login dan logout memanggil `session.clear()`, jadi login baru dialihkan lagi.
   Member mengubahnya lewat tombol "Saat membuka DKE" di Beranda (`static/js/launcher.js`, memakai
   `POST /api/settings/global`).
@@ -303,7 +303,7 @@ dan cocok untuk mobile. Modal pencarian cepat bisa menjadi issue lanjutan.
 |-------|----------|--------|
 | 1 | Tombol Kembali: menuju induk langsung di hierarki halaman, bukan riwayat browser | `app/navigation.py` |
 | 2 | Breadcrumb: tiap jenjang bisa diklik; di mobile menjadi `... > Halaman`, tombol `...` membuka jenjang tersembunyi | `_components/breadcrumb.html` |
-| 3 | Ikon grid menuju halaman daftar aplikasi; tombol DKE menuju Beranda | `_components/topbar.html` |
+| 3 | Ikon grid menuju halaman daftar aplikasi; ikon Beranda (tanpa tulisan DKE) menuju Beranda | `_components/topbar.html` |
 | 3 (mobile) | Bilah navigasi bawah: Beranda, Aplikasi, Cari, Akun; hanya di layar < 768 px dan Mobile View | `_components/bottom_nav.html` |
 
 **Bilah navigasi bawah (mobile)**: di layar sempit (< 768 px) dan Mobile View, navigasi level 3 juga tersedia sebagai bilah tetap di dasar layar

@@ -88,10 +88,38 @@ class MarkupTest(TopbarCase):
         head = self.header()
         for needle in (r'<a href="/aplikasi" class="tb-btn dke-hide-mobile"',
                        r'<div class="relative dke-hide-mobile" data-popover>\s*<button[^>]*data-theme-toggle',
-                       r'<button type="button" class="tb-btn dke-hide-mobile" data-popover-toggle data-display-toggle',
                        r'<button type="button" class="tb-btn view-toggle dke-hide-mobile" data-view-toggle'):
             with self.subTest(needle=needle):
                 self.assertRegex(head, needle)
+
+    def test_header_desktop_minimalis_tanpa_tulisan_dke_dan_tombol_t(self):
+        """Issue header: tulisan DKE dan tombol T (ukuran teks) dihapus; ikon Beranda jadi satu-satunya tautan ke '/'."""
+        for member in (False, True):
+            with self.subTest(member=member):
+                if member:
+                    self.login()
+                head = self.header()
+                self.assertNotIn("brand-text", head)
+                self.assertNotIn("brand-mark", head)
+                self.assertNotRegex(re.sub(r"<[^>]+>", " ", head), r"\bDKE\b")      # tidak ada teks DKE yang terlihat
+                home = re.search(r'<a href="/" class="tb-btn brand-link"[^>]*>(.*?)</a>', head, re.DOTALL)
+                self.assertIsNotNone(home)
+                self.assertIn('aria-label="Beranda DKE"', home.group(0))
+                self.assertEqual(len(re.findall(r"<svg", home.group(1))), 1)           # hanya ikon
+                self.assertNotIn("<span", home.group(1))
+                # Tombol T: tidak ada ikon text-size dan tidak ada tombol Pengaturan tampilan yang terlihat di bilah.
+                self.assertNotIn('d="M4 7V4h16v3"', head.split('id="more-panel"')[0])
+                toggle = re.search(r'<button[^>]*data-display-toggle[^>]*>', head).group(0)
+                self.assertIn(" hidden", toggle)
+                self.assertIn('tabindex="-1"', toggle)
+
+    def test_beranda_aktif_ditandai_dan_pencarian_serta_tema_tetap_ada(self):
+        head = self.header("/")
+        self.assertRegex(head, r'class="tb-btn brand-link"[^>]*aria-current="page"')
+        self.assertIn('role="search"', head)
+        self.assertIn("data-theme-toggle", head)
+        self.assertIn("data-view-toggle", head)
+        self.assertNotRegex(self.header("/aplikasi"), r'class="tb-btn brand-link"[^>]*aria-current="page"')
 
     def test_guest_menu_berisi_daftar_dan_tanpa_keluar(self):
         head = self.header()
@@ -174,8 +202,8 @@ class CssRulesTest(unittest.TestCase):
 
     def test_label_sekunder_disembunyikan_di_bawah_480_dan_mobile_view(self):
         block = media_block(self.css, "@media (max-width: 479px) {\n")
-        self.assertIn(".topbar .brand-text, .topbar .topbar-module-icon { display: none; }", block)
-        self.assertIn("html[data-view='mobile'] .topbar .brand-text", self.css)
+        self.assertIn(".topbar .topbar-module-icon { display: none; }", block)
+        self.assertIn("html[data-view='mobile'] .topbar .topbar-module-icon", self.css)
 
     def test_ponsel_320_menyembunyikan_ikon_beranda_karena_ada_tab_beranda(self):
         block = media_block(self.css, "@media (max-width: 359px) {\n")

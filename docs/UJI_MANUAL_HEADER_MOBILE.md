@@ -29,7 +29,7 @@ Ukuran teks harus **Normal** (Pengaturan tampilan > Ukuran teks). Ulangi pada 32
 
 | # | Lebar | Akun | Langkah | Hasil yang diharapkan |
 |---|-------|------|---------|-----------------------|
-| 9 | 360 px | Guest | Buka `/` | Terlihat: ikon Beranda, nama halaman, ikon Cari, tombol **Masuk**, tombol tiga titik. Tidak terlihat: ikon grid, tema, ukuran teks, Mobile, Daftar |
+| 9 | 360 px | Guest | Buka `/` | Terlihat: ikon Beranda, nama halaman, ikon Cari, tombol **Masuk**, tombol tiga titik. Tidak terlihat: ikon grid, tema, Mobile, Daftar |
 | 10 | 360 px | Member | Buka `/forum/` | Terlihat: ikon Beranda, nama halaman, Cari, lonceng (badge angka tetap tampak), tiga titik. Avatar tidak ada di bilah |
 | 11 | 320 px | Guest | Buka `/ecommerce/` | Ikon Beranda tidak ada di bilah (tab Beranda di bilah bawah), tombol Keranjang tampil, nama halaman utuh |
 | 12 | 320-414 px | Guest dan Member | Ukur tombol di bilah (DevTools) | Masuk, Cari, Keranjang, lonceng, dan tiga titik masing-masing minimal 44 x 44 px |
@@ -46,7 +46,7 @@ Ukuran teks harus **Normal** (Pengaturan tampilan > Ukuran teks). Ulangi pada 32
 
 | # | Lebar | Mode | Langkah | Hasil yang diharapkan |
 |---|-------|------|---------|-----------------------|
-| 21 | 1280 px | Desktop | Buka `/` | Bilah atas tidak berubah: ikon grid, DKE, nama halaman, kolom cari, tema, ukuran teks, Mobile, Masuk, Daftar. Tidak ada tombol tiga titik |
+| 21 | 1280 px | Desktop | Buka `/` | Bilah atas tidak berubah: ikon grid, ikon Beranda (tanpa tulisan DKE), nama halaman, kolom cari, tema, Mobile, Masuk, Daftar. Tidak ada tombol T (ukuran teks; pengaturannya ada di Profil & Pengaturan dan tombol mengambang) dan tidak ada tombol tiga titik |
 | 22 | 1280 px | Klik "Mobile" | Lihat bilah | Muncul tombol tiga titik; tombol Mobile hilang dari bilah; nama halaman utuh |
 | 23 | 1280 px | Mobile View | Ketuk tiga titik | Ada butir **Tampilan Mobile** dalam keadaan aktif (`aria-pressed=true`) |
 | 24 | 1280 px | Mobile View | Ketuk Tampilan Mobile | Kembali ke Desktop; bilah atas desktop kembali |

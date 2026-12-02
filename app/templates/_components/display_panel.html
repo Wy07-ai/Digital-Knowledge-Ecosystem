@@ -1,4 +1,7 @@
 {# Pengaturan Tampilan (satu modul untuk desktop dan Mobile View). Dipasang di bilah atas, sebelum menu tema.
+   Tombol "T" (ukuran teks) TIDAK lagi tampil di bilah atas: di desktop pengaturan ini ada di Profil & Pengaturan dan
+   tombol mengambang. Panel ini tetap ada untuk Mobile View / layar sempit, dibuka dari Menu lainnya (data-popover-open).
+   Tombol di bawah hanya jangkar teknis switcher.js (popover wajib punya toggle): tersembunyi, tidak bisa difokus.
    Perilaku: static/js/display.js. Gaya: custom.css bagian 9 (.display-*). Teks mengikuti docs/GLOSARIUM_TEKS.md.
    Tombol berstatus memakai aria-checked: role=radio untuk pilihan tunggal, role=switch untuk Kurangi animasi. #}
 {% from '_components/_icons.html' import icon %}
@@ -6,10 +9,9 @@
 {# Di layar sempit dan Mobile View tombol ini disembunyikan; panelnya dibuka dari Menu lainnya (topbar.html) lewat
    data-popover-open. data-popover-fallback: tujuan fokus saat panel ditutup bila tombol ini tersembunyi. #}
 <div class="relative display-wrap" data-popover data-popover-fallback="[data-more-toggle]">
-  <button type="button" class="tb-btn dke-hide-mobile" data-popover-toggle data-display-toggle
+  <button type="button" data-popover-toggle data-display-toggle hidden tabindex="-1" aria-hidden="true"
           aria-haspopup="true" aria-expanded="false" aria-controls="display-panel"
-          aria-label="Pengaturan tampilan" title="Pengaturan tampilan">
-    {{ icon('text-size') }}
+          aria-label="Pengaturan tampilan">
   </button>
   <div id="display-panel" data-popover-panel hidden role="group" aria-label="Pengaturan tampilan"
        class="display-panel popover-enter absolute right-0 top-full z-50 mt-2 rounded-xl border border-line bg-surface p-3 text-ink shadow-xl">

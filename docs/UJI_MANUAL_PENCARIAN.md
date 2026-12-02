@@ -26,7 +26,7 @@ minimal 44 px, dan kontras terbaca di tema Terang dan Gelap.
 | 1 | 1280 px | Mobile View mati | Guest | Buka `/` | Di bilah atas, sebelum tombol tema, ada kolom pencarian dengan ikon kaca pembesar dan petunjuk "Cari kelas, produk, tutorial..."; tidak ada tombol ikon terpisah |
 | 2 | 1280 px | Mobile View mati | Member | Buka `/` | Kolom pencarian sama; tombol tema, Mobile, lonceng, dan profil tetap tampil dan tidak terdorong keluar bilah |
 | 3 | 1280 px | Mobile View mati | Guest | Klik kolom pencarian | Kolom melebar dengan halus, latar menjadi putih, ada cincin fokus putih; petunjuk tetap terbaca |
-| 4 | 1280 px | Mobile View mati | Guest | Tekan Tab dari tombol DKE sampai ke kolom | Kolom bisa difokus keyboard; cincin fokus tampak jelas |
+| 4 | 1280 px | Mobile View mati | Guest | Tekan Tab dari ikon Beranda sampai ke kolom | Kolom bisa difokus keyboard; cincin fokus tampak jelas |
 | 5 | 1280 px | Mobile View mati | Guest | Tekan `/` di halaman mana pun (fokus di luar kolom isian) | Fokus pindah ke kolom pencarian dan isinya terpilih |
 | 6 | 1280 px | Mobile View mati | Member | Buka `/forum/buat`, klik kolom judul topik, ketik `/` | Karakter `/` masuk ke kolom judul; fokus tidak direbut |
 | 7 | 1280 px | Mobile View mati | Guest | Ketik `kelas` lalu tekan Enter | Peramban membuka `/cari?q=kelas`; kolom di bilah atas tetap berisi `kelas` |
