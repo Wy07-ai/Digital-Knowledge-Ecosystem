@@ -281,11 +281,17 @@ html.dark .badge--warning { background: #78350F; color: #FEF3C7; }
   background: linear-gradient(112deg, rgb(var(--c-header-deep)) 0%, rgb(var(--c-header)) 68%, #24499a 100%);
   box-shadow: 0 8px 22px -16px rgb(2 6 23 / .72);
 }
-.brand-link { gap: .5rem; padding-inline: .5rem .75rem; font-weight: 750; letter-spacing: -.025em; }
-.brand-mark {
-  display: inline-flex; width: 1.875rem; height: 1.875rem; align-items: center; justify-content: center;
-  border: 1px solid rgb(255 255 255 / .26); border-radius: .625rem;
-  background: rgb(255 255 255 / .14);
+/* Beranda = tombol ikon saja (tanpa tulisan DKE), ukuran dan jarak sama dengan tombol Daftar aplikasi. */
+.brand-link { padding-inline: .5rem; }
+/* Halaman aktif: latar lembut (bukan hanya warna) pada tombol ikon bilah atas. */
+.topbar .tb-btn[aria-current='page'] { background: rgb(255 255 255 / .18); }
+/* Desktop: kelompok kiri (aplikasi, Beranda) rapat; kelompok kanan diberi jarak seragam .25rem.
+   Layar sempit dan Mobile View memakai jarak 0 (lihat bagian 17a) agar muat di 320 px. */
+.topbar-actions { gap: .25rem; }
+/* Label teks sekunder (Mobile, nama profil): hanya di layar lebar (>= 1024 px); di bawahnya tombol berupa ikon saja. */
+.tb-label-wide { display: none; }
+@media (min-width: 1024px) {
+  .tb-label-wide { display: inline; }
 }
 .topbar-current { border-color: rgb(255 255 255 / .24); }
 .topbar-module-icon {
@@ -481,15 +487,15 @@ html[data-view='mobile'] #toast-root {
    Mobile View diganti tombol ikon (.dke-show-mobile). Cincin fokus putih lewat :focus-within. */
 .search-trigger {
   position: relative; display: flex; align-items: center; flex: 0 1 auto;
-  width: clamp(11rem, 24vw, 18rem); min-width: 9rem; min-height: 44px;
+  width: clamp(10rem, 20vw, 16rem); min-width: 9rem; min-height: 44px;
   margin-left: auto; margin-right: .5rem;
-  border: 1px solid rgb(255 255 255 / .4); border-radius: 9999px;
-  background: rgb(255 255 255 / .12); color: #fff;
+  border: 1px solid rgb(255 255 255 / .28); border-radius: 9999px;
+  background: rgb(255 255 255 / .1); color: #fff;
   transition: width var(--dur-base) var(--ease-out), background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
 }
 .search-trigger:hover { background: rgb(255 255 255 / .2); }
 .search-trigger:focus-within {
-  width: clamp(14rem, 36vw, 28rem); background: #fff; border-color: #fff;
+  width: clamp(13rem, 32vw, 26rem); background: #fff; border-color: #fff;
   color: rgb(15 23 42); outline: 2px solid #fff; outline-offset: 2px;
 }
 .search-trigger-icon { position: absolute; left: .875rem; display: flex; pointer-events: none; }
@@ -1596,13 +1602,14 @@ a.badge::after, .fm-author::after {
 /* ---------- 17a. Bilah atas di layar sempit dan Mobile View ----------
    Tujuan: nama halaman (Beranda, Aplikasi, Pencarian, nama aplikasi) terbaca utuh pada lebar 320-414 px.
    Cara: (1) ikon yang jarang dipakai pindah ke Menu lainnya (topbar.html, kelas dke-hide-mobile / dke-show-mobile);
-   (2) label sekunder disembunyikan (teks "DKE" dan ikon aplikasi aktif di bawah 480 px / Mobile View; aksen aplikasi tetap
+   (2) label sekunder disembunyikan (ikon aplikasi aktif di bawah 480 px / Mobile View; aksen aplikasi tetap
    terlihat pada garis bawah bilah); (3) nama halaman boleh turun ke baris kedua pada batas kata (bukan dipotong di
    tengah kata pendek) dan baru diberi elipsis bila lebih dari dua baris; (4) tombol Masuk dan ikon aksi tetap 44 px.
    Dijaga tests/test_topbar_mobile.py; ukur di peramban dengan scripts/audit_mobile.py. */
 @media (max-width: 767px) {
 .topbar .topbar-row { gap: .125rem; padding-inline: .5rem; }
-.topbar .brand-link { padding-inline: .25rem .375rem; }
+.topbar .brand-link { padding-inline: .25rem; }
+.topbar .topbar-actions { gap: 0; }
 .topbar .topbar-current { flex: 1 1 0; min-width: min-content; margin-left: .25rem; padding-left: .5rem; }
 .topbar .topbar-current > .topbar-title {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
@@ -1613,7 +1620,7 @@ a.badge::after, .fm-author::after {
 .topbar .topbar-row > .ml-1, .topbar [data-cart-link] { margin-left: 0; }
 }
 @media (max-width: 479px) {
-.topbar .brand-text, .topbar .topbar-module-icon { display: none; }
+.topbar .topbar-module-icon { display: none; }
 .topbar .topbar-current { margin-left: 0; padding-left: 0; border-left: 0; }
 }
 /* Ponsel sangat kecil (320-359 px): ikon Beranda di bilah atas disembunyikan karena tab Beranda ada di bilah navigasi bawah.
@@ -1623,7 +1630,8 @@ a.badge::after, .fm-author::after {
 }
 .topbar-nowrap { white-space: nowrap; }
 html[data-view='mobile'] .topbar .topbar-row { gap: .125rem; padding-inline: .5rem; }
-html[data-view='mobile'] .topbar .brand-link { padding-inline: .25rem .375rem; }
+html[data-view='mobile'] .topbar .brand-link { padding-inline: .25rem; }
+.topbar .topbar-actions { gap: 0; }
 html[data-view='mobile'] .topbar .topbar-current { flex: 1 1 0; min-width: min-content; margin-left: .25rem; padding-left: .5rem; }
 html[data-view='mobile'] .topbar .topbar-current > .topbar-title {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
@@ -1632,7 +1640,7 @@ html[data-view='mobile'] .topbar .topbar-current > .topbar-title {
 html[data-view='mobile'] .topbar .auth-action { margin-left: 0; padding-inline: .5rem; }
 html[data-view='mobile'] .topbar .search-trigger-icon-btn { margin-left: 0; }
 html[data-view='mobile'] .topbar .topbar-row > .ml-1, html[data-view='mobile'] .topbar [data-cart-link] { margin-left: 0; }
-html[data-view='mobile'] .topbar .brand-text, html[data-view='mobile'] .topbar .topbar-module-icon { display: none; }
+html[data-view='mobile'] .topbar .topbar-module-icon { display: none; }
 html[data-view='mobile'] .topbar .topbar-current { margin-left: 0; padding-left: 0; border-left: 0; }
 
 .more-panel { width: 17rem; max-width: calc(100vw - 1rem); max-height: calc(100vh - 5rem); max-height: calc(100dvh - 5rem); overflow-y: auto; overscroll-behavior: contain; }

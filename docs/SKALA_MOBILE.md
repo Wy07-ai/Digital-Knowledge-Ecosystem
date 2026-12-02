@@ -23,7 +23,7 @@ Aturan kerja: jangan menulis `text-[13px]` atau `font-size` literal untuk peran 
 ## Bilah atas di layar sempit
 
 Nama halaman di bilah atas tampil utuh pada 320-414 px (sebelumnya disembunyikan di bawah 640 px karena terpotong menjadi "Be...").
-Ruangnya dibebaskan dengan memindahkan aksi yang jarang dipakai ke **Menu lainnya** dan menyembunyikan label sekunder (teks "DKE" dan ikon
+Ruangnya dibebaskan dengan memindahkan aksi yang jarang dipakai ke **Menu lainnya** dan menyembunyikan label sekunder (ikon
 aplikasi aktif di bawah 480 px; ikon Beranda di bawah 360 px). Nama halaman boleh dua baris pada batas kata. Tombol Masuk, Cari, Keranjang,
 lonceng, dan Menu lainnya tetap >= 44 x 44 px. Aturan: `custom.css` bagian 17a; tes: `tests/test_topbar_mobile.py`; uji manual:
 `docs/UJI_MANUAL_HEADER_MOBILE.md`.

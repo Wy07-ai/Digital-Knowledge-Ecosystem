@@ -1,6 +1,8 @@
-{# Global Top-Bar (sticky). Urutan sesuai wireframe Blueprint 5.4:
-   [Daftar aplikasi] [Home DKE] Judul modul ...... [Cari] [Tema] [Mobile] [Bell] [Profil]
+{# Global Top-Bar (sticky), desktop dibuat minimalis:
+   [Daftar aplikasi] [Beranda (ikon)] | Judul halaman ...... [Cari] [Tema] [Mobile] [Bell] [Profil]
    Guest: [Cari] [Tema] [Mobile] [Masuk] [Daftar].
+   Tidak ada tulisan "DKE" di bilah (ikon Beranda cukup, nama bagi pembaca layar ada di aria-label) dan tidak ada
+   tombol ukuran teks: Pengaturan tampilan dipusatkan di Profil & Pengaturan dan tombol mengambang (display_fab.html).
 
    Layar sempit dan Mobile View (kelas dke-hide-mobile / dke-show-mobile, lihat custom.css bagian 17a):
    nama halaman diprioritaskan agar tampil utuh. Yang tersisa di bilah: [Beranda] Nama halaman [Cari] [Keranjang]
@@ -18,10 +20,9 @@
     </a>
 
     <a href="{{ url_for('main.index') }}" class="tb-btn brand-link"
-       aria-label="Beranda DKE"
+       aria-label="Beranda DKE" title="Beranda"
        {% if request.endpoint == 'main.index' %}aria-current="page"{% endif %}>
-      <span class="brand-mark">{{ icon('home', 'h-4 w-4') }}</span>
-      <span class="brand-text">DKE</span>
+      {{ icon('home', 'h-6 w-6') }}
     </a>
 
     <p class="topbar-current ml-1 flex min-w-0 items-center gap-2 border-l border-white/25 pl-3 text-sm font-semibold">
@@ -38,7 +39,7 @@
          aria-label="Keranjang belanja, {{ cart_item_count }} item"
          {% if request.endpoint == 'ecommerce.cart' %}aria-current="page"{% endif %}>
         {{ icon('ecommerce') }}
-        <span class="dke-hide-mobile">Keranjang</span>
+        <span class="tb-label-wide">Keranjang</span>
         <span data-cart-count class="cart-count absolute right-0 top-0 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-amber-300 px-1 text-2xs font-bold leading-none text-amber-950 ring-2 ring-header">{{ '99+' if cart_item_count > 99 else cart_item_count }}</span>
       </a>
     {% endif %}
@@ -46,7 +47,7 @@
     {# Pencarian: kolom di desktop, tombol ikon di mobile dan Mobile View (lihat search_trigger.html). #}
     {% include '_components/search_trigger.html' %}
 
-    <div class="ml-1 flex flex-none items-center">
+    <div class="topbar-actions ml-1 flex flex-none items-center">
 
       {# --- Pengaturan tampilan: ukuran teks, tema, kerapatan, kurangi animasi --- #}
       {% include '_components/display_panel.html' %}
@@ -79,7 +80,7 @@
       {# --- Pengalih Mobile View (Desktop = nonaktif, Mobile = aktif) --- #}
       <button type="button" class="tb-btn view-toggle dke-hide-mobile" data-view-toggle aria-pressed="false"
               aria-label="Tampilan Mobile" title="Tampilan Mobile (aktif/nonaktif)">
-        {{ icon('smartphone') }}<span class="dke-hide-mobile">Mobile</span>
+        {{ icon('smartphone') }}<span class="tb-label-wide">Mobile</span>
       </button>
 
       {% if current_user %}
@@ -135,8 +136,8 @@
                   aria-haspopup="true" aria-expanded="false" aria-controls="profile-panel"
                   aria-label="Menu profil {{ current_user['full_name'] }}">
             <span class="flex h-8 w-8 items-center justify-center rounded-full bg-white text-sm font-bold text-header" aria-hidden="true">{{ current_user['full_name'][:1]|upper }}</span>
-            <span class="dke-hide-mobile max-w-[8rem] truncate">{{ current_user['full_name'].split()[0] }}</span>
-            <span class="dke-hide-mobile">{{ icon('chevron-down', 'h-4 w-4') }}</span>
+            <span class="tb-label-wide max-w-[8rem] truncate">{{ current_user['full_name'].split()[0] }}</span>
+            <span class="tb-label-wide">{{ icon('chevron-down', 'h-4 w-4') }}</span>
           </button>
           <div id="profile-panel" data-popover-panel hidden
                class="popover-enter absolute right-0 top-full z-50 mt-2 w-64 max-w-[calc(100vw-1rem)] rounded-xl border border-line bg-surface p-1.5 text-ink shadow-xl">
