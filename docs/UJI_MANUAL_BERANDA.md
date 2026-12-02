@@ -88,3 +88,11 @@ Susunan kartu yang diharapkan di semua baris: (1) area visual berlatar gradien d
 | 52 | 360 px | Mode sentuh DevTools | Guest | Ketuk sebuah kartu lalu kembali | Tidak ada kartu yang "menempel" naik atau bergaris bayangan setelah disentuh |
 | 53 | 1280 px dan 360 px | Mobile View mati dan nyala | Guest | Buka `/dev/ui-test`, lihat bagian 5 | Grid kartu sama dengan Beranda: 3 kolom di desktop, 2 kolom di mobile dan Mobile View |
 | 54 | 360 px dan Mobile View | Layar sempit dan Mobile View | Guest | Buka `/ecommerce/` dan `/infosys/` | Grid produk dan kartu di sana tetap satu kolom (tidak ikut berubah menjadi 2 kolom) |
+
+## Penyederhanaan Beranda (kotak informasi dihapus)
+
+- Pengunjung (belum masuk): tidak ada lagi kotak "Belajar lebih mudah, saat semuanya terhubung." di antara carousel dan daftar aplikasi. Carousel langsung diikuti judul "Pilih aplikasi Anda" dan enam kartu.
+- Judul h1 tetap ada untuk pembaca layar (`sr-only`), tidak terlihat di layar.
+- Anggota (sudah masuk): strip sapaan dan tombol "Lanjutkan" tetap tampil karena memuat aksi.
+- Jarak carousel/strip ke daftar aplikasi: 28 px di desktop, 20 px di mobile (`.hero-carousel + .home-apps`).
+- Uji manual: (1) buka Beranda sebagai pengunjung di lebar 1280 px dan 360 px, pastikan tidak ada ruang kosong atau kotak di bawah carousel; (2) hitung enam kartu: Information System, E-Commerce, E-Learning, E-Tutorial, Portal, Forum; (3) geser carousel dengan panah, titik, dan swipe; (4) masuk sebagai anggota, pastikan strip "Lanjutkan" masih ada.

@@ -211,10 +211,24 @@ class SlideDataTests(unittest.TestCase):
 
 
 class ResumeStripTests(HeroTestCase):
-    def test_guest_tanpa_lanjutkan_tetapi_dengan_sapaan_umum(self):
+    def test_guest_tanpa_kotak_informasi_dan_tanpa_lanjutkan(self):
         html = self.html()
         self.assertNotIn("data-resume", html)
-        self.assertIn("Satu akun untuk enam aplikasi", html)
+        self.assertNotIn('class="home-strip"', html)
+        self.assertNotIn("Satu akun untuk enam aplikasi", html)
+        self.assertNotIn("Belajar lebih mudah, saat semuanya terhubung", html)
+        # judul halaman tetap ada (h1 untuk pembaca layar), tepat satu
+        self.assertEqual(len(re.findall(r"<h1\b", html)), 1)
+        self.assertRegex(html, r'<h1 id="home-hero-title" class="sr-only">')
+        # carousel langsung diikuti daftar aplikasi dengan judul dan enam kartu
+        self.assertIn("Pilih aplikasi Anda", html)
+        apps = re.search(r'<section class="home-apps".*?</section>', html, re.S).group(0)
+        self.assertEqual(len(re.findall(r'data-module="(\w+)"', apps)), 6)
+
+    def test_member_tetap_punya_strip_sapaan(self):
+        self.login()
+        html = self.html()
+        self.assertIn('class="home-strip"', html)
         self.assertEqual(len(re.findall(r"<h1\b", html)), 1)
 
     def test_member_dengan_riwayat_melihat_strip_lanjutkan(self):

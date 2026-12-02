@@ -655,6 +655,8 @@ html.dark .ecom-product-art { background: linear-gradient(135deg, #422006, #713f
 .home-orbit-node-two { top: .5rem; right: .25rem; }
 .home-orbit-node-three { right: 1rem; bottom: -.125rem; }
 .home-apps { margin-top: var(--space-section); }
+/* Tepat di bawah carousel atau strip: jarak lebih rapat daripada antarbagian lain (desktop 28 px, mobile 20 px). */
+.hero-carousel + .home-apps, .home-strip + .home-apps { margin-top: min(var(--space-section), 1.75rem); }
 .home-section-heading {
   display: flex; align-items: end; justify-content: space-between; gap: 1rem; margin-bottom: 1rem;
 }

@@ -10,16 +10,14 @@
 {% block content %}
   {{ hero_carousel(hero_slides, hero_interval) }}
 
-  {# Strip tipis di bawah carousel: sapaan personal dan tombol "Lanjutkan" (data-resume) tetap seperti sebelumnya. #}
+  {# Pengunjung (guest): tidak ada kotak informasi, langsung carousel lalu daftar aplikasi. Judul h1 hanya untuk pembaca layar.
+     Anggota: strip tipis berisi sapaan dan tombol "Lanjutkan" (data-resume), karena memuat aksi yang berguna. #}
+  {% if not first_name %}<h1 id="home-hero-title" class="sr-only">Beranda Digital Knowledge Ecosystem</h1>{% endif %}
+  {% if first_name %}
   <section class="home-strip" aria-labelledby="home-hero-title">
     <div class="home-strip-copy">
-      {% if first_name %}
-        <h1 id="home-hero-title">Halo, {{ first_name }}.</h1>
-        <p>Pilih aplikasi, atau lanjutkan aktivitas terakhir.</p>
-      {% else %}
-        <h1 id="home-hero-title">Belajar lebih mudah, saat semuanya terhubung.</h1>
-        <p>Satu akun untuk enam aplikasi belajar dan berkarya.</p>
-      {% endif %}
+      <h1 id="home-hero-title">Halo, {{ first_name }}.</h1>
+      <p>Pilih aplikasi, atau lanjutkan aktivitas terakhir.</p>
     </div>
 
     {% if resume %}
@@ -41,6 +39,7 @@
       </a>
     {% endif %}
   </section>
+  {% endif %}
 
   <section class="home-apps" aria-labelledby="home-apps-title">
     <div class="home-section-heading">

@@ -131,9 +131,12 @@ class BerandaGuestTests(LauncherTestCase):
         self.assertIn("Belum ada kelas", self.widget_text(html, "elearning"))
         self.assertIn("Belum ada artikel", self.widget_text(html, "portal"))
 
-    def test_subjudul_guest_singkat_dengan_istilah_aplikasi(self):
+    def test_guest_tanpa_kotak_informasi_dan_istilah_aplikasi_konsisten(self):
         html = self.html("/")
-        self.assertIn("Satu akun untuk enam aplikasi", html)
+        self.assertNotIn("Satu akun untuk enam aplikasi", html)
+        self.assertNotIn("Belajar lebih mudah, saat semuanya terhubung", html)
+        self.assertNotIn("home-strip", html)
+        self.assertIn("Pilih aplikasi Anda", html)
         self.assertNotIn("modul", re.sub(r"data-module|module", "", html.lower().split("<main")[1].split("launcher-grid")[0]))
 
     def test_deskripsi_ada_di_title_dan_aria_describedby_bukan_teks_tampil(self):
