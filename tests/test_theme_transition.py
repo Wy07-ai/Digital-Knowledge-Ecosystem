@@ -41,6 +41,20 @@ class ThemeSourceTests(unittest.TestCase):
         self.assertIn("mix-blend-mode: normal", self.css)
         self.assertIn("html[data-theme-animating]", self.css)
 
+    def test_color_fade_fallback(self):
+        # Fade warna untuk perubahan tanpa efek lingkaran; hanya sesaat (tanpa transisi saat muat awal).
+        for needle in ("data-theme-fade", "fadeColors", "FADE_MS"):
+            self.assertIn(needle, self.js)
+        self.assertIn("html:not([data-reduce-motion='1'])[data-theme-fade]", self.css)
+        self.assertIn("@media (prefers-reduced-motion: no-preference)", self.css)
+        for prop in ("background-color", "border-color", "color", "fill", "stroke", "box-shadow"):
+            self.assertIn(prop, self.css.split("[data-theme-fade]", 1)[1][:900])
+        self.assertIn("280ms", self.css)
+        # Tidak ada pemasangan atribut saat berkas dimuat (di luar fungsi): hanya di fadeColors().
+        self.assertEqual(self.js.count("setAttribute('data-theme-fade'"), 1)
+        init = read("app", "static", "js", "prefs-init.js")
+        self.assertNotIn("theme-fade", init)
+
     def test_storage_behaviour_untouched(self):
         self.assertIn("localStorage.setItem(LS[kind], value)", self.js)
         self.assertIn("/api/settings/global", self.js)

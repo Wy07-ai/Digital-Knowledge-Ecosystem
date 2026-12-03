@@ -325,6 +325,23 @@ html[data-theme-animating] *::after { transition: none !important; }
 html[data-theme-animating] [data-theme-toggle],
 html[data-theme-animating] [data-theme-option] { pointer-events: none; }
 
+/* Fade warna saat tema berganti tanpa efek lingkaran (peramban tanpa View Transitions, mode Sistem, sinkron
+   antartab, pembatalan). theme.js memasang html[data-theme-fade] hanya ~300 ms saat tema berganti, jadi tidak ada
+   transisi ketika halaman pertama dimuat (tanpa kedip) dan hover/animasi lain tidak terpengaruh di luar jendela itu.
+   Hanya properti warna yang dianimasikan (tanpa layout), sehingga ringan. Tidak berlaku bila prefers-reduced-motion
+   atau "Kurangi animasi" aktif (dijaga juga oleh theme.js). Tetap < 300 ms agar terasa singkat. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-reduce-motion='1'])[data-theme-fade],
+  html:not([data-reduce-motion='1'])[data-theme-fade] *,
+  html:not([data-reduce-motion='1'])[data-theme-fade] *::before,
+  html:not([data-reduce-motion='1'])[data-theme-fade] *::after {
+    transition-property: background-color, border-color, color, fill, stroke, box-shadow, text-decoration-color, outline-color !important;
+    transition-duration: 280ms !important;
+    transition-timing-function: ease-in-out !important;
+    transition-delay: 0s !important;
+  }
+}
+
 /* Item menu di dalam popover */
 .menu-item {
   display: flex; align-items: center; gap: .75rem; width: 100%;

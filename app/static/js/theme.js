@@ -6,8 +6,11 @@
              perubahan dibatalkan dan toast error ditampilkan.
    Klik manual pada pilihan tema memakai efek "circular reveal": warna tema baru tumbuh
    dari ikon tema (View Transitions API). Tanpa dukungan API itu, atau saat
-   prefers-reduced-motion / "Kurangi animasi" aktif, tema langsung berganti seperti biasa. Perubahan otomatis
-   (mode Sistem mengikuti OS, sinkron antartab, pembatalan gagal simpan) tidak beranimasi.
+   prefers-reduced-motion / "Kurangi animasi" aktif, tema langsung berganti seperti biasa.
+   Setiap perubahan terang/gelap yang TIDAK memakai efek lingkaran (peramban tanpa View Transitions, mode Sistem
+   mengikuti OS, sinkron antartab, pembatalan gagal simpan) memakai fade warna singkat (FADE_MS) lewat atribut
+   data-theme-fade di <html>; atribut dipasang hanya sesaat saat berganti, jadi tidak ada transisi (dan tidak
+   ada kedip) ketika halaman pertama dimuat. Fade dilewati bila prefers-reduced-motion / "Kurangi animasi" aktif.
    API: DKE.prefs.getTheme(), setTheme(t), getView(), setView(v), isDark() */
 (function (global) {
   'use strict';
@@ -21,7 +24,9 @@
   var settingsUrl = root.dataset.settingsUrl || '/api/settings/global';
   var mq = global.matchMedia ? global.matchMedia('(prefers-color-scheme: dark)') : null;
   var REVEAL_MS = 550;                                   // durasi lingkaran membesar
+  var FADE_MS = 280;                                     // durasi fade warna (samakan dengan durasi di custom.css)
   var animating = false;                                 // true selama transisi tema berjalan
+  var fadeTimer = null;
 
   var state = {
     theme: THEMES.indexOf(root.dataset.theme) >= 0 ? root.dataset.theme : 'system',
@@ -33,6 +38,8 @@
   }
 
   function apply() {
+    // Fade warna bila terang/gelap berubah dan efek lingkaran tidak sedang berjalan (lihat fadeColors).
+    if (!animating && root.classList.contains('dark') !== isDark()) fadeColors();
     root.classList.toggle('dark', isDark());
     root.dataset.theme = state.theme;
     root.dataset.view = state.view;
@@ -98,9 +105,21 @@
       !!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches);
   }
 
+  // Fade warna: pasang data-theme-fade sesaat; CSS (custom.css) menghaluskan background, border, teks, dan
+  // warna ikon di seluruh komponen. Dilepas lagi setelah FADE_MS supaya hover dan komponen lain normal kembali.
+  function fadeColors() {
+    if (prefersReducedMotion() || !global.setTimeout) return;
+    root.setAttribute('data-theme-fade', '1');
+    if (fadeTimer) global.clearTimeout(fadeTimer);
+    fadeTimer = global.setTimeout(function () {
+      fadeTimer = null;
+      root.removeAttribute('data-theme-fade');
+    }, FADE_MS + 40);
+  }
+
   function setAnimating(on) {
     animating = on;
-    if (on) root.setAttribute('data-theme-animating', '1');
+    if (on) { root.removeAttribute('data-theme-fade'); root.setAttribute('data-theme-animating', '1'); }
     else root.removeAttribute('data-theme-animating');
   }
 
