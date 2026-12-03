@@ -71,7 +71,7 @@ _QUERIES = {
         "ORDER BY datetime(p.created_at) DESC, p.id DESC LIMIT ? OFFSET ?"),
     "akun": (
         "SELECT COUNT(*) FROM users",
-        "SELECT id, full_name, email, role, is_active, created_at, last_login_at FROM users "
+        "SELECT id, full_name, email, role, is_active, can_edit_content, created_at, last_login_at FROM users "
         "ORDER BY id LIMIT ? OFFSET ?"),
 }
 
@@ -252,3 +252,35 @@ def admin_deactivate_user(user_id):
 @admin_required
 def admin_activate_user(user_id):
     return _set_user_status(user_id, make_active=True)
+
+
+# --------------------------------------------------------------------------
+# Izin Editor Konten (beri / cabut) - hanya Member; admin selalu boleh
+# --------------------------------------------------------------------------
+@bp.route("/admin/akun/<int:user_id>/izin-editor", methods=["POST"])
+@admin_required
+def admin_toggle_editor(user_id):
+    db = get_db()
+    user = db.execute("SELECT id, full_name, email, role, can_edit_content FROM users WHERE id = ?",
+                      (user_id,)).fetchone()
+    if user is None:
+        abort(404)
+    back = _admin_url("akun")
+    if not _csrf_ok():
+        return redirect(back)
+    if user["role"] == "admin":
+        flash("Admin sudah otomatis boleh memakai Editor Konten.", "info")
+        return redirect(back)
+    grant = request.form.get("izin") == "beri"
+    try:
+        db.execute("UPDATE users SET can_edit_content = ? WHERE id = ?", (1 if grant else 0, user_id))
+        log_activity(MODULE, "admin_grant_editor" if grant else "admin_revoke_editor",
+                     f"Akun #{user_id} {user['full_name']} ({user['email']})", commit=False)
+        db.commit()
+    except sqlite3.Error:
+        db.rollback()
+        current_app.logger.exception("Admin gagal mengubah izin editor id=%s", user_id)
+        flash(MSG_CHANGE_FAILED, "error")
+        return redirect(back)
+    flash(f"{user['full_name']} kini {'boleh' if grant else 'tidak lagi boleh'} memakai Editor Konten.", "success")
+    return redirect(back)

@@ -327,3 +327,15 @@ npm run build:fonts         # hanya bila ingin menyalin ulang Inter ke app/stati
   (yang menyisipkan `<style>` di akhir `<head>`) agar kaskade tidak berubah. Jangan dipindah.
 - Font Inter (subset latin, 4 bobot) ada di `app/static/fonts/` dan dideklarasikan lewat `@font-face` di `tailwind.src.css`;
   `font-display: swap` dengan cadangan `system-ui`.
+
+
+## Editor Konten: keamanan unggahan dan keluaran
+
+- **XSS**: `app/editor/sanitizer.py` mengurai HTML masukan menjadi pohon lalu membangun ulang keluaran dari daftar putih tag, atribut, dan kelas. `script`, `style`,
+  `iframe`, `svg`, `form`, atribut `on*`, `style` (selain `text-align`), dan skema `javascript:`/`data:` tidak pernah lolos. Hasilnya idempoten; tampilan membersihkan ulang
+  isi dari database (`content_html()`), sehingga data yang dirusak langsung di database pun tidak dieksekusi.
+- **CSP tidak berubah**: `script-src 'self' 'nonce-...'`, tanpa `unsafe-inline`/`unsafe-eval`. `editor.js` berkas statis; tidak ada penangan inline. `style-src` tidak dilonggarkan karena format memakai kelas.
+- **Unggahan**: format diperiksa dari isi berkas (magic bytes dan header dimensi), ekstensi harus cocok, SVG ditolak, batas 5 MB/berkas, 10.000 px per sisi, 40 megapiksel,
+  50 MB per pengguna, 30 unggahan per 10 menit. Nama di disk acak (128 bit). Penyajian: tipe tetap dari database, `nosniff`, CSP `default-src 'none'; sandbox`.
+- **CSRF**: field `csrf_token` untuk formulir, header `X-CSRF-Token` untuk API; permintaan `Sec-Fetch-Site: cross-site` ditolak.
+- Berkas gambar di `instance/uploads/` bersifat publik bila URL-nya diketahui (nama acak tak bisa ditebak). Jangan unggah gambar rahasia.

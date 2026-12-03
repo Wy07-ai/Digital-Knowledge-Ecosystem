@@ -1,0 +1,14 @@
+{% extends "editor/layout_editor.html" %}
+{% block title %}Hapus konten{% endblock %}
+{% block editor_content %}
+  <section class="ce-confirm card" aria-labelledby="ce-del-title">
+    <h1 id="ce-del-title" class="ce-title">Hapus konten ini?</h1>
+    <p class="ce-lead">Konten <strong>{{ doc.title }}</strong> ({{ 'terbit' if doc.status == 'published' else 'draf' }}) akan dihapus permanen
+      {% if doc.status == 'published' %}dan tidak lagi bisa dibaca orang lain{% endif %}. Tindakan ini tidak bisa dibatalkan.</p>
+    <form method="post" action="{{ url_for('editor.delete', doc_id=doc.id) }}" class="ce-actions">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <a class="btn btn-secondary" href="{{ url_for('editor.edit', doc_id=doc.id) }}">Batal</a>
+      <button type="submit" class="btn btn-danger">Ya, hapus konten</button>
+    </form>
+  </section>
+{% endblock %}

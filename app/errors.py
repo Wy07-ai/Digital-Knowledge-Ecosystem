@@ -30,6 +30,7 @@ ERROR_TEXT = {
 API_TEXT = {
     403: "Akun Anda tidak punya izin untuk tindakan ini.",
     404: "Data yang diminta tidak ditemukan.",
+    413: "Berkas terlalu besar.",
     405: "Tindakan ini tidak tersedia untuk alamat tersebut.",
     500: "Ada gangguan di sisi kami. Coba lagi sebentar lagi.",
     503: "Server sedang sibuk, coba lagi.",
@@ -53,7 +54,8 @@ def is_api_request():
     from . import MODULE_BY_KEY  # impor tertunda: app/__init__.py mengimpor modul ini
 
     parts = [p for p in request.path.split("/") if p][:2]
-    return bool(parts) and (parts[0] == "api" or (len(parts) == 2 and parts[0] in MODULE_BY_KEY and parts[1] == "api"))
+    return bool(parts) and (parts[0] == "api" or (
+        len(parts) == 2 and (parts[0] in MODULE_BY_KEY or parts[0] == "konten") and parts[1] == "api"))
 
 
 def _status_of(error):

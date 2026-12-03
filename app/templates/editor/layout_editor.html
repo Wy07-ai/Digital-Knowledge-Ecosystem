@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{# Layout Editor Konten (/konten): fondasi bersama, bukan salah satu dari 6 aplikasi (aksen netral).
+   CSS editor.css memuat gaya editor DAN gaya tampilan konten (.ce-content) yang sama dipakai di halaman baca. #}
+{% block head_extra %}<link rel="stylesheet" href="{{ url_for('static', filename='css/editor.css') }}">{% endblock %}
+{% block main_class %}max-w-5xl{% endblock %}
+{% block content %}
+  {% set ep = request.endpoint %}
+  <nav class="ce-subnav" aria-label="Navigasi konten">
+    <a href="{{ url_for('editor.index') }}" class="ce-subnav-link{{ ' is-active' if ep in ('editor.index', 'editor.view') }}"
+       {% if ep in ('editor.index', 'editor.view') %}aria-current="page"{% endif %}>Konten terbit</a>
+    {% if can_edit_content() %}
+      <a href="{{ url_for('editor.mine') }}" class="ce-subnav-link{{ ' is-active' if ep == 'editor.mine' }}"
+         {% if ep == 'editor.mine' %}aria-current="page"{% endif %}>{{ 'Kelola konten' if current_user and current_user['role'] == 'admin' else 'Konten saya' }}</a>
+      <a href="{{ url_for('editor.new') }}" class="ce-subnav-link{{ ' is-active' if ep == 'editor.new' }}"
+         {% if ep == 'editor.new' %}aria-current="page"{% endif %}>+ Konten baru</a>
+    {% endif %}
+  </nav>
+  {% block editor_content %}{% endblock %}
+{% endblock %}

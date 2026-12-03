@@ -417,3 +417,34 @@ Tombol "T" dan kontrol tersebar (tombol mengambang, menu tema, bagian di Akun da
 Cara kerja: `settings_panel.html` (isi, satu salinan) di dalam `settings_dialog.html` (`<dialog>` modal: fokus terkunci, Esc menutup) atau halaman
 `main/settings.html`. `settings.js` membuka dialog, mengelola panah keyboard dan halaman awal; `display.js` dan `theme.js` menerapkan serta menyimpan
 nilainya (anti-kedip di `prefs-init.js`). Panduan uji: `docs/UJI_MANUAL_PENGATURAN.md`.
+
+
+## Editor Konten
+
+Blueprint `editor` (`/konten`), kode di `app/editor/`. Fondasi penulisan konten untuk lima aplikasi berkonten.
+
+| Rute | Fungsi |
+|------|--------|
+| `GET /konten/` | Konten terbit (publik), filter `?aplikasi=` |
+| `GET /konten/baca/<slug>` | Baca konten terbit (publik) |
+| `GET /konten/saya` | Konten saya (admin: semua), filter status dan aplikasi |
+| `GET/POST /konten/baru` | Buat konten (Simpan draf / Terbitkan) |
+| `GET/POST /konten/<id>/sunting` | Buka dan ubah draf atau konten terbit |
+| `GET /konten/<id>/pratinjau` | Pratinjau versi tersimpan (hanya penulis/admin) |
+| `POST /konten/<id>/tarik` | Kembalikan konten terbit menjadi draf |
+| `GET/POST /konten/<id>/hapus` | Hapus dengan halaman konfirmasi |
+| `POST /konten/api/pratinjau` | Pratinjau isi yang belum disimpan (JSON, header `X-CSRF-Token`) |
+| `POST /konten/api/unggah` | Unggah gambar (multipart, header `X-CSRF-Token`) |
+| `GET /konten/media/<nama>` | Penyajian gambar |
+
+- **Izin**: `users.can_edit_content = 1` atau `role = 'admin'`. Penulis hanya bisa membuka konten miliknya (konten orang lain: 404); admin bisa semuanya.
+- **Data**: `content_documents` (judul, aplikasi tujuan, `body_html` tersanitasi, status draft/published, slug dibuat saat terbit) dan `media_files` (metadata gambar).
+  Dua penyuntingan serentak terdeteksi lewat `loaded_at` (409, isi pengguna tidak hilang).
+- **Format**: font (Inter, Sans-serif sistem, Serif, Monospace), ukuran (Kecil, Normal, Besar, Sangat besar, Judul besar), perataan, dan heading
+  disimpan sebagai **kelas CSS daftar putih** (`ce-font-*`, `ce-size-*`, `ce-align-*`), bukan atribut `style`. Gaya ada di `static/css/editor.css`
+  (`.ce-content`), dipakai sama di editor, pratinjau, dan halaman baca. Hanya font yang sudah ada di perangkat (tanpa CDN).
+- **Menampilkan konten di aplikasi lain** (misalnya halaman Portal): pakai `{{ content_html(doc.body_html) }}` di template. Fungsi ini membersihkan ulang
+  isi dan tidak butuh `|safe`. `app.editor.sanitizer.to_text()` memberi teks polos untuk kutipan.
+- Fondasi ini belum otomatis menggantikan isi bawaan aplikasi lain (mis. `articles.body` Portal masih teks polos); menghubungkannya adalah langkah berikutnya.
+- Log aktivitas: `content_create`, `content_update`, `content_publish`, `content_unpublish`, `content_delete`, `media_upload`, `admin_grant_editor`, `admin_revoke_editor`.
+- Gambar yang tidak lagi dipakai konten tidak dihapus otomatis dari `instance/uploads/` (dibatasi kuota per pengguna).

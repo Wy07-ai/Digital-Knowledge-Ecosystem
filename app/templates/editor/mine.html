@@ -1,0 +1,56 @@
+{% extends "editor/layout_editor.html" %}
+{% from "_components/empty_state.html" import empty_state %}
+{% from "infosys/_panel_macros.html" import pagination with context %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block editor_content %}
+  <header class="ce-head">
+    <h1 class="ce-title">{{ page_title }}</h1>
+    <a class="btn btn-primary" href="{{ url_for('editor.new', aplikasi=module_key or None) }}">+ Konten baru</a>
+  </header>
+  <p class="ce-lead">{% if is_admin %}Semua draf dan konten terbit dari semua penulis.{% else %}Draf dan konten terbit Anda. Buka draf mana pun untuk melanjutkan menulis.{% endif %}
+    ({{ counts.get('draft', 0) }} draf, {{ counts.get('published', 0) }} terbit)</p>
+
+  <nav class="ce-chips" aria-label="Saring status">
+    <a href="{{ url_for('editor.mine', aplikasi=module_key or None) }}" class="ce-chip{{ ' is-active' if not status_key }}">Semua status</a>
+    <a href="{{ url_for('editor.mine', status='draf', aplikasi=module_key or None) }}" class="ce-chip{{ ' is-active' if status_key == 'draf' }}">Draf</a>
+    <a href="{{ url_for('editor.mine', status='terbit', aplikasi=module_key or None) }}" class="ce-chip{{ ' is-active' if status_key == 'terbit' }}">Terbit</a>
+  </nav>
+  <nav class="ce-chips" aria-label="Saring aplikasi">
+    <a href="{{ url_for('editor.mine', status=status_key or None) }}" class="ce-chip{{ ' is-active' if not module_key }}">Semua aplikasi</a>
+    {% for key, name in modules %}
+      <a href="{{ url_for('editor.mine', status=status_key or None, aplikasi=key) }}" class="ce-chip{{ ' is-active' if module_key == key }}">{{ name }}</a>
+    {% endfor %}
+  </nav>
+
+  {% if not rows %}
+    {{ empty_state('Belum ada konten', 'Mulai menulis: simpan sebagai draf, lalu terbitkan bila sudah siap.',
+                   'Tulis konten baru', url_for('editor.new'), 'portal') }}
+  {% else %}
+    <div class="ce-table-wrap">
+      <table class="ce-table">
+        <caption class="sr-only">Daftar konten, halaman {{ pager.page }} dari {{ pager.pages }}</caption>
+        <thead>
+          <tr><th scope="col">Judul</th><th scope="col">Aplikasi</th><th scope="col">Status</th>
+              {% if is_admin %}<th scope="col">Penulis</th>{% endif %}
+              <th scope="col">Diubah</th><th scope="col"><span class="sr-only">Aksi</span></th></tr>
+        </thead>
+        <tbody>
+          {% for r in rows %}
+            <tr>
+              <td class="ce-cell-title"><a href="{{ url_for('editor.edit', doc_id=r.id) }}">{{ r.title }}</a></td>
+              <td>{{ module_name(r.module_key) }}</td>
+              <td><span class="badge {{ 'badge--success' if r.status == 'published' else 'badge--muted' }}">{{ status_labels[r.status] }}</span></td>
+              {% if is_admin %}<td>{{ r.author_name }}</td>{% endif %}
+              <td class="ce-nowrap">{{ r.updated_at|waktu }}</td>
+              <td class="ce-actions-cell">
+                <a class="btn btn-secondary" href="{{ url_for('editor.edit', doc_id=r.id) }}">Sunting<span class="sr-only"> {{ r.title }}</span></a>
+                <a class="btn btn-secondary" href="{{ url_for('editor.preview', doc_id=r.id) }}">Pratinjau<span class="sr-only"> {{ r.title }}</span></a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {{ pagination(pager, 'konten') }}
+  {% endif %}
+{% endblock %}
