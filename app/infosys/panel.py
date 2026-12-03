@@ -42,6 +42,14 @@ ACTION_LABELS = {
     "ecommerce_settings": "Ubah pengaturan E-Commerce",
     "elearning_settings": "Ubah pengaturan E-Learning",
     "etutorial_settings": "Ubah pengaturan E-Tutorial",
+    "content_create": "Simpan draf konten",
+    "content_update": "Ubah konten",
+    "content_publish": "Terbitkan konten",
+    "content_unpublish": "Tarik konten ke draf",
+    "content_delete": "Hapus konten",
+    "media_upload": "Unggah gambar konten",
+    "admin_grant_editor": "Admin: beri izin Editor Konten",
+    "admin_revoke_editor": "Admin: cabut izin Editor Konten",
 }
 
 

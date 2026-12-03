@@ -76,6 +76,9 @@ def create_app(test_config=None):
         # Wajib diisi lewat DKE_SECRET_KEY kecuali mode debug (lihat _check_secret_key).
         SECRET_KEY=os.environ.get("DKE_SECRET_KEY", "").strip() or DEV_SECRET_KEY,
         DATABASE=os.path.join(app.instance_path, "dke.db"),
+        # Editor Konten: berkas gambar unggahan (metadata ada di tabel media_files, BUKAN blob di SQLite).
+        # Batas: EDITOR_MAX_IMAGE_BYTES (5 MB), EDITOR_USER_QUOTA_BYTES (50 MB), EDITOR_UPLOADS_PER_10_MIN (30).
+        UPLOAD_FOLDER=os.path.join(app.instance_path, "uploads"),
         # Halaman uji komponen (/dev/ui-test). Matikan di produksi: DKE_UI_TEST=0
         UI_TEST_PAGE=os.environ.get("DKE_UI_TEST", "1") == "1",
         # Cookie sesi, ProxyFix, dan header keamanan (lihat app/security.py): DKE_HTTPS, DKE_BEHIND_PROXY, DKE_PROXY_HOPS
@@ -114,10 +117,13 @@ def _check_secret_key(app):
 
 
 def _register_blueprints(app):
-    """Daftarkan 7 blueprint: Beranda (main) + 6 modul dengan url_prefix masing-masing."""
+    """Daftarkan 8 blueprint: Beranda (main), Editor Konten (/konten) + 6 modul dengan url_prefix masing-masing."""
     from .main import bp as main_bp
 
     app.register_blueprint(main_bp)  # Beranda di "/"
+    from .editor import bp as editor_bp
+
+    app.register_blueprint(editor_bp, url_prefix="/konten")  # Editor Konten (fondasi bersama, bukan modul)
     for module in MODULES:
         bp = import_module(f"app.{module['key']}").bp
         app.register_blueprint(bp, url_prefix=module["prefix"])

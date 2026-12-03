@@ -92,6 +92,27 @@ def _post_thread_id(args):
     return {"thread_id": row["thread_id"]} if row else {"thread_id": 0}
 
 
+def _content_title(args):
+    """Judul konten terbit (publik) untuk breadcrumb halaman baca."""
+    row = get_db().execute("SELECT title FROM content_documents WHERE slug = ? AND status = 'published'",
+                           (args["slug"],)).fetchone()
+    return row["title"] if row else "Konten"
+
+
+def _own_content_title(args):
+    """Judul konten untuk halaman sunting: hanya bila milik pengguna (atau admin); selain itu label umum,
+    supaya halaman 404 tidak membocorkan judul draf orang lain lewat breadcrumb."""
+    from flask import g  # impor lokal agar impor modul tetap ringan
+
+    user = g.get("user")
+    if user is None:
+        return "Konten"
+    row = get_db().execute("SELECT title, author_id FROM content_documents WHERE id = ?", (args["doc_id"],)).fetchone()
+    if row and (user["role"] == "admin" or row["author_id"] == user["id"]):
+        return row["title"]
+    return "Konten"
+
+
 def _member_name(args):
     row = get_db().execute("SELECT full_name FROM users WHERE id = ?", (args["user_id"],)).fetchone()
     return row["full_name"] if row else "Anggota"
@@ -150,6 +171,16 @@ node("forum.delete_post", "Hapus Balasan", parent="forum.thread", parent_args=_p
 node("forum.my_threads", "Topik Saya", parent="forum.index")
 node("forum.settings", "Pengaturan", parent="forum.index")
 node("forum.profile", _member_name, parent="forum.index")
+
+
+# Editor Konten (/konten): Konten > <judul>; Akun Saya > Konten Saya > Konten Baru / <judul> > Pratinjau / Hapus
+node("editor.index", "Konten", parent="main.index")
+node("editor.view", _content_title, parent="editor.index")
+node("editor.mine", "Konten Saya", parent="infosys.index")
+node("editor.new", "Konten Baru", parent="editor.mine")
+node("editor.edit", _own_content_title, parent="editor.mine")
+node("editor.preview", "Pratinjau", parent="editor.edit")
+node("editor.delete", "Hapus Konten", parent="editor.edit")
 
 
 # Contoh halaman bersarang 3 jenjang (halaman uji /dev/ui-test, hanya bila UI_TEST_PAGE aktif):

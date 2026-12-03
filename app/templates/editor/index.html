@@ -1,0 +1,32 @@
+{% extends "editor/layout_editor.html" %}
+{% from "_components/empty_state.html" import empty_state %}
+{% from "infosys/_panel_macros.html" import pagination with context %}
+{% block title %}Konten{% endblock %}
+{% block editor_content %}
+  <h1 class="ce-title">Konten</h1>
+  <p class="ce-lead">Tulisan yang diterbitkan lewat Editor Konten untuk E-Learning, E-Commerce, E-Tutorial, Portal, dan Forum.</p>
+
+  <nav class="ce-chips" aria-label="Saring berdasarkan aplikasi">
+    <a href="{{ url_for('editor.index') }}" class="ce-chip{{ ' is-active' if not module_key }}"{% if not module_key %} aria-current="true"{% endif %}>Semua</a>
+    {% for key, name in modules %}
+      <a href="{{ url_for('editor.index', aplikasi=key) }}" class="ce-chip{{ ' is-active' if module_key == key }}"{% if module_key == key %} aria-current="true"{% endif %}>{{ name }}</a>
+    {% endfor %}
+  </nav>
+
+  {% if not rows %}
+    {{ empty_state('Belum ada konten terbit', 'Konten yang diterbitkan akan muncul di sini.',
+                   'Tulis konten baru' if can_edit_content() else None, url_for('editor.new') if can_edit_content() else None, 'portal') }}
+  {% else %}
+    <ul class="ce-cards">
+      {% for r in rows %}
+        <li class="ce-card card">
+          <p class="ce-meta"><span class="badge badge--accent">{{ module_name(r.module_key) }}</span></p>
+          <h2 class="ce-card-title"><a href="{{ url_for('editor.view', slug=r.slug) }}">{{ r.title }}</a></h2>
+          {% if r.excerpt %}<p class="ce-excerpt">{{ r.excerpt }}</p>{% endif %}
+          <p class="ce-meta">Oleh {{ r.author_name }} · {{ r.published_at|waktu }}</p>
+        </li>
+      {% endfor %}
+    </ul>
+    {{ pagination(pager, 'konten') }}
+  {% endif %}
+{% endblock %}
