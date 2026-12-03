@@ -103,6 +103,7 @@ def _member_name(args):
 # Beranda dan Pencarian: Beranda > Pencarian (Beranda bukan modul, jadi perlu node sendiri sebagai akar).
 node("main.index", "Beranda")
 node("main.search", "Pencarian", parent="main.index")
+node("main.settings_page", "Pengaturan", parent="main.index")
 
 # Halaman yang sudah ada.
 node("infosys.profile", "Profil & Pengaturan", parent="infosys.index")

@@ -1,12 +1,12 @@
 /* DKE - display.js
-   Pengaturan Tampilan: ukuran teks, tema, kerapatan, kurangi animasi, dan "Kembalikan ke bawaan".
-   Satu modul untuk desktop dan Mobile View; panelnya ada di bilah atas (_components/display_panel.html).
+   Preferensi panel Pengaturan: ukuran teks, tema, kerapatan, kurangi animasi, kontras tinggi, dan "Kembalikan ke bawaan".
+   Satu modul untuk desktop dan mobile; panelnya satu saja (_components/settings_panel.html), dibuka oleh settings.js.
    Penerapan awal (sebelum halaman digambar) dikerjakan prefs-init.js; berkas ini hanya mengurus interaksi.
 
    Perilaku:
    - Perubahan berlaku langsung tanpa muat ulang (atribut di <html>, lihat custom.css bagian 9).
    - Perangkat : selalu ditulis ke localStorage "dke:prefs", jadi Guest juga tersimpan.
-   - Member    : ditambah POST /api/settings/global ({text_size, density, reduce_motion}). Bila gagal,
+   - Member    : ditambah POST /api/settings/global ({text_size, density, reduce_motion, high_contrast}). Bila gagal,
                  perubahan dibatalkan dan toast error tampil (sama seperti tema di theme.js).
    - Tema tidak disimpan di sini: memakai fitur tema yang sudah ada (DKE.prefs.setTheme di theme.js).
    - Member yang akunnya belum punya nilai (baru masuk di perangkat yang sudah diatur) mengirim nilai
@@ -23,14 +23,14 @@
 
   var isMember = root.dataset.member === '1';
   var settingsUrl = root.dataset.settingsUrl || '/api/settings/global';
-  var FIELD = { textSize: 'text_size', density: 'density', reduceMotion: 'reduce_motion' };   // nama kolom user_settings
+  var FIELD = { textSize: 'text_size', density: 'density', reduceMotion: 'reduce_motion', highContrast: 'high_contrast' };   // nama kolom user_settings
   var MSG_SAVE_FAILED = 'Tampilan belum tersimpan ke akun Anda. Periksa koneksi lalu coba lagi.';
   var MSG_SESSION_ENDED = 'Sesi Anda berakhir. Masuk lagi untuk menyimpan tampilan.';
   var MSG_RESET_DONE = 'Tampilan dikembalikan ke bawaan.';
 
   var state = P.resolve();
 
-  function copy(o) { return { textSize: o.textSize, density: o.density, reduceMotion: o.reduceMotion }; }
+  function copy(o) { return { textSize: o.textSize, density: o.density, reduceMotion: o.reduceMotion, highContrast: o.highContrast }; }
 
   function announce() {
     doc.dispatchEvent(new CustomEvent('dke:displaychange', { detail: copy(state) }));
@@ -109,6 +109,9 @@
       b.setAttribute('aria-checked', String(state.reduceMotion));
     });
     var theme = global.DKE && global.DKE.prefs ? global.DKE.prefs.getTheme() : root.dataset.theme;
+    each('[data-display-contrast]', function (b) {
+      b.setAttribute('aria-checked', String(state.highContrast));
+    });
     each('[data-display-theme]', function (b) {
       b.setAttribute('aria-checked', String(b.dataset.displayTheme === theme));
     });
@@ -116,12 +119,13 @@
   }
 
   doc.addEventListener('click', function (e) {
-    var el = e.target.closest ? e.target.closest('[data-display-size], [data-display-density], [data-display-motion], [data-display-theme], [data-display-reset]') : null;
+    var el = e.target.closest ? e.target.closest('[data-display-size], [data-display-density], [data-display-motion], [data-display-contrast], [data-display-theme], [data-display-reset]') : null;
     if (!el) return;
     if (el.hasAttribute('data-display-size')) change({ textSize: el.dataset.displaySize });
     else if (el.hasAttribute('data-display-density')) change({ density: el.dataset.displayDensity });
     else if (el.hasAttribute('data-display-motion')) change({ reduceMotion: !state.reduceMotion });
-    else if (el.hasAttribute('data-display-theme')) { if (global.DKE && global.DKE.prefs) global.DKE.prefs.setTheme(el.dataset.displayTheme); }
+    else if (el.hasAttribute('data-display-contrast')) change({ highContrast: !state.highContrast });
+    else if (el.hasAttribute('data-display-theme')) { if (global.DKE && global.DKE.prefs) global.DKE.prefs.setTheme(el.dataset.displayTheme, true); }
     else reset();
   });
 

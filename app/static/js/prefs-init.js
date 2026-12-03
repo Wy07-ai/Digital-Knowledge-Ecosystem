@@ -5,11 +5,11 @@
 
    Isi:
    1. Tema + tampilan (dulu skrip inline di base.html): Member = database, Guest = localStorage.
-   2. Pengaturan Tampilan: ukuran teks, kerapatan, kurangi animasi.
+   2. Preferensi Tampilan dan Aksesibilitas: ukuran teks, kerapatan, kurangi animasi, kontras tinggi.
 
    Sumber nilai tiap pengaturan Tampilan (urutan menang):
      a. akun   : atribut data-pref-* di <html>, diisi server dari user_settings (Member; kosong = belum diatur)
-     b. perangkat: localStorage kunci "dke:prefs" (JSON: {"textSize","density","reduceMotion"})
+     b. perangkat: localStorage kunci "dke:prefs" (JSON: {"textSize","density","reduceMotion","highContrast"})
      c. bawaan : normal / comfortable / false
    Semua nilai divalidasi daftar putih; nilai tak dikenal diabaikan (tidak pernah dipakai apa adanya).
 
@@ -40,7 +40,7 @@
   var KEY = 'dke:prefs';
   var SIZES = { small: 87.5, normal: 100, large: 112.5, xlarge: 125 };   // persen dari ukuran dasar peramban
   var DENSITIES = ['comfortable', 'compact'];
-  var DEFAULTS = { textSize: 'normal', density: 'comfortable', reduceMotion: false };
+  var DEFAULTS = { textSize: 'normal', density: 'comfortable', reduceMotion: false, highContrast: false };
 
   function has(obj, key) { return Object.prototype.hasOwnProperty.call(obj, key); }
 
@@ -51,6 +51,7 @@
     if (typeof obj.textSize === 'string' && has(SIZES, obj.textSize)) out.textSize = obj.textSize;
     if (typeof obj.density === 'string' && DENSITIES.indexOf(obj.density) >= 0) out.density = obj.density;
     if (typeof obj.reduceMotion === 'boolean') out.reduceMotion = obj.reduceMotion;
+    if (typeof obj.highContrast === 'boolean') out.highContrast = obj.highContrast;
     return out;
   }
 
@@ -71,6 +72,7 @@
     if (d.dataset.prefSize) out.textSize = d.dataset.prefSize;
     if (d.dataset.prefDensity) out.density = d.dataset.prefDensity;
     if (d.dataset.prefMotion === '1' || d.dataset.prefMotion === '0') out.reduceMotion = d.dataset.prefMotion === '1';
+    if (d.dataset.prefContrast === '1' || d.dataset.prefContrast === '0') out.highContrast = d.dataset.prefContrast === '1';
     return normalize(out);
   }
 
@@ -94,6 +96,7 @@
     d.setAttribute('data-text-size', p.textSize);
     d.setAttribute('data-density', p.density);
     d.setAttribute('data-reduce-motion', p.reduceMotion ? '1' : '0');
+    d.setAttribute('data-contrast', p.highContrast ? 'high' : 'normal');
     return p;
   }
 

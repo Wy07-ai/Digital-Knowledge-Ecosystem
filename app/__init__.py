@@ -56,6 +56,7 @@ DEFAULT_SETTINGS = {
     "text_size": None,         # small | normal | large | xlarge
     "density": None,           # comfortable | compact
     "reduce_motion": None,     # 0 | 1
+    "high_contrast": None,     # 0 | 1 (Kontras tinggi, versi 5)
 }
 
 # Penanda sesi: Member sudah "mendarat" (sudah membuka halaman apa pun) di sesi ini. Dipakai Beranda

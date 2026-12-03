@@ -1,0 +1,92 @@
+{# Panel Pengaturan DKE: SATU komponen untuk desktop dan mobile (Issue: perombakan sistem pengaturan).
+   Dipakai di dua tempat yang tidak pernah tampil bersamaan:
+     - settings_dialog.html : dialog modal (panel samping di desktop, lembar bawah di mobile), dibuka dari bilah atas
+     - main/settings.html   : halaman /pengaturan (tanpa JavaScript, atau tautan dari tempat lain)
+   Pengaturan dikelompokkan per kategori. Perilaku: display.js (tampilan dan aksesibilitas), theme.js (tema, Mobile View),
+   settings.js (dialog, halaman awal, panah keyboard). Penyimpanan: localStorage perangkat; Member juga ke akun
+   (POST /api/settings/global). Teks mengikuti docs/GLOSARIUM_TEKS.md.
+   Pilihan tunggal = role=radio dalam radiogroup; sakelar = role=switch. Semua kontrol memakai aria-checked. #}
+{% macro body(pid, is_member=False, landing='launcher') -%}
+{% from '_components/_icons.html' import icon %}
+
+<section class="settings-section" aria-labelledby="{{ pid }}-h-tampilan" data-settings-category="tampilan">
+  <h3 id="{{ pid }}-h-tampilan" class="settings-section-title">Tampilan</h3>
+
+  <div class="settings-group" role="radiogroup" aria-labelledby="{{ pid }}-theme-label">
+    <p id="{{ pid }}-theme-label" class="settings-label">Tema</p>
+    <div class="settings-seg settings-seg--3">
+      <button type="button" role="radio" aria-checked="false" data-display-theme="light">{{ icon('sun', 'h-5 w-5') }}<span>Terang</span></button>
+      <button type="button" role="radio" aria-checked="false" data-display-theme="dark">{{ icon('moon', 'h-5 w-5') }}<span>Gelap</span></button>
+      <button type="button" role="radio" aria-checked="false" data-display-theme="system">{{ icon('monitor', 'h-5 w-5') }}<span>Ikuti perangkat</span></button>
+    </div>
+  </div>
+
+  <div class="settings-group" role="radiogroup" aria-labelledby="{{ pid }}-size-label">
+    <p id="{{ pid }}-size-label" class="settings-label">Ukuran teks</p>
+    <div class="settings-seg settings-seg--4">
+      <button type="button" role="radio" aria-checked="false" data-display-size="small"><span class="settings-aa settings-aa--small" aria-hidden="true">A</span><span>Kecil</span></button>
+      <button type="button" role="radio" aria-checked="false" data-display-size="normal"><span class="settings-aa settings-aa--normal" aria-hidden="true">A</span><span>Normal</span></button>
+      <button type="button" role="radio" aria-checked="false" data-display-size="large"><span class="settings-aa settings-aa--large" aria-hidden="true">A</span><span>Besar</span></button>
+      <button type="button" role="radio" aria-checked="false" data-display-size="xlarge"><span class="settings-aa settings-aa--xlarge" aria-hidden="true">A</span><span>Sangat besar</span></button>
+    </div>
+  </div>
+
+  <div class="settings-group" role="radiogroup" aria-labelledby="{{ pid }}-density-label">
+    <p id="{{ pid }}-density-label" class="settings-label">Kerapatan</p>
+    <div class="settings-seg settings-seg--2">
+      <button type="button" role="radio" aria-checked="false" data-display-density="comfortable"><span>Nyaman</span></button>
+      <button type="button" role="radio" aria-checked="false" data-display-density="compact"><span>Ringkas</span></button>
+    </div>
+  </div>
+</section>
+
+<section class="settings-section" aria-labelledby="{{ pid }}-h-akses" data-settings-category="aksesibilitas">
+  <h3 id="{{ pid }}-h-akses" class="settings-section-title">Aksesibilitas</h3>
+  <button type="button" role="switch" aria-checked="false" class="settings-switch" data-display-motion>
+    <span class="settings-switch-text">
+      <span class="settings-switch-title">Kurangi animasi</span>
+      <span class="settings-switch-hint">Hentikan geser otomatis dan transisi besar.</span>
+    </span>
+    <span class="settings-switch-track" aria-hidden="true"><span class="settings-switch-thumb"></span></span>
+  </button>
+  <button type="button" role="switch" aria-checked="false" class="settings-switch" data-display-contrast>
+    <span class="settings-switch-text">
+      <span class="settings-switch-title">Kontras tinggi</span>
+      <span class="settings-switch-hint">Teks dan garis tepi lebih tegas, fokus keyboard lebih tebal.</span>
+    </span>
+    <span class="settings-switch-track" aria-hidden="true"><span class="settings-switch-thumb"></span></span>
+  </button>
+</section>
+
+<section class="settings-section" aria-labelledby="{{ pid }}-h-nav" data-settings-category="navigasi">
+  <h3 id="{{ pid }}-h-nav" class="settings-section-title">Tata letak dan navigasi</h3>
+  <button type="button" role="switch" aria-checked="false" class="settings-switch" data-view-toggle>
+    <span class="settings-switch-text">
+      <span class="settings-switch-title">Tampilan Mobile</span>
+      <span class="settings-switch-hint">Paksa tata letak ponsel, berguna di layar lebar.</span>
+    </span>
+    <span class="settings-switch-track" aria-hidden="true"><span class="settings-switch-thumb"></span></span>
+  </button>
+
+  {% if is_member %}
+    <div class="settings-group" role="radiogroup" aria-labelledby="{{ pid }}-landing-label">
+      <p id="{{ pid }}-landing-label" class="settings-label">Saat membuka DKE</p>
+      <div class="settings-seg settings-seg--2">
+        <button type="button" role="radio" aria-checked="{{ 'false' if landing == 'last_module' else 'true' }}" data-landing-option="launcher"><span>Beranda</span></button>
+        <button type="button" role="radio" aria-checked="{{ 'true' if landing == 'last_module' else 'false' }}" data-landing-option="last_module"><span>Aplikasi terakhir</span></button>
+      </div>
+      <p class="settings-hint">Berlaku saat Anda masuk atau membuka DKE lagi.</p>
+    </div>
+  {% else %}
+    <p class="settings-hint">Masuk untuk memilih halaman yang dibuka saat DKE dimulai.</p>
+  {% endif %}
+</section>
+
+<p class="settings-storage" data-settings-storage>
+  {% if is_member %}Tersimpan di akun Anda dan di perangkat ini.{% else %}Tersimpan di perangkat ini.{% endif %}
+</p>
+{%- endmacro %}
+
+{% macro reset_button() -%}
+<button type="button" class="settings-reset" data-display-reset data-settings-reset>Kembalikan ke bawaan</button>
+{%- endmacro %}

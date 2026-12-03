@@ -321,10 +321,10 @@ class MigrationTest(unittest.TestCase):
             conn.execute("INSERT INTO products (id, name, slug, description, price, is_active) VALUES (1, 'Produk Lama', 'p1', 'x', 1, 1), (2, 'Mati Lama', 'p2', 'x', 1, 0)")
             conn.execute("INSERT INTO threads (id, user_id, title, body) VALUES (1, 1, 'Topik Lama', 'x')")
             conn.commit()
-            self.assertEqual(migrate.migrate(conn), [4])
+            self.assertEqual(migrate.migrate(conn), [4, 5])
             rows = conn.execute("SELECT kind, ref_id FROM search_index ORDER BY rowid").fetchall()
             self.assertEqual(rows, [("kelas", 1), ("produk", 1), ("topik", 1)])
-            self.assertEqual(migrate.get_version(conn), 4)
+            self.assertEqual(migrate.get_version(conn), migrate.latest_version())
             conn.execute("UPDATE courses SET is_published = 1 WHERE id = 2")           # trigger aktif setelah migrasi
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM search_index WHERE kind = 'kelas'").fetchone()[0], 2)
             conn.close()

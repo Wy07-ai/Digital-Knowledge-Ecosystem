@@ -40,7 +40,8 @@ CREATE TABLE IF NOT EXISTS user_settings (      -- pengaturan GLOBAL (1 baris pe
   -- bentuknya sama persis dengan hasil ALTER TABLE di migrations/003, yang dicek tests/test_migrations.py.
   , text_size TEXT CHECK (text_size IN ('small', 'normal', 'large', 'xlarge')),
   density TEXT CHECK (density IN ('comfortable', 'compact')),
-  reduce_motion INTEGER CHECK (reduce_motion IN (0, 1)));
+  reduce_motion INTEGER CHECK (reduce_motion IN (0, 1)),
+  high_contrast INTEGER CHECK (high_contrast IN (0, 1)));
 
 CREATE TABLE IF NOT EXISTS module_settings (    -- pengaturan per MODUL (key-value)
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -378,4 +379,4 @@ END;
 -- ===== VERSI SKEMA =====
 -- Harus sama dengan nomor migrasi terbaru di migrations/ (dijaga tests/test_migrations.py).
 -- schema.sql hanya dipakai untuk database KOSONG; database yang sudah ada dinaikkan lewat `python seed.py --migrate`.
-PRAGMA user_version = 4;
+PRAGMA user_version = 5;

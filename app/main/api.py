@@ -1,12 +1,14 @@
 """API pengaturan global Member: POST /api/settings/global.
 
-Dipanggil oleh static/js/theme.js saat Member mengganti tema atau tampilan.
+Dipanggil oleh static/js/theme.js, display.js, dan settings.js saat Member mengubah pengaturan di panel Pengaturan.
 Guest tidak memakai endpoint ini (disimpan di localStorage).
 Body JSON (sebagian atau semua kolom):
     {"theme": "light|dark|system", "view_mode": "desktop|mobile",
      "landing_mode": "launcher|last_module",
-     "text_size": "small|normal|large|xlarge", "density": "comfortable|compact", "reduce_motion": true|false}
-Tiga kolom terakhir adalah Pengaturan Tampilan (static/js/display.js); tema dan tampilan tetap dari theme.js.
+     "text_size": "small|normal|large|xlarge", "density": "comfortable|compact",
+     "reduce_motion": true|false, "high_contrast": true|false}
+Empat kolom terakhir adalah preferensi Tampilan dan Aksesibilitas (static/js/display.js); tema dan tampilan
+(desktop/mobile) tetap dari theme.js; landing_mode dari settings.js. Semuanya diatur dari satu tempat: panel Pengaturan.
 
 POST /api/notifications/read menandai notifikasi Member sebagai dibaca (dipanggil notif.js):
     {"id": <id notifikasi>}  atau  {"all": true}   ->  {"ok": true, "unread": <sisa belum dibaca>}
@@ -31,7 +33,7 @@ ALLOWED = {
     "density": ("comfortable", "compact"),
 }
 # Kolom ber-nilai boolean JSON (true/false, bukan 0/1/teks); disimpan sebagai INTEGER 0/1.
-BOOLEAN_FIELDS = ("reduce_motion",)
+BOOLEAN_FIELDS = ("reduce_motion", "high_contrast")
 
 
 def _json_error(message, status):

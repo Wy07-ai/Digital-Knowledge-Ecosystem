@@ -1,6 +1,6 @@
 /* DKE - notif.js
    Notifikasi Top-Bar (lonceng): tandai dibaca lewat POST /api/notifications/read
-   (URL dari <html data-notif-url>), pola yang sama dengan theme.js dan launcher.js.
+   (URL dari <html data-notif-url>), pola yang sama dengan theme.js dan settings.js.
    Markup di _components/topbar.html:
      [data-notif-badge]       lencana jumlah belum dibaca di lonceng
      [data-notif-read-all]    tombol "Tandai semua dibaca"

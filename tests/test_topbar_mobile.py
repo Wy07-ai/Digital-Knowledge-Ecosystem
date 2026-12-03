@@ -84,11 +84,10 @@ class MarkupTest(TopbarCase):
         self.assertIn("dke-show-mobile", wrapper.group(1))
 
     def test_aksi_desktop_disembunyikan_di_layar_sempit(self):
-        """Daftar aplikasi, tema, pengaturan tampilan, dan tombol Mobile pindah ke Menu lainnya."""
+        """Daftar aplikasi dan Pengaturan pindah ke Menu lainnya; tema dan tombol Mobile ada di dalam Pengaturan."""
         head = self.header()
         for needle in (r'<a href="/aplikasi" class="tb-btn dke-hide-mobile"',
-                       r'<div class="relative dke-hide-mobile" data-popover>\s*<button[^>]*data-theme-toggle',
-                       r'<button type="button" class="tb-btn view-toggle dke-hide-mobile" data-view-toggle'):
+                       r'<a href="/pengaturan" class="tb-btn dke-hide-mobile" data-settings-open'):
             with self.subTest(needle=needle):
                 self.assertRegex(head, needle)
 
@@ -107,18 +106,19 @@ class MarkupTest(TopbarCase):
                 self.assertIn('aria-label="Beranda DKE"', home.group(0))
                 self.assertEqual(len(re.findall(r"<svg", home.group(1))), 1)           # hanya ikon
                 self.assertNotIn("<span", home.group(1))
-                # Tombol T: tidak ada ikon text-size dan tidak ada tombol Pengaturan tampilan yang terlihat di bilah.
-                self.assertNotIn('d="M4 7V4h16v3"', head.split('id="more-panel"')[0])
-                toggle = re.search(r'<button[^>]*data-display-toggle[^>]*>', head).group(0)
-                self.assertIn(" hidden", toggle)
-                self.assertIn('tabindex="-1"', toggle)
+                # Tombol T: tidak ada ikon text-size; ukuran teks hanya ada di menu Pengaturan.
+                self.assertNotIn('d="M4 7V4h16v3"', head)
+                self.assertNotIn("data-display-toggle", head)
+                self.assertNotIn("data-display-size", head)
 
-    def test_beranda_aktif_ditandai_dan_pencarian_serta_tema_tetap_ada(self):
+    def test_beranda_aktif_ditandai_dan_pencarian_serta_pengaturan_ada(self):
         head = self.header("/")
         self.assertRegex(head, r'class="tb-btn brand-link"[^>]*aria-current="page"')
         self.assertIn('role="search"', head)
-        self.assertIn("data-theme-toggle", head)
-        self.assertIn("data-view-toggle", head)
+        self.assertIn("data-settings-open", head)
+        # Tema dan Tampilan Mobile tidak lagi punya tombol sendiri di bilah: semuanya di dalam Pengaturan.
+        self.assertNotIn("data-theme-toggle", head)
+        self.assertNotIn("data-view-toggle", head)
         self.assertNotRegex(self.header("/aplikasi"), r'class="tb-btn brand-link"[^>]*aria-current="page"')
 
     def test_guest_menu_berisi_daftar_dan_tanpa_keluar(self):
@@ -126,7 +126,7 @@ class MarkupTest(TopbarCase):
         panel = head[head.index('id="more-panel"'):]
         self.assertIn(">Daftar</span>", panel)
         self.assertIn("Daftar aplikasi", panel)
-        self.assertIn("Pengaturan tampilan", panel)
+        self.assertIn("Pengaturan", panel)
         self.assertNotIn("Keluar", panel)
         self.assertNotIn("rina@dke.test", head)
 
@@ -147,19 +147,14 @@ class MarkupTest(TopbarCase):
         head = self.header()
         self.assertIn("data-notif-bell", head)       # lonceng tidak dipindah: badge belum dibaca harus terlihat
 
-    def test_opsi_tema_di_menu_memakai_atribut_yang_sama_dengan_menu_tema(self):
+    def test_menu_lainnya_tidak_menggandakan_pilihan_pengaturan(self):
+        """Tema, ukuran teks, dan lainnya hanya ada di dialog Pengaturan; Menu lainnya hanya punya satu pintu masuk."""
         head = self.header()
         panel = head[head.index('id="more-panel"'):]
-        for value in ("light", "dark", "system"):
-            self.assertIn(f'data-theme-option="{value}"', panel)
-        self.assertIn('role="radiogroup"', panel)
-        self.assertEqual(len(re.findall(r'role="radio" aria-checked="false"', panel)), 3)
-
-    def test_pengaturan_tampilan_membuka_panel_yang_sama_tanpa_menggandakan_isi(self):
-        head = self.header()
-        self.assertRegex(head, r'data-popover-open\s+aria-haspopup="true" aria-expanded="false" aria-controls="display-panel"')
-        self.assertEqual(head.count('id="display-panel"'), 1)
-        self.assertIn('data-popover-fallback="[data-more-toggle]"', head)
+        for needle in ("data-theme-option", "data-display-", "data-view-toggle", 'role="radio"'):
+            self.assertNotIn(needle, panel)
+        self.assertEqual(len(re.findall(r"data-settings-open", panel)), 1)
+        self.assertRegex(panel, r'<a href="/pengaturan" class="menu-item" data-popover-item data-settings-open')
 
     def test_id_di_bilah_atas_tidak_ganda(self):
         for member in (False, True):

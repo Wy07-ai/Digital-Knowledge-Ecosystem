@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "_components/settings_panel.html" import body as settings_body, reset_button with context %}
+{% block title %}Pengaturan{% endblock %}
+{% block main_class %}max-w-2xl{% endblock %}
+{# Halaman ini memuat panel Pengaturan sendiri, jadi dialog di base.html dikosongkan (tidak ada kontrol ganda). #}
+{% block settings_dialog %}{% endblock %}
+{% block content %}
+  <div data-settings-page>
+    <h1 class="page-title font-bold tracking-tight">Pengaturan</h1>
+    <p class="mt-1 text-muted">Atur tampilan, aksesibilitas, dan navigasi. Perubahan langsung berlaku.</p>
+    <div class="settings-page-card">
+      {{ settings_body('sp', current_user is not none, settings.landing_mode) }}
+      <div class="settings-page-foot">{{ reset_button() }}</div>
+    </div>
+  </div>
+{% endblock %}

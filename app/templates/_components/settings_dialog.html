@@ -1,0 +1,21 @@
+{# Dialog Pengaturan (satu-satunya salinan kontrol di halaman). Di-include SATU kali dari base.html.
+   <dialog> bawaan peramban: fokus terkunci di dalam dialog, Esc menutup, latar tidak bisa dioperasikan.
+   settings.js membukanya lewat showModal() dari pemicu [data-settings-open] (tautan ke /pengaturan sebagai cadangan
+   tanpa JavaScript). Desktop: panel samping kanan. Layar sempit dan Mobile View: lembar dari bawah. #}
+{% from '_components/_icons.html' import icon %}
+{% from '_components/settings_panel.html' import body as settings_body, reset_button with context %}
+<dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-dialog-title" data-settings-dialog>
+  <div class="settings-sheet">
+    <header class="settings-head">
+      <h2 id="settings-dialog-title" class="settings-title">Pengaturan</h2>
+      <button type="button" class="settings-close" data-settings-close aria-label="Tutup Pengaturan">{{ icon('x', 'h-5 w-5') }}</button>
+    </header>
+    <div class="settings-scroll">
+      {{ settings_body('sd', current_user is not none, settings.landing_mode) }}
+    </div>
+    <footer class="settings-foot">
+      {{ reset_button() }}
+      <button type="button" class="btn btn-primary settings-done" data-settings-close>Selesai</button>
+    </footer>
+  </div>
+</dialog>
