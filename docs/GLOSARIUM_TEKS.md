@@ -110,14 +110,17 @@ memang memakainya.
 | peramban | Aplikasi untuk membuka web | Pesan galat | browser |
 | foto profil | Gambar pengguna | Profil | avatar |
 | tingkat | Pemula/Menengah/Lanjut pada kelas dan tutorial | Filter, detail kelas | level |
-| tema | Terang, Gelap, Ikuti perangkat (nilai internal `system`) | bilah atas, Pengaturan tampilan | skin, Sistem |
-| pengaturan tampilan | Kontrol ukuran teks, tema, kerapatan, dan animasi di bilah atas serta tab Akun | bilah atas, Akun | display, appearance, preferensi |
-| ukuran teks | Kecil (87,5%), Normal (100%), Besar (112,5%), Sangat besar (125%) | Pengaturan tampilan | font size, zoom |
-| kerapatan | Nyaman atau Ringkas: jarak antar-elemen | Pengaturan tampilan | density, padat |
-| Kurangi animasi | Sakelar yang mematikan geser otomatis dan transisi besar | Pengaturan tampilan | reduce motion |
-| Kembalikan ke bawaan | Tombol yang mengembalikan semua pengaturan tampilan ke nilai awal | Pengaturan tampilan | Reset, Default |
+| tema | Terang, Gelap, Ikuti perangkat (nilai internal `system`) | Pengaturan | skin, Sistem |
+| Pengaturan | Satu panel untuk semua pengaturan DKE, dikelompokkan: Tampilan (tema, ukuran teks, kerapatan), Aksesibilitas (kurangi animasi, kontras tinggi), Tata letak dan navigasi (Tampilan Mobile, halaman awal). Tombol roda gigi di desktop, Menu lainnya di layar sempit; halaman penuh di /pengaturan | bilah atas, Menu lainnya, Akun (jalan pintas) | Pengaturan tampilan, settings, preferensi, display, appearance |
+| ukuran teks | Kecil (87,5%), Normal (100%), Besar (112,5%), Sangat besar (125%) | Pengaturan > Tampilan | font size, zoom, tombol T |
+| kerapatan | Nyaman atau Ringkas: jarak antar-elemen | Pengaturan > Tampilan | density, padat |
+| Kurangi animasi | Sakelar yang mematikan geser otomatis dan transisi besar | Pengaturan > Aksesibilitas | reduce motion |
+| Kontras tinggi | Sakelar yang menegaskan teks sekunder dan garis tepi serta menebalkan sorotan fokus keyboard | Pengaturan > Aksesibilitas | high contrast, kontras tebal |
+| Tampilan Mobile | Sakelar yang memaksa tata letak ponsel di layar lebar | Pengaturan > Tata letak dan navigasi | Mobile View, mode mobile |
+| Saat membuka DKE | Pilihan halaman awal Member: Beranda atau Aplikasi terakhir | Pengaturan > Tata letak dan navigasi | Landing, Smart Landing |
+| Kembalikan ke bawaan | Tombol yang mengembalikan semua pengaturan di panel (tema, teks, kerapatan, animasi, kontras, Tampilan Mobile, halaman awal) ke nilai awal | Pengaturan | Reset, Default |
 | Konten terkait | Bagian di bawah halaman kelas, tutorial, artikel, dan topik yang menampilkan konten dari semua aplikasi dengan kata kunci atau kategori yang sama | halaman detail | Rekomendasi, Related, Mungkin Anda suka |
-| Menu lainnya | Tombol tiga titik di bilah atas layar sempit; memuat aksi yang di desktop berupa tombol sendiri (tema, pengaturan tampilan, Mobile, profil, Keluar, Daftar) | bilah atas layar sempit dan Mobile View | overflow menu, menu tiga titik, hamburger |
+| Menu lainnya | Tombol tiga titik di bilah atas layar sempit; memuat aksi yang di desktop berupa tombol sendiri (Pengaturan, profil, Keluar, Daftar) | bilah atas layar sempit dan Mobile View | overflow menu, menu tiga titik, hamburger |
 | hapus / ubah / simpan | Aksi standar tombol | Semua formulir | delete / edit / save |
 
 ## Istilah terlarang
@@ -135,7 +138,8 @@ otomatis (daftar `ISTILAH_TERLARANG`). Identifier, URL, komentar, dan isi seed t
 | login / logout | masuk / keluar ("Riwayat masuk", "Terakhir masuk") | Sudah |
 | bookmark | simpan / tersimpan | Sudah |
 | Top-Bar | bilah atas | Sudah |
-| Smart Landing | "Saat membuka DKE" (pilihan: Beranda / aplikasi terakhir) | Sudah |
+| Smart Landing | "Saat membuka DKE" (pilihan: Beranda / Aplikasi terakhir) | Sudah |
+| Pengaturan tampilan (judul panel) | Pengaturan | Sudah |
 | ikon grid header | Menuju daftar aplikasi | Sudah |
 | breadcrumb | jejak halaman | Sudah |
 | Step, Estimasi | Langkah, Perkiraan waktu | Sudah |

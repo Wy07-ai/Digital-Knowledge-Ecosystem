@@ -53,8 +53,14 @@ class ThemeSourceTests(unittest.TestCase):
         self.assertIn("js/prefs-init.js", base)
         self.assertNotIn("startViewTransition", base)
 
-    def test_topbar_marks_toggle(self):
-        self.assertIn("data-theme-toggle", read("app", "templates", "_components", "topbar.html"))
+    def test_settings_panel_theme_buttons_animate_from_clicked_button(self):
+        panel = read("app", "templates", "_components", "settings_panel.html")
+        for value in ("light", "dark", "system"):
+            self.assertIn(f'data-display-theme="{value}"', panel)
+        theme = read("app", "static", "js", "theme.js")
+        self.assertIn("lastThemeButton", theme)                     # titik pusat = tombol tema yang diklik
+        self.assertIn("setTheme: function (t, animate)", theme)
+        self.assertIn("data-display-theme", read("app", "static", "js", "display.js"))
 
 
 HARNESS = r"""

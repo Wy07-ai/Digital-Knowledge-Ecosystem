@@ -53,6 +53,12 @@ def apps():
     )
 
 
+@bp.route("/pengaturan")
+def settings_page():
+    """Pengaturan DKE sebagai halaman penuh: isi sama dengan dialog Pengaturan (_components/settings_panel.html)."""
+    return render_template("main/settings.html", page_title="Pengaturan")
+
+
 # --------------------------------------------------------------------------
 # Pencarian terpadu: GET /cari?q=&jenis= (logika kueri ada di app/search.py)
 # --------------------------------------------------------------------------

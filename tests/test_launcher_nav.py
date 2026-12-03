@@ -340,9 +340,10 @@ class LanjutkanDanLandingTests(LauncherTestCase):
     def test_pilihan_landing_mode_tercermin_di_tombol(self):
         self.settings(landing_mode="last_module")
         self.client.get("/forum/")                          # sudah mendarat -> Beranda tampil
-        html = self.html("/")
-        self.assertRegex(html, r'data-landing-option="last_module"\s+aria-pressed="true"')
-        self.assertRegex(html, r'data-landing-option="launcher"\s+aria-pressed="false"')
+        html = self.html("/pengaturan")
+        self.assertRegex(html, r'role="radio" aria-checked="true" data-landing-option="last_module"')
+        self.assertRegex(html, r'role="radio" aria-checked="false" data-landing-option="launcher"')
+        self.assertNotIn("data-landing-section", self.html("/"))         # Beranda tidak lagi punya kontrol sendiri
 
 
 class NavigasiTests(LauncherTestCase):

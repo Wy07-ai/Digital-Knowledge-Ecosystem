@@ -9,7 +9,7 @@
     data-member            : "1" bila login -> sumber kebenaran = server, bukan localStorage
     data-settings-url      : endpoint POST pengaturan global
     data-notif-url         : endpoint POST tandai notifikasi dibaca
-    data-pref-size/-density/-motion : Pengaturan Tampilan dari akun (kosong = belum diatur; lihat prefs-init.js)
+    data-pref-size/-density/-motion/-contrast : Pengaturan Tampilan dari akun (kosong = belum diatur; lihat prefs-init.js)
 #}
 {% from '_components/breadcrumb.html' import page_nav %}
 <html lang="id"
@@ -21,7 +21,8 @@
       data-sw-url="{{ url_for('main.service_worker') }}"
       data-pref-size="{{ settings.text_size if settings.text_size in ('small', 'normal', 'large', 'xlarge') else '' }}"
       data-pref-density="{{ settings.density if settings.density in ('comfortable', 'compact') else '' }}"
-      data-pref-motion="{{ ('1' if settings.reduce_motion else '0') if settings.reduce_motion in (0, 1) else '' }}">
+      data-pref-motion="{{ ('1' if settings.reduce_motion else '0') if settings.reduce_motion in (0, 1) else '' }}"
+      data-pref-contrast="{{ ('1' if settings.high_contrast else '0') if settings.high_contrast in (0, 1) else '' }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -54,6 +55,7 @@
 
   <script defer src="{{ url_for('static', filename='js/theme.js') }}"></script>
   <script defer src="{{ url_for('static', filename='js/display.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='js/settings.js') }}"></script>
   <script defer src="{{ url_for('static', filename='js/toast.js') }}"></script>
   <script defer src="{{ url_for('static', filename='js/switcher.js') }}"></script>
   <script defer src="{{ url_for('static', filename='js/app.js') }}"></script>
@@ -81,8 +83,8 @@
   {# Bilah navigasi bawah (hanya layar sempit dan Mobile View). Kosongkan blok ini untuk menyembunyikannya di halaman tertentu. #}
   {% block bottom_nav %}{% include '_components/bottom_nav.html' %}{% endblock %}
 
-  {# Tombol mengambang Pengaturan tampilan (desktop saja). #}
-  {% include '_components/display_fab.html' %}
+  {# Dialog Pengaturan: satu-satunya salinan kontrol pengaturan. Halaman /pengaturan mengosongkan blok ini. #}
+  {% block settings_dialog %}{% include '_components/settings_dialog.html' %}{% endblock %}
 
   {# Wadah toast. Pesan flash() Flask dikirim sebagai JSON aman dan ditampilkan oleh app.js. #}
   <div id="toast-root"></div>

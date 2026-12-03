@@ -212,11 +212,11 @@ class SmartLandingTest(IntegrationCase):
         self.assertEqual(self.client.get("/").status_code, 200)               # sesi sudah mendarat
 
     def test_kontrol_di_beranda_menyebut_status(self):
-        html = self.html("/")
+        html = self.html("/pengaturan")
         self.assertIn("Saat membuka DKE", html)
-        self.assertRegex(html, r"data-landing-state>Beranda<")
+        self.assertRegex(html, r'aria-checked="true" data-landing-option="launcher"')
         self.set_mode("last_module")
-        self.assertRegex(self.html("/"), r"data-landing-state>aplikasi terakhir<")
+        self.assertRegex(self.html("/pengaturan"), r'aria-checked="true" data-landing-option="last_module"')
 
     def test_nilai_tak_sah_ditolak(self):
         self.assertEqual(self.set_mode("acak").status_code, 400)

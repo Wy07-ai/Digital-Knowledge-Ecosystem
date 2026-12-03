@@ -4,7 +4,6 @@
 {% from "_components/hero_carousel.html" import hero_carousel %}
 {% block title %}Beranda{% endblock %}
 {% block scripts_extra %}
-  <script defer src="{{ url_for('static', filename='js/launcher.js') }}"></script>
   <script defer src="{{ url_for('static', filename='js/carousel.js') }}"></script>
 {% endblock %}
 {% block content %}
@@ -51,19 +50,4 @@
     </div>
     {{ module_grid(widgets) }}
   </section>
-
-  {% if current_user %}
-    {# landing_mode: simpan lewat POST /api/settings/global (launcher.js) #}
-    <section class="home-landing rounded-xl border border-line bg-surface p-4" aria-labelledby="h-landing" data-landing-section>
-      <h2 id="h-landing" class="text-base font-semibold">Saat membuka DKE
-        <span class="ml-1 text-sm font-normal text-muted">(<span data-landing-state>{{ 'aplikasi terakhir' if settings.landing_mode == 'last_module' else 'Beranda' }}</span>)</span></h2>
-      <div class="mt-3 flex flex-wrap gap-2" role="group" aria-labelledby="h-landing">
-        <button type="button" class="btn btn-secondary text-sm" data-landing-option="launcher"
-                aria-pressed="{{ 'true' if settings.landing_mode != 'last_module' else 'false' }}">Selalu tampilkan Beranda</button>
-        <button type="button" class="btn btn-secondary text-sm" data-landing-option="last_module"
-                aria-pressed="{{ 'true' if settings.landing_mode == 'last_module' else 'false' }}">Lanjutkan aplikasi terakhir</button>
-      </div>
-      <p class="mt-2 text-sm text-muted">Berlaku saat Anda masuk atau membuka DKE lagi. Tombol DKE di bilah atas selalu ke Beranda.</p>
-    </section>
-  {% endif %}
 {% endblock %}

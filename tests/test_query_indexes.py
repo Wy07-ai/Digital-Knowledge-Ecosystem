@@ -66,7 +66,7 @@ class QueryPlanTests(unittest.TestCase):
             conn.executescript(f.read())
         for name in NEW_INDEXES:
             conn.execute(f"DROP INDEX {name}")
-        for col in ("text_size", "density", "reduce_motion"):   # kolom versi 3 belum ada di DB versi 1
+        for col in ("text_size", "density", "reduce_motion", "high_contrast"):   # kolom versi 3 belum ada di DB versi 1
             conn.execute(f"ALTER TABLE user_settings DROP COLUMN {col}")
         for (name,) in conn.execute("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'trg_search_%'").fetchall():
             conn.execute(f"DROP TRIGGER {name}")                      # indeks pencarian FTS5 (versi 4) belum ada di DB versi 1
@@ -76,7 +76,7 @@ class QueryPlanTests(unittest.TestCase):
         conn.commit()
         for sql, _ in QUERIES.values():
             self.assertTrue(any(s.startswith("SCAN") for s in plan(conn, sql)))  # sebelum: SCAN
-        self.assertEqual(migrate.migrate(conn), [2, 3, 4])
+        self.assertEqual(migrate.migrate(conn), [2, 3, 4, 5])
         self.assertEqual(migrate.get_version(conn), migrate.latest_version())
         self.assertEqual(conn.execute("SELECT COUNT(*) FROM users").fetchone()[0], 1)
         self.check(conn)
@@ -91,7 +91,7 @@ class QueryPlanTests(unittest.TestCase):
                 conn.executescript(f.read())
             for name in NEW_INDEXES:
                 conn.execute(f"DROP INDEX {name}")
-            for col in ("text_size", "density", "reduce_motion"):   # kolom versi 3 belum ada di DB versi 1
+            for col in ("text_size", "density", "reduce_motion", "high_contrast"):   # kolom versi 3 belum ada di DB versi 1
                 conn.execute(f"ALTER TABLE user_settings DROP COLUMN {col}")
             conn.execute("PRAGMA user_version = 1")
             conn.commit()

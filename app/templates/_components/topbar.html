@@ -1,12 +1,13 @@
 {# Global Top-Bar (sticky), desktop dibuat minimalis:
-   [Daftar aplikasi] [Beranda (ikon)] | Judul halaman ...... [Cari] [Tema] [Mobile] [Bell] [Profil]
-   Guest: [Cari] [Tema] [Mobile] [Masuk] [Daftar].
-   Tidak ada tulisan "DKE" di bilah (ikon Beranda cukup, nama bagi pembaca layar ada di aria-label) dan tidak ada
-   tombol ukuran teks: Pengaturan tampilan dipusatkan di Profil & Pengaturan dan tombol mengambang (display_fab.html).
+   [Daftar aplikasi] [Beranda (ikon)] | Judul halaman ...... [Cari] [Pengaturan] [Bell] [Profil]
+   Guest: [Cari] [Pengaturan] [Masuk] [Daftar].
+   Tidak ada tulisan "DKE" di bilah (ikon Beranda cukup, nama bagi pembaca layar ada di aria-label). Semua pengaturan
+   (tema, ukuran teks, kerapatan, animasi, kontras, Tampilan Mobile, halaman awal) ada di SATU tempat: tombol Pengaturan
+   (roda gigi) yang membuka dialog settings_dialog.html; tanpa JavaScript tautannya ke halaman /pengaturan.
 
    Layar sempit dan Mobile View (kelas dke-hide-mobile / dke-show-mobile, lihat custom.css bagian 17a):
    nama halaman diprioritaskan agar tampil utuh. Yang tersisa di bilah: [Beranda] Nama halaman [Cari] [Keranjang]
-   [Notifikasi atau Masuk] [Menu lainnya]. Daftar aplikasi, tema, pengaturan tampilan, tombol Mobile, Daftar,
+   [Notifikasi atau Masuk] [Menu lainnya]. Daftar aplikasi, Pengaturan, Daftar,
    profil, dan Keluar pindah ke Menu lainnya (#more-panel). Daftar aplikasi juga ada di bilah navigasi bawah. #}
 {% from '_components/_icons.html' import icon %}
 {% set page_heading = current_module.name if current_module else (page_title or 'Beranda') %}
@@ -49,39 +50,12 @@
 
     <div class="topbar-actions ml-1 flex flex-none items-center">
 
-      {# --- Pengaturan tampilan: ukuran teks, tema, kerapatan, kurangi animasi --- #}
-      {% include '_components/display_panel.html' %}
-
-      {# --- Sakelar tema: Terang / Gelap / Sistem (layar sempit: ada di Menu lainnya) --- #}
-      <div class="relative dke-hide-mobile" data-popover>
-        <button type="button" class="tb-btn" data-popover-toggle data-theme-toggle
-                aria-haspopup="true" aria-expanded="false" aria-controls="theme-panel"
-                aria-label="Pilih tema">
-          <span class="flex" data-theme-spin>
-            <span data-theme-icon="light">{{ icon('sun') }}</span>
-            <span data-theme-icon="dark">{{ icon('moon') }}</span>
-            <span data-theme-icon="system">{{ icon('monitor') }}</span>
-          </span>
-        </button>
-        <div id="theme-panel" data-popover-panel hidden role="menu" aria-label="Tema tampilan"
-             class="popover-enter absolute right-0 top-full z-50 mt-2 w-48 rounded-xl border border-line bg-surface p-1.5 text-ink shadow-xl">
-          <button type="button" role="menuitemradio" aria-checked="false" class="menu-item" data-popover-item data-theme-option="light">
-            {{ icon('sun') }}<span>Terang</span><span data-check>{{ icon('check', 'h-4 w-4') }}</span>
-          </button>
-          <button type="button" role="menuitemradio" aria-checked="false" class="menu-item" data-popover-item data-theme-option="dark">
-            {{ icon('moon') }}<span>Gelap</span><span data-check>{{ icon('check', 'h-4 w-4') }}</span>
-          </button>
-          <button type="button" role="menuitemradio" aria-checked="false" class="menu-item" data-popover-item data-theme-option="system">
-            {{ icon('monitor') }}<span>Ikuti perangkat</span><span data-check>{{ icon('check', 'h-4 w-4') }}</span>
-          </button>
-        </div>
-      </div>
-
-      {# --- Pengalih Mobile View (Desktop = nonaktif, Mobile = aktif) --- #}
-      <button type="button" class="tb-btn view-toggle dke-hide-mobile" data-view-toggle aria-pressed="false"
-              aria-label="Tampilan Mobile" title="Tampilan Mobile (aktif/nonaktif)">
-        {{ icon('smartphone') }}<span class="tb-label-wide">Mobile</span>
-      </button>
+      {# --- Pengaturan: satu tombol untuk semua pengaturan (layar sempit: ada di Menu lainnya) --- #}
+      <a href="{{ url_for('main.settings_page') }}" class="tb-btn dke-hide-mobile" data-settings-open
+         aria-haspopup="dialog" aria-expanded="false" aria-label="Pengaturan" title="Pengaturan"
+         {% if request.endpoint == 'main.settings_page' %}aria-current="page"{% endif %}>
+        {{ icon('settings') }}<span class="tb-label-wide">Pengaturan</span>
+      </a>
 
       {% if current_user %}
         {% set notif = notification_summary() %}
@@ -159,8 +133,7 @@
       {% endif %}
 
       {# --- Menu lainnya: hanya layar sempit dan Mobile View. Isinya aksi yang jarang dipakai dan di desktop
-            tampil sebagai tombol sendiri. Pilihan tema memakai atribut yang sama dengan menu tema (theme.js);
-            Pengaturan tampilan membuka panel #display-panel (switcher.js, data-popover-open). --- #}
+            tampil sebagai tombol sendiri. Pengaturan membuka dialog Pengaturan yang sama (settings.js). --- #}
       <div class="relative dke-show-mobile" data-popover>
         <button type="button" class="tb-btn" data-popover-toggle data-more-toggle
                 aria-haspopup="true" aria-expanded="false" aria-controls="more-panel"
@@ -180,28 +153,10 @@
           {% endif %}
           <a href="{{ url_for('main.apps') }}" class="menu-item" data-popover-item>{{ icon('grid9') }}<span>Daftar aplikasi</span></a>
 
-          <div class="mt-1 border-t border-line pt-1" role="radiogroup" aria-label="Tema tampilan">
-            <button type="button" role="radio" aria-checked="false" class="menu-item" data-popover-item data-theme-option="light">
-              {{ icon('sun') }}<span>Tema terang</span><span data-check>{{ icon('check', 'h-4 w-4') }}</span>
-            </button>
-            <button type="button" role="radio" aria-checked="false" class="menu-item" data-popover-item data-theme-option="dark">
-              {{ icon('moon') }}<span>Tema gelap</span><span data-check>{{ icon('check', 'h-4 w-4') }}</span>
-            </button>
-            <button type="button" role="radio" aria-checked="false" class="menu-item" data-popover-item data-theme-option="system">
-              {{ icon('monitor') }}<span>Ikuti perangkat</span><span data-check>{{ icon('check', 'h-4 w-4') }}</span>
-            </button>
-          </div>
-
-          <div class="mt-1 border-t border-line pt-1">
-            <button type="button" class="menu-item w-full" data-popover-item data-popover-open
-                    aria-haspopup="true" aria-expanded="false" aria-controls="display-panel">
-              {{ icon('text-size') }}<span>Pengaturan tampilan</span>
-            </button>
-            {# Hanya muncul saat Mobile View aktif di desktop (aturan .view-toggle di custom.css): di ponsel sungguhan tidak berguna. #}
-            <button type="button" class="menu-item view-toggle w-full" data-popover-item data-view-toggle aria-pressed="false">
-              {{ icon('smartphone') }}<span>Tampilan Mobile</span>
-            </button>
-          </div>
+          {# Pengaturan: membuka dialog yang sama dengan tombol roda gigi di desktop (settings.js). #}
+          <a href="{{ url_for('main.settings_page') }}" class="menu-item" data-popover-item data-settings-open
+             aria-haspopup="dialog" aria-expanded="false"
+             {% if request.endpoint == 'main.settings_page' %}aria-current="page"{% endif %}>{{ icon('settings') }}<span>Pengaturan</span></a>
 
           {% if current_user %}
             <div class="mt-1 border-t border-line pt-1">

@@ -12,7 +12,7 @@ jarang dipakai pindah ke **Menu lainnya** (tombol tiga titik), dan nama halaman 
 
 ## Nama halaman utuh (kriteria penerimaan 1)
 
-Ukuran teks harus **Normal** (Pengaturan tampilan > Ukuran teks). Ulangi pada 320, 360, 375, 390, dan 414 px, sebagai Guest dan Member.
+Ukuran teks harus **Normal** (Pengaturan > Tampilan > Ukuran teks). Ulangi pada 320, 360, 375, 390, dan 414 px, sebagai Guest dan Member.
 
 | # | Halaman | Nama di bilah atas | Hasil yang diharapkan |
 |---|---------|--------------------|-----------------------|

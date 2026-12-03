@@ -104,9 +104,16 @@
     else root.removeAttribute('data-theme-animating');
   }
 
-  // Titik pusat = tengah ikon tema; bila tidak ada/terlihat, tengah layar.
+  // Titik pusat = tengah tombol tema yang terakhir diklik di panel Pengaturan (atau ikon [data-theme-spin]
+  // bila ada); bila tidak ada/terlihat, tengah layar.
+  var lastThemeButton = null;
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('[data-display-theme], [data-theme-option]') : null;
+    if (b) lastThemeButton = b;
+  }, true);
+
   function revealOrigin() {
-    var el = document.querySelector('[data-theme-spin]');
+    var el = lastThemeButton && lastThemeButton.isConnected ? lastThemeButton : document.querySelector('[data-theme-spin]');
     var r = el && el.getBoundingClientRect ? el.getBoundingClientRect() : null;
     if (r && (r.width || r.height)) return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     return { x: global.innerWidth / 2, y: global.innerHeight / 2 };
@@ -159,6 +166,7 @@
     });
     Array.prototype.forEach.call(document.querySelectorAll('[data-view-toggle]'), function (b) {
       b.setAttribute('aria-pressed', String(state.view === 'mobile'));
+      if (b.getAttribute('role') === 'switch') b.setAttribute('aria-checked', String(state.view === 'mobile'));
     });
     // Pembacaan status untuk halaman uji: data-pref-readout="theme|dark|view|storage"
     var out = { theme: state.theme, dark: isDark() ? 'ya' : 'tidak', view: state.view,
@@ -170,7 +178,7 @@
 
   // Selama transisi tema berjalan, tombol tema dan pilihannya tidak bisa ditekan ganda.
   document.addEventListener('click', function (e) {
-    if (animating && e.target.closest('[data-theme-toggle], [data-theme-option]')) {
+    if (animating && e.target.closest('[data-theme-toggle], [data-theme-option], [data-display-theme]')) {
       e.preventDefault();
       e.stopPropagation();
     }
@@ -205,7 +213,8 @@
   global.DKE = global.DKE || {};
   global.DKE.prefs = {
     getTheme: function () { return state.theme; },
-    setTheme: function (t) { set('theme', t, THEMES); },
+    // animate=true: dipakai klik manual di panel Pengaturan (efek lingkaran); reset/otomatis tanpa animasi.
+    setTheme: function (t, animate) { set('theme', t, THEMES, !!animate); },
     getView: function () { return state.view; },
     setView: function (v) { set('view', v, VIEWS); },
     isDark: isDark

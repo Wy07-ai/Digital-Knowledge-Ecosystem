@@ -330,7 +330,7 @@ dengan empat menu (ikon dan label terlihat, tiap target minimal 44 x 44 px). Kom
   `/offline` ("Sedang offline"). Data akun dan transaksi tidak pernah disimpan. Rincian: `ARSITEKTUR_DAN_KEAMANAN.md`, uji: `UJI_MANUAL_PWA.md`.
 - **Bilah atas di layar sempit** (`custom.css` bagian 17a, `_components/topbar.html`): nama halaman diprioritaskan agar tampil utuh pada 320-414 px.
   Isi bilah: ikon Beranda, nama halaman, Cari, Keranjang (hanya di E-Commerce), lonceng (Member) atau Masuk (Guest), dan **Menu lainnya**.
-  Daftar aplikasi, tema, Pengaturan tampilan, tombol Mobile, Daftar, profil, dan Keluar pindah ke Menu lainnya (`#more-panel`); panel Pengaturan
+  Daftar aplikasi, Pengaturan, Daftar, profil, dan Keluar pindah ke Menu lainnya (`#more-panel`); panel Pengaturan
   tampilan dibuka dari sana lewat `data-popover-open`, tanpa menggandakan isinya. Nama halaman boleh dua baris (pada batas kata; "E-Commerce" tidak
   patah di tanda hubung) dan baru diberi elipsis bila lebih dari dua baris. Di bawah 360 px ikon Beranda di bilah atas disembunyikan karena tab
   Beranda ada di bilah bawah. Uji: `python -m unittest tests.test_topbar_mobile`; uji manual: [`UJI_MANUAL_HEADER_MOBILE.md`](UJI_MANUAL_HEADER_MOBILE.md).
@@ -401,3 +401,19 @@ atau repositori dipublikasikan, isi `DKE_DEMO_PASSWORD` sebelum seed pertama.
 `DKE_DEMO_PASSWORD` hanya berlaku saat akunnya dibuat (seed ulang menyebutkannya bila variabel itu diabaikan).
 Akun budi/citra/dewi/eko@dke.test hanya pelengkap konten forum dan tidak bisa dipakai login.
 Uji: `python -m unittest tests.test_seed`.
+
+
+## Pengaturan (satu panel untuk desktop dan mobile)
+
+Semua pengaturan ada di SATU panel yang dibuka dari tombol roda gigi (desktop) atau Menu lainnya (layar sempit); halaman penuhnya `/pengaturan`.
+Tombol "T" dan kontrol tersebar (tombol mengambang, menu tema, bagian di Akun dan Beranda) sudah dihapus.
+
+| Kategori | Pengaturan | Penyimpanan |
+|---|---|---|
+| Tampilan | Tema (Terang, Gelap, Ikuti perangkat), Ukuran teks (Kecil, Normal, Besar, Sangat besar), Kerapatan (Nyaman, Ringkas) | localStorage (`dke-theme`, `dke:prefs`); Member juga di `user_settings` lewat `POST /api/settings/global` |
+| Aksesibilitas | Kurangi animasi, Kontras tinggi (baru, kolom `high_contrast`, migrasi 005) | sama |
+| Tata letak dan navigasi | Tampilan Mobile (`dke-view`), Saat membuka DKE: Beranda atau Aplikasi terakhir (hanya Member, `landing_mode`) | sama |
+
+Cara kerja: `settings_panel.html` (isi, satu salinan) di dalam `settings_dialog.html` (`<dialog>` modal: fokus terkunci, Esc menutup) atau halaman
+`main/settings.html`. `settings.js` membuka dialog, mengelola panah keyboard dan halaman awal; `display.js` dan `theme.js` menerapkan serta menyimpan
+nilainya (anti-kedip di `prefs-init.js`). Panduan uji: `docs/UJI_MANUAL_PENGATURAN.md`.
