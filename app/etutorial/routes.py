@@ -447,7 +447,7 @@ def _tutorials_for_creator(db, user):
 
 
 @bp.route("/kreator/tutorial")
-@editor_required
+@editor_required("etutorial")
 def creator_tutorials():
     return render_template(
         "etutorial/tutorial_mine.html", page_title="Kelola Tutorial",
@@ -456,7 +456,7 @@ def creator_tutorials():
 
 
 @bp.route("/kreator/tutorial/baru", methods=["GET", "POST"])
-@editor_required
+@editor_required("etutorial")
 def creator_new_tutorial():
     if request.method == "GET":
         return _tutorial_cms_render()
@@ -488,7 +488,8 @@ def creator_new_tutorial():
         tutorial_id = cursor.lastrowid
         db.execute("UPDATE tutorials SET slug = ? WHERE id = ?",
                    (_tutorial_slug(values["title"], tutorial_id), tutorial_id))
-        log_activity(MODULE_KEY, "creator_tutorial_create", f"Membuat tutorial #{tutorial_id}", commit=False)
+        log_activity(MODULE_KEY, "creator_tutorial_create",
+                     f"Tutorial #{tutorial_id} berstatus draft", commit=False)
         db.commit()
     except sqlite3.Error:
         db.rollback()
@@ -500,7 +501,7 @@ def creator_new_tutorial():
 
 
 @bp.route("/kreator/tutorial/<int:tutorial_id>/sunting", methods=["GET", "POST"])
-@editor_required
+@editor_required("etutorial")
 def creator_edit_tutorial(tutorial_id):
     tutorial = _creator_tutorial_or_404(tutorial_id)
     if request.method == "GET":
@@ -616,14 +617,21 @@ def _step_editor_render(tutorial, values=None, errors=None, step=None, status=20
 
 
 def _mark_tutorial_draft(db, tutorial_id):
+    row = db.execute(
+        "SELECT publication_status FROM tutorials WHERE id = ?", (tutorial_id,)
+    ).fetchone()
     db.execute(
         "UPDATE tutorials SET publication_status = 'draft', rejection_reason = NULL WHERE id = ?",
         (tutorial_id,),
     )
+    if row and row["publication_status"] != "draft":
+        log_activity(
+            MODULE_KEY, "creator_tutorial_status",
+            f"Tutorial #{tutorial_id}: {row['publication_status']} -> draft", commit=False)
 
 
 @bp.route("/kreator/tutorial/<int:tutorial_id>/langkah/baru", methods=["GET", "POST"])
-@editor_required
+@editor_required("etutorial")
 def creator_new_step(tutorial_id):
     tutorial = _creator_tutorial_or_404(tutorial_id)
     if request.method == "GET":
@@ -660,7 +668,7 @@ def creator_new_step(tutorial_id):
 
 
 @bp.route("/kreator/tutorial/<int:tutorial_id>/langkah/<int:step_id>/sunting", methods=["GET", "POST"])
-@editor_required
+@editor_required("etutorial")
 def creator_edit_step(tutorial_id, step_id):
     tutorial = _creator_tutorial_or_404(tutorial_id)
     row = get_db().execute(
@@ -706,7 +714,7 @@ def _renumber_steps(db, steps):
 
 
 @bp.route("/kreator/tutorial/<int:tutorial_id>/langkah/<int:step_id>/geser/<direction>", methods=["POST"])
-@editor_required
+@editor_required("etutorial")
 def creator_move_step(tutorial_id, step_id, direction):
     _creator_tutorial_or_404(tutorial_id)
     if direction not in ("naik", "turun"):

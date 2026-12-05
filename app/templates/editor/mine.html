@@ -6,14 +6,18 @@
   <header class="ce-head">
     <h1 class="ce-title">{{ page_title }}</h1>
     <a class="btn btn-primary" href="{{ url_for('editor.new', aplikasi=module_key or None) }}">+ Konten baru</a>
+    {% if is_admin %}<a class="btn btn-secondary" href="{{ url_for('editor.admin_reviews') }}">Pengajuan menunggu</a>{% endif %}
   </header>
-  <p class="ce-lead">{% if is_admin %}Semua draf dan konten terbit dari semua penulis.{% else %}Draf dan konten terbit Anda. Buka draf mana pun untuk melanjutkan menulis.{% endif %}
-    ({{ counts.get('draft', 0) }} draf, {{ counts.get('published', 0) }} terbit)</p>
+  <p class="ce-lead">{% if is_admin %}Semua konten dari semua penulis.{% else %}Konten Anda pada aplikasi yang diizinkan.{% endif %}
+    ({{ counts.get('draft', 0) }} draf, {{ counts.get('pending', 0) }} menunggu,
+    {{ counts.get('approved', 0) }} disetujui, {{ counts.get('rejected', 0) }} ditolak)</p>
 
   <nav class="ce-chips" aria-label="Saring status">
     <a href="{{ url_for('editor.mine', aplikasi=module_key or None) }}" class="ce-chip{{ ' is-active' if not status_key }}">Semua status</a>
     <a href="{{ url_for('editor.mine', status='draf', aplikasi=module_key or None) }}" class="ce-chip{{ ' is-active' if status_key == 'draf' }}">Draf</a>
-    <a href="{{ url_for('editor.mine', status='terbit', aplikasi=module_key or None) }}" class="ce-chip{{ ' is-active' if status_key == 'terbit' }}">Terbit</a>
+    <a href="{{ url_for('editor.mine', status='menunggu', aplikasi=module_key or None) }}" class="ce-chip{{ ' is-active' if status_key == 'menunggu' }}">Menunggu</a>
+    <a href="{{ url_for('editor.mine', status='disetujui', aplikasi=module_key or None) }}" class="ce-chip{{ ' is-active' if status_key in ('disetujui', 'terbit') }}">Disetujui</a>
+    <a href="{{ url_for('editor.mine', status='ditolak', aplikasi=module_key or None) }}" class="ce-chip{{ ' is-active' if status_key == 'ditolak' }}">Ditolak</a>
   </nav>
   <nav class="ce-chips" aria-label="Saring aplikasi">
     <a href="{{ url_for('editor.mine', status=status_key or None) }}" class="ce-chip{{ ' is-active' if not module_key }}">Semua aplikasi</a>
@@ -23,7 +27,7 @@
   </nav>
 
   {% if not rows %}
-    {{ empty_state('Belum ada konten', 'Mulai menulis: simpan sebagai draf, lalu terbitkan bila sudah siap.',
+    {{ empty_state('Belum ada konten', 'Mulai menulis: simpan draf, lalu ajukan kepada admin untuk persetujuan.',
                    'Tulis konten baru', url_for('editor.new'), 'portal') }}
   {% else %}
     <div class="ce-table-wrap">
@@ -37,9 +41,11 @@
         <tbody>
           {% for r in rows %}
             <tr>
-              <td class="ce-cell-title"><a href="{{ url_for('editor.edit', doc_id=r.id) }}">{{ r.title }}</a></td>
+              <td class="ce-cell-title"><a href="{{ url_for('editor.edit', doc_id=r.id) }}">{{ r.title }}</a>
+                {% if r.rejection_reason %}<span class="block text-xs text-muted">Alasan penolakan: {{ r.rejection_reason }}</span>{% endif %}
+              </td>
               <td>{{ module_name(r.module_key) }}</td>
-              <td><span class="badge {{ 'badge--success' if r.status == 'published' else 'badge--muted' }}">{{ status_labels[r.status] }}</span></td>
+              <td><span class="badge {{ 'badge--success' if r.publication_status == 'approved' else 'badge--muted' }}">{{ status_labels[r.publication_status] }}</span></td>
               {% if is_admin %}<td>{{ r.author_name }}</td>{% endif %}
               <td class="ce-nowrap">{{ r.updated_at|waktu }}</td>
               <td class="ce-actions-cell">

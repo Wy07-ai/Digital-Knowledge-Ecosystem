@@ -20,6 +20,7 @@ from flask import (abort, current_app, flash, g, jsonify, make_response, redirec
                    request, session, url_for)
 
 from ..db import get_db
+from ..editor.access import editor_required
 from ..editor import media
 from ..editor.media import UploadError
 from ..search import related_for
@@ -808,10 +809,12 @@ MAX_COURSE_PRICE = 1_000_000_000
 
 
 def _creator_course_or_404(course_id):
+    where, params = ("c.id = ?", (course_id,)) if g.user["role"] == "admin" else (
+        "c.id = ? AND c.creator_id = ?", (course_id, g.user["id"]))
     row = get_db().execute(
         "SELECT c.*, (SELECT p.price FROM products p WHERE p.course_id = c.id "
-        "ORDER BY p.id LIMIT 1) AS price FROM courses c WHERE c.id = ? AND c.creator_id = ?",
-        (course_id, g.user["id"]),
+        f"ORDER BY p.id LIMIT 1) AS price FROM courses c WHERE {where}",
+        params,
     ).fetchone()
     if row is None:
         abort(404)
@@ -916,13 +919,15 @@ def _cms_render(course=None, values=None, errors=None, status=200):
 
 
 @bp.route("/kreator/kelas")
-@login_required
+@editor_required("elearning")
 def creator_courses():
+    where, params = ("", ()) if g.user["role"] == "admin" else (
+        "WHERE c.creator_id = ?", (g.user["id"],))
     rows = get_db().execute(
         "SELECT c.id, c.title, c.publication_status, c.rejection_reason, c.created_at, "
         "(SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.id) AS lesson_count "
-        "FROM courses c WHERE c.creator_id = ? ORDER BY c.id DESC",
-        (g.user["id"],),
+        f"FROM courses c {where} ORDER BY c.id DESC",
+        params,
     ).fetchall()
     return render_template(
         "elearning/creator_courses.html", page_title="Kelas Kreator", courses=rows,
@@ -931,7 +936,7 @@ def creator_courses():
 
 
 @bp.route("/kreator/kelas/baru", methods=["GET", "POST"])
-@login_required
+@editor_required("elearning")
 def creator_new_course():
     if request.method == "GET":
         return _cms_render()
@@ -964,7 +969,8 @@ def creator_new_course():
         db.execute("UPDATE courses SET slug = ? WHERE id = ?",
                    (_product_slug(values["title"], course_id), course_id))
         _sync_course_product(db, course_id, values, thumbnail_url)
-        log_activity("elearning", "creator_course_create", f"Membuat kelas #{course_id}", commit=False)
+        log_activity("elearning", "creator_course_create",
+                     f"Kelas #{course_id} berstatus draft", commit=False)
         db.commit()
     except sqlite3.Error:
         db.rollback()
@@ -976,7 +982,7 @@ def creator_new_course():
 
 
 @bp.route("/kreator/kelas/<int:course_id>/sunting", methods=["GET", "POST"])
-@login_required
+@editor_required("elearning")
 def creator_edit_course(course_id):
     course = _creator_course_or_404(course_id)
     if request.method == "GET":
@@ -1006,9 +1012,11 @@ def creator_edit_course(course_id):
     try:
         db.execute(
             "UPDATE courses SET category_id = ?, title = ?, slug = ?, description = ?, level = ?, "
-            "thumbnail_url = ?, is_published = 0, publication_status = ? WHERE id = ? AND creator_id = ?",
+            "thumbnail_url = ?, is_published = 0, publication_status = ? "
+            "WHERE id = ? AND (creator_id = ? OR ? = 'admin')",
             (int(values["category_id"]), values["title"], _product_slug(values["title"], course_id),
-             values["description"], values["level"], thumbnail_url, status, course_id, g.user["id"]),
+             values["description"], values["level"], thumbnail_url, status, course_id, g.user["id"],
+             g.user["role"]),
         )
         _sync_course_product(db, course_id, values, thumbnail_url)
         if action == "submit":
@@ -1026,6 +1034,9 @@ def creator_edit_course(course_id):
 
 
 def _mark_course_draft(db, course_id):
+    row = db.execute(
+        "SELECT publication_status FROM courses WHERE id = ?", (course_id,)
+    ).fetchone()
     db.execute(
         "UPDATE courses SET publication_status = 'draft', is_published = 0 WHERE id = ?",
         (course_id,),
@@ -1034,10 +1045,14 @@ def _mark_course_draft(db, course_id):
         "UPDATE products SET publication_status = 'draft', is_active = 0 WHERE course_id = ?",
         (course_id,),
     )
+    if row and row["publication_status"] != "draft":
+        log_activity(
+            "elearning", "creator_course_status",
+            f"Kelas #{course_id}: {row['publication_status']} -> draft; produk terkait ditarik", commit=False)
 
 
 @bp.route("/kreator/kelas/<int:course_id>/materi/baru", methods=["POST"])
-@login_required
+@editor_required("elearning")
 def creator_new_lesson(course_id):
     _creator_course_or_404(course_id)
     if not csrf_valid():
@@ -1085,7 +1100,7 @@ def creator_new_lesson(course_id):
 
 
 @bp.route("/kreator/kelas/<int:course_id>/materi/<int:lesson_id>/sunting", methods=["POST"])
-@login_required
+@editor_required("elearning")
 def creator_edit_lesson(course_id, lesson_id):
     _creator_course_or_404(course_id)
     db = get_db()
@@ -1131,7 +1146,7 @@ def creator_edit_lesson(course_id, lesson_id):
 
 
 @bp.route("/kreator/kelas/<int:course_id>/materi/<int:lesson_id>/geser/<direction>", methods=["POST"])
-@login_required
+@editor_required("elearning")
 def creator_move_lesson(course_id, lesson_id, direction):
     _creator_course_or_404(course_id)
     if direction not in ("up", "down"):

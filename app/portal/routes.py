@@ -543,7 +543,7 @@ def _articles_for_creator(db, user):
 
 
 @bp.route("/kreator/artikel")
-@editor_required
+@editor_required("portal")
 def creator_articles():
     return render_template(
         "portal/article_mine.html", page_title="Kelola Artikel",
@@ -552,7 +552,7 @@ def creator_articles():
 
 
 @bp.route("/kreator/artikel/baru", methods=["GET", "POST"])
-@editor_required
+@editor_required("portal")
 def creator_new_article():
     if request.method == "GET":
         return _article_cms_render()
@@ -589,7 +589,7 @@ def creator_new_article():
         db.execute("UPDATE articles SET slug = ? WHERE id = ?",
                    (_article_slug(values["title"], article_id), article_id))
         log_activity(MODULE_KEY, "creator_article_create",
-                     f"Membuat artikel #{article_id}", commit=False)
+                     f"Artikel #{article_id} berstatus {publication_status}", commit=False)
         db.commit()
     except sqlite3.Error:
         db.rollback()
@@ -601,7 +601,7 @@ def creator_new_article():
 
 
 @bp.route("/kreator/artikel/<int:article_id>/sunting", methods=["GET", "POST"])
-@editor_required
+@editor_required("portal")
 def creator_edit_article(article_id):
     article_row = _creator_article_or_404(article_id)
     if request.method == "GET":

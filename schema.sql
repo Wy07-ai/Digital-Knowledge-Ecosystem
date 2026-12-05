@@ -1,7 +1,7 @@
 -- =====================================================================
 -- Digital Knowledge Ecosystem (DKE) - schema.sql
 -- Sumber: Project Blueprint, bagian 3.3 (Skema SQL / dasar Kamus Data)
--- Total: 26 tabel aplikasi dalam satu berkas SQLite (instance/dke.db), selain indeks FTS5.
+-- Total: 27 tabel aplikasi dalam satu berkas SQLite (instance/dke.db), selain indeks FTS5.
 --
 -- Catatan:
 --  * Seluruh CREATE memakai IF NOT EXISTS agar aman dijalankan ulang.
@@ -27,9 +27,17 @@ CREATE TABLE IF NOT EXISTS users (
   is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   last_login_at TEXT
-  -- Izin Editor Konten (versi 6). Admin selalu boleh; Member biasa hanya bila nilainya 1 (diberikan admin).
+  -- Flag lama (versi 6); versi 11 memigrasikan izin ke creator_permissions per aplikasi.
   -- Koma di awal baris sengaja: bentuknya sama persis dengan hasil ALTER TABLE di migrations/006.
   , can_edit_content INTEGER NOT NULL DEFAULT 0 CHECK (can_edit_content IN (0, 1)));
+
+CREATE TABLE IF NOT EXISTS creator_permissions (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  module_key TEXT NOT NULL CHECK (module_key IN ('ecommerce', 'elearning', 'etutorial', 'portal', 'forum')),
+  granted_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, module_key)
+);
 
 CREATE TABLE IF NOT EXISTS user_settings (      -- pengaturan GLOBAL (1 baris per user)
   user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -289,7 +297,10 @@ CREATE TABLE IF NOT EXISTS content_documents (
   status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published')),
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  published_at TEXT
+  published_at TEXT,
+  publication_status TEXT NOT NULL DEFAULT 'draft'
+    CHECK (publication_status IN ('draft', 'pending', 'approved', 'rejected')),
+  rejection_reason TEXT
 );
 
 CREATE TABLE IF NOT EXISTS media_files (
@@ -330,7 +341,9 @@ CREATE INDEX IF NOT EXISTS idx_posts_parent            ON posts(parent_post_id);
 CREATE INDEX IF NOT EXISTS idx_threads_user            ON threads(user_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_content_author          ON content_documents(author_id, updated_at);
 CREATE INDEX IF NOT EXISTS idx_content_published       ON content_documents(status, module_key, published_at);
+CREATE INDEX IF NOT EXISTS idx_content_publication     ON content_documents(publication_status, module_key, published_at);
 CREATE INDEX IF NOT EXISTS idx_media_owner             ON media_files(owner_id);
+CREATE INDEX IF NOT EXISTS idx_creator_permissions_user ON creator_permissions(user_id, module_key);
 
 -- ===== PENCARIAN TERPADU (FTS5) =====
 -- Pencarian terpadu (FTS5). Satu indeks untuk lima jenis konten; rowid = id * 8 + kode jenis
@@ -471,4 +484,4 @@ END;
 -- ===== VERSI SKEMA =====
 -- Harus sama dengan nomor migrasi terbaru di migrations/ (dijaga tests/test_migrations.py).
 -- schema.sql hanya dipakai untuk database KOSONG; database yang sudah ada dinaikkan lewat `python seed.py --migrate`.
-PRAGMA user_version = 10;
+PRAGMA user_version = 11;

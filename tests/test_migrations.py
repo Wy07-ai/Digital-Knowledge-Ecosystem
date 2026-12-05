@@ -117,6 +117,37 @@ class VersionOnFreshDbTests(TmpCase):
         self.assertEqual(set(migrate.user_tables(conn)), set(seed.EXPECTED_TABLES))
         conn.close()
 
+    def test_migrasi_izin_kreator_mempertahankan_data_lama_dan_mengubah_publikasi(self):
+        source = os.path.join(ROOT, "migrations")
+        for name in os.listdir(source):
+            if name.startswith("011_"):
+                continue
+            shutil.copy(os.path.join(source, name), self.mdir)
+        conn = sqlite3.connect(self.db)
+        self.assertEqual(migrate.migrate(conn, self.mdir), list(range(1, 11)))
+        conn.execute(
+            "INSERT INTO users (id, full_name, email, password_hash, can_edit_content) "
+            "VALUES (1, 'Kreator Lama', 'lama@dke.test', 'hash', 1)"
+        )
+        conn.execute(
+            "INSERT INTO content_documents "
+            "(author_id, module_key, title, slug, body_html, status, published_at) "
+            "VALUES (1, 'portal', 'Artikel Lama', 'artikel-lama', '<p>Isi</p>', 'published', '2026-01-01')"
+        )
+        conn.commit()
+        self.assertEqual(migrate.migrate(conn), [11])
+        self.assertEqual(
+            conn.execute("SELECT module_key FROM creator_permissions WHERE user_id = 1 ORDER BY module_key")
+            .fetchall(),
+            [("ecommerce",), ("elearning",), ("etutorial",), ("forum",), ("portal",)],
+        )
+        self.assertEqual(conn.execute("SELECT can_edit_content FROM users WHERE id = 1").fetchone(), (0,))
+        self.assertEqual(
+            conn.execute("SELECT status, publication_status FROM content_documents WHERE id = 1").fetchone(),
+            ("published", "approved"),
+        )
+        conn.close()
+
 
 class LegacyDbTests(TmpCase):
     def test_db_lama_tanpa_versi_dinaikkan_dan_data_tetap(self):

@@ -69,6 +69,7 @@ class QueryPlanTests(unittest.TestCase):
         for col in ("text_size", "density", "reduce_motion", "high_contrast"):   # kolom versi 3 belum ada di DB versi 1
             conn.execute(f"ALTER TABLE user_settings DROP COLUMN {col}")
         conn.execute("ALTER TABLE users DROP COLUMN can_edit_content")        # Editor Konten (versi 6) belum ada
+        conn.execute("DROP TABLE creator_permissions")                         # izin per aplikasi (versi 11) belum ada
         conn.execute("DROP TABLE content_documents")
         conn.execute("DROP TABLE media_files")
         for (name,) in conn.execute("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'trg_search_%'").fetchall():
@@ -79,7 +80,7 @@ class QueryPlanTests(unittest.TestCase):
         conn.commit()
         for sql, _ in QUERIES.values():
             self.assertTrue(any(s.startswith("SCAN") for s in plan(conn, sql)))  # sebelum: SCAN
-        self.assertEqual(migrate.migrate(conn), [2, 3, 4, 5, 6])
+        self.assertEqual(migrate.migrate(conn), list(range(2, migrate.latest_version() + 1)))
         self.assertEqual(migrate.get_version(conn), migrate.latest_version())
         self.assertEqual(conn.execute("SELECT COUNT(*) FROM users").fetchone()[0], 1)
         self.check(conn)
@@ -97,6 +98,7 @@ class QueryPlanTests(unittest.TestCase):
             for col in ("text_size", "density", "reduce_motion", "high_contrast"):   # kolom versi 3 belum ada di DB versi 1
                 conn.execute(f"ALTER TABLE user_settings DROP COLUMN {col}")
             conn.execute("ALTER TABLE users DROP COLUMN can_edit_content")    # Editor Konten (versi 6) belum ada
+            conn.execute("DROP TABLE creator_permissions")                    # izin per aplikasi (versi 11) belum ada
             conn.execute("DROP TABLE content_documents")
             conn.execute("DROP TABLE media_files")
             conn.execute("PRAGMA user_version = 1")

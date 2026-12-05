@@ -4,13 +4,21 @@
 {% block scripts_extra %}<script defer src="{{ url_for('static', filename='js/editor.js') }}"></script>{% endblock %}
 {% block editor_content %}
   {% set editing = doc is not none %}
-  {% set is_published = editing and doc.status == 'published' %}
+  {% set publication_status = doc.publication_status if editing else 'draft' %}
+  {% set is_published = editing and publication_status == 'approved' %}
   <header class="ce-head">
     <h1 class="ce-title">{{ 'Ubah konten' if editing else 'Konten baru' }}</h1>
-    {% if editing %}<span class="badge {{ 'badge--success' if is_published else 'badge--muted' }}">{{ status_labels[doc.status] }}</span>{% endif %}
+    {% if editing %}<span class="badge {{ 'badge--success' if is_published else 'badge--muted' }}">{{ status_labels[publication_status] }}</span>{% endif %}
   </header>
   <p class="ce-lead">Tulis dan atur tampilan konten langsung di sini, tanpa mengubah kode.
-    {% if is_published %}Konten ini sudah terbit: tombol simpan langsung memperbarui halaman terbit.{% else %}Simpan sebagai draf dulu, lalu terbitkan bila sudah siap.{% endif %}</p>
+    {% if is_published %}Perubahan membuat konten kembali ke draf atau menunggu persetujuan sebelum tampil publik.{% elif publication_status == 'pending' %}Konten sedang diperiksa admin; perubahan baru perlu diajukan kembali.{% else %}Simpan sebagai draf atau ajukan kepada admin untuk persetujuan.{% endif %}</p>
+
+  {% if editing and doc.rejection_reason %}
+    <div class="ce-alert" role="status">
+      <p class="ce-alert-title">Alasan penolakan</p>
+      <p>{{ doc.rejection_reason }}</p>
+    </div>
+  {% endif %}
 
   {% if errors %}
     <div class="ce-alert" role="alert">
@@ -57,7 +65,7 @@
       <div id="ce-surface" class="ce-content ce-surface" contenteditable="true" role="textbox" aria-multiline="true"
            aria-labelledby="ce-body-label" spellcheck="true" data-ce-surface hidden></div>
       <div id="ce-preview" class="ce-preview" role="tabpanel" aria-labelledby="ce-tab-preview" tabindex="0" data-ce-preview hidden>
-        <p class="ce-preview-note">Pratinjau: begini tampilan konten setelah diterbitkan (belum tersimpan).</p>
+        <p class="ce-preview-note">Pratinjau: begini tampilan konten setelah disetujui admin (belum tersimpan).</p>
         <h2 class="ce-preview-title" data-ce-preview-title></h2>
         <div class="ce-content" data-ce-preview-body></div>
       </div>
@@ -72,8 +80,12 @@
     </div>
 
     <div class="ce-actions">
-      <button type="submit" name="action" value="save" class="btn btn-secondary">{{ 'Simpan perubahan' if is_published else 'Simpan draf' }}</button>
-      {% if not is_published %}<button type="submit" name="action" value="publish" class="btn btn-primary">Terbitkan</button>{% endif %}
+      <button type="submit" name="action" value="save" class="btn btn-secondary">Simpan draf</button>
+      {% if current_user.role == 'admin' %}
+        <button type="submit" name="action" value="publish" class="btn btn-primary">Terbitkan</button>
+      {% else %}
+        <button type="submit" name="action" value="submit" class="btn btn-primary">Ajukan persetujuan</button>
+      {% endif %}
       <p class="ce-status" data-ce-status role="status" aria-live="polite"></p>
     </div>
   </form>

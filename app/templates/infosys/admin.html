@@ -59,7 +59,10 @@
               <tr>
                 <td class="px-4 py-3 font-semibold">{{ r.full_name }}</td>
                 <td class="break-words px-4 py-3 text-muted">{{ r.email }}</td>
-                <td class="px-4 py-3">{{ 'Admin' if r.role == 'admin' else 'Member' }}{% if r.role != 'admin' and r.can_edit_content %} <span class="badge badge--accent">Editor</span>{% endif %}</td>
+                <td class="px-4 py-3">
+                  {{ r.effective_role }}
+                  {% if r.creator_modules %}<span class="block text-xs text-muted">{{ r.creator_modules|join(', ') }}</span>{% endif %}
+                </td>
                 <td class="px-4 py-3">{% if r.is_active %}<span class="font-semibold text-success">Aktif</span>{% else %}<span class="font-semibold text-red-700 dark:text-red-300">Nonaktif</span>{% endif %}</td>
                 <td class="px-4 py-3 text-right">
                   {% if not r.is_active %}
@@ -68,10 +71,16 @@
                     <a href="{{ url_for('infosys.admin_deactivate_user', user_id=r.id) }}" class="btn btn-secondary" data-admin-deactivate>Nonaktifkan<span class="sr-only"> akun {{ r.full_name }}</span></a>
                   {% else %}<span class="text-muted">&mdash;</span>{% endif %}
                   {% if r.role != 'admin' and r.is_active %}
-                    <form method="post" action="{{ url_for('infosys.admin_toggle_editor', user_id=r.id) }}" class="mt-2 inline-block" data-admin-editor>
+                    <form method="post" action="{{ url_for('infosys.admin_toggle_editor', user_id=r.id) }}" class="mt-2 flex flex-wrap items-center gap-2" data-admin-editor>
                       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                      <input type="hidden" name="izin" value="{{ 'cabut' if r.can_edit_content else 'beri' }}">
-                      <button type="submit" class="btn btn-secondary">{{ 'Cabut izin editor' if r.can_edit_content else 'Beri izin editor' }}<span class="sr-only"> untuk {{ r.full_name }}</span></button>
+                      <label class="sr-only" for="creator-module-{{ r.id }}">Aplikasi kreator untuk {{ r.full_name }}</label>
+                      <select id="creator-module-{{ r.id }}" class="min-h-[44px] rounded-lg border border-line bg-surface px-3 py-2 text-ink" name="module_key">
+                        {% for module_key, module_label in creator_modules %}
+                          <option value="{{ module_key }}">{{ module_label }}</option>
+                        {% endfor %}
+                      </select>
+                      <button type="submit" name="izin" value="beri" class="btn btn-secondary">Beri akses</button>
+                      <button type="submit" name="izin" value="cabut" class="btn btn-secondary">Cabut akses</button>
                     </form>
                   {% endif %}
                 </td>

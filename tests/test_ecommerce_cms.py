@@ -54,6 +54,10 @@ class EcommerceCmsTests(unittest.TestCase):
                 (4, "Admin", "admin@dke.test", password, "admin", 0),
             ),
         )
+        conn.executemany(
+            "INSERT INTO creator_permissions (user_id, module_key) VALUES (?, 'ecommerce')",
+            ((user_id,) for user_id in (1, 2)),
+        )
         conn.execute(
             "INSERT INTO categories (id, module_key, name, slug) "
             "VALUES (1, 'ecommerce', 'E-Book', 'e-book')"

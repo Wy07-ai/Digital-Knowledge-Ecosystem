@@ -1,0 +1,39 @@
+{% extends "editor/layout_editor.html" %}
+{% from "_components/empty_state.html" import empty_state %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block editor_content %}
+  <header class="ce-head">
+    <h1 class="ce-title">{{ page_title }}</h1>
+    <a class="btn btn-secondary" href="{{ url_for('editor.mine') }}">Kelola konten</a>
+  </header>
+  <p class="ce-lead">Tinjau konten yang diajukan kreator sebelum ditampilkan kepada publik.</p>
+
+  {% if not rows %}
+    {{ empty_state('Tidak ada pengajuan', 'Semua pengajuan konten umum sudah ditinjau.',
+                   'Kembali ke kelola konten', url_for('editor.mine'), 'inbox') }}
+  {% else %}
+    <div class="space-y-4">
+      {% for row in rows %}
+        <article class="card space-y-3 p-4">
+          <div>
+            <p class="ce-meta">{{ module_name(row.module_key) }} · {{ row.author_name }} · {{ row.updated_at|waktu }}</p>
+            <h2 class="ce-card-title">
+              <a href="{{ url_for('editor.preview', doc_id=row.id) }}">{{ row.title }}</a>
+            </h2>
+          </div>
+          <form method="post" action="{{ url_for('editor.admin_review', doc_id=row.id) }}" class="space-y-3">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="ce-field">
+              <label for="rejection-{{ row.id }}" class="ce-label">Alasan penolakan (wajib bila menolak)</label>
+              <textarea id="rejection-{{ row.id }}" name="rejection_reason" class="ce-input" maxlength="500" rows="2"></textarea>
+            </div>
+            <div class="ce-actions">
+              <button type="submit" name="action" value="approve" class="btn btn-primary">Setujui dan terbitkan</button>
+              <button type="submit" name="action" value="reject" class="btn btn-secondary">Tolak</button>
+            </div>
+          </form>
+        </article>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endblock %}

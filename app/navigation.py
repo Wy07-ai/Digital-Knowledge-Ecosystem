@@ -122,7 +122,8 @@ def _post_thread_id(args):
 
 def _content_title(args):
     """Judul konten terbit (publik) untuk breadcrumb halaman baca."""
-    row = get_db().execute("SELECT title FROM content_documents WHERE slug = ? AND status = 'published'",
+    row = get_db().execute(
+        "SELECT title FROM content_documents WHERE slug = ? AND publication_status = 'approved'",
                            (args["slug"],)).fetchone()
     return row["title"] if row else "Konten"
 

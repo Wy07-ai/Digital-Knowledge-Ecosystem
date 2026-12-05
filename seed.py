@@ -54,7 +54,7 @@ ADMIN_EMAIL = "admin@dke.test"
 DEMO_DEFAULT_PASSWORD = "Demo12345"
 ADMIN_RANDOM_BYTES = 16  # secrets.token_urlsafe(16) -> 22 karakter, ~128 bit
 
-# 26 tabel: 23 menurut Blueprint 3.2 + 3 tabel CMS dan media.
+# 27 tabel: 23 menurut Blueprint 3.2 + 4 tabel CMS, media, dan izin kreator.
 EXPECTED_TABLES = [
     "users", "user_settings", "module_settings", "activity_logs", "notifications", "categories",
     "products", "cart_items", "orders", "order_items",
@@ -62,7 +62,7 @@ EXPECTED_TABLES = [
     "tutorials", "tutorial_steps", "tutorial_bookmarks",
     "articles",
     "threads", "posts",
-    "content_documents", "media_files", "product_images",
+    "content_documents", "media_files", "product_images", "creator_permissions",
 ]
 
 
@@ -1330,7 +1330,7 @@ def run_checks(conn):
     """Pemeriksaan kewajaran data. Mengembalikan jumlah pemeriksaan yang gagal."""
     tables = set(migrate.user_tables(conn))      # tanpa tabel virtual FTS5 dan bayangannya
     checks = [
-        ("26 tabel (23 Blueprint + 3 CMS dan media)", tables == set(EXPECTED_TABLES)),
+        ("27 tabel (23 Blueprint + 4 CMS, media, dan izin kreator)", tables == set(EXPECTED_TABLES)),
         ("kategori ada untuk 5 modul berkonten",
          scalar(conn, "SELECT COUNT(DISTINCT module_key) FROM categories") == 5),
         ("6 produk, minimal 1 bertipe kursus dengan course_id valid",
@@ -1380,7 +1380,7 @@ def run_checks(conn):
 
 
 def print_row_counts(conn):
-    """Kueri verifikasi akhir: jumlah baris tiap tabel (26 tabel)."""
+    """Kueri verifikasi akhir: jumlah baris tiap tabel (27 tabel)."""
     sql = " UNION ALL ".join(f"SELECT '{t}' AS tabel, COUNT(*) AS baris FROM {t}" for t in EXPECTED_TABLES)
     rows = conn.execute(sql).fetchall()
     width = max(len(r[0]) for r in rows)
