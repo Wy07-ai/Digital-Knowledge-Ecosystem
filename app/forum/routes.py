@@ -4,9 +4,9 @@ Use case (Blueprint 4.x): UC-FR-01 melihat daftar thread, UC-FR-02 membuat threa
 detail thread, UC-FR-04 membalas (Member), UC-FR-05 menandai solusi (pemilik thread).
 
 Aturan penting:
-  * SEMUA isi buatan pengguna (judul, isi thread, balasan, nama, bio) dicetak lewat autoescape Jinja. Template
-    modul ini tidak boleh memakai |safe, Markup, atau {% autoescape false %} (dijaga oleh tes). JavaScript modul
-    ini memasang teks hanya lewat textContent. Tidak ada HTML yang dibangun dari teks pengguna.
+  * Judul, nama, dan metadata buatan pengguna dicetak lewat autoescape Jinja. Isi kaya dibersihkan dengan sanitizer
+    allowlist dan dirender ulang lewat content_html(); template tidak memakai |safe. JavaScript forum.js memasang
+    teks hanya lewat textContent.
   * Hak ubah/hapus balasan hanya milik penulisnya (403 untuk orang lain, termasuk pemilik thread dan admin).
     Menandai solusi hanya milik pemilik thread. Pemeriksaan dilakukan di server pada setiap rute POST, bukan
     hanya dengan menyembunyikan tombol.
@@ -18,15 +18,21 @@ Aturan penting:
     belum diatur = diizinkan) dan penulis balasan bukan penulis thread sendiri.
   * Views bertambah satu per sesi peramban untuk tiap thread (COUNT_ONCE_PER_SESSION).
 """
+import hmac
+import re
 import sqlite3
 
-from flask import abort, current_app, flash, g, redirect, render_template, request, session, url_for
+from flask import abort, current_app, flash, g, jsonify, redirect, render_template, request, session, url_for
+from werkzeug.exceptions import RequestEntityTooLarge
 
 from ..db import get_db
+from ..editor import media
+from ..editor.sanitizer import ContentTooLarge, FONT_CHOICES, SIZE_CHOICES, sanitize_html, to_text
+from ..messages import MSG_API_LOGIN_REQUIRED, MSG_DATA_INVALID, MSG_JSON_REQUIRED, MSG_REQUEST_REJECTED
 from ..search import related_for
 from ..module_settings import MSG_SAVE_FAILED, get_setting, msg_saved, set_setting
 from ..messages import MSG_CHANGE_FAILED
-from ..utils import MSG_CSRF, csrf_valid, log_activity, login_required, notify, now_iso
+from ..utils import CSRF_SESSION_KEY, MSG_CSRF, csrf_valid, log_activity, login_required, notify, now_iso
 from . import bp
 from . import logic as lg
 
@@ -39,14 +45,16 @@ VIEWED_KEY = "dke_fm_viewed"
 VIEWED_MAX = 100
 NEW_POST_KEY = "dke_fm_new_post"   # id balasan yang baru dikirim: dianimasikan slide-up sekali di halaman berikutnya
 
+MAX_BODY_HTML = 200_000
+UPLOAD_MULTIPART_SLACK = 64 * 1024
+_HTML_TAG = re.compile(r"</?[A-Za-z][^>]*>")
+
 
 LIMITS = {
     "title_min": lg.TITLE_MIN, "title_max": lg.TITLE_MAX,
     "thread_min": lg.THREAD_BODY_MIN, "thread_max": lg.THREAD_BODY_MAX,
     "post_min": lg.POST_MIN, "post_max": lg.POST_MAX,
 }
-
-
 # --------------------------------------------------------------------------
 # Pembantu data
 # --------------------------------------------------------------------------
@@ -59,7 +67,7 @@ def get_categories(db):
 def _thread_select(extra=""):
     """SELECT thread + kategori + penulis + jumlah balasan. Isi fungsi ini hanya konstanta kode."""
     return f"""
-    SELECT t.id, t.title, t.is_solved, t.accepted_post_id, t.views, t.created_at, t.user_id{extra},
+    SELECT t.id, t.title, t.is_solved, t.accepted_post_id, t.views, t.created_at, t.updated_at, t.user_id{extra},
            c.name AS category_name, c.slug AS category_slug, u.full_name AS author_name,
            (SELECT COUNT(*) FROM posts p WHERE p.thread_id = t.id) AS reply_count
       FROM threads t
@@ -73,6 +81,8 @@ def _thread_view(row):
     item["initials"] = lg.initials(item.get("author_name"))
     item["date_label"] = lg.format_date(item["created_at"])
     item["time_label"] = lg.relative_time(item["created_at"])
+    item["updated_label"] = lg.relative_time(item.get("updated_at"))
+    item["updated_datetime_label"] = lg.format_datetime(item.get("updated_at"))
     item["replies_label"] = lg.plural_replies(item["reply_count"])
     item["is_solved"] = bool(item["is_solved"])
     return item
@@ -96,7 +106,7 @@ def _get_thread_or_404(db, thread_id, extra=""):
 
 def _get_post_or_404(db, post_id):
     row = db.execute(
-        "SELECT p.id, p.thread_id, p.user_id, p.parent_post_id, p.body, p.created_at, "
+        "SELECT p.id, p.thread_id, p.user_id, p.parent_post_id, p.body, p.created_at, p.updated_at, "
         "t.title AS thread_title, t.user_id AS thread_owner_id, t.accepted_post_id "
         "FROM posts p JOIN threads t ON t.id = p.thread_id WHERE p.id = ?",
         (post_id,),
@@ -114,6 +124,57 @@ def _owned_post_or_403(db, post_id):
     return post
 
 
+def _owned_thread_or_403(db, thread_id, extra=""):
+    thread = _get_thread_or_404(db, thread_id, ", t.body AS body" + extra)
+    if thread["user_id"] != g.user["id"]:
+        abort(403)
+    return thread
+
+
+def _image_ok(db):
+    cache = {}
+
+    def check(name):
+        if name not in cache:
+            cache[name] = db.execute(
+                "SELECT 1 FROM media_files WHERE stored_name = ?", (name,)).fetchone() is not None
+        return cache[name]
+
+    return check
+
+
+def _prepare_body(db, raw):
+    """Sanitize rich HTML and return (stored value, plain text, error)."""
+    raw = str(raw or "")
+    rich = bool(_HTML_TAG.search(raw))
+    try:
+        clean_html = sanitize_html(raw, image_ok=_image_ok(db))
+    except ContentTooLarge:
+        return "", "", "Isi terlalu panjang. Persingkat atau hapus sebagian konten."
+    plain = to_text(clean_html) if rich else lg.clean_text(raw)
+    if len(clean_html) > MAX_BODY_HTML:
+        return "", plain, "Isi terlalu panjang. Persingkat atau hapus sebagian konten."
+    return (clean_html if rich else plain), plain, None
+
+
+def _editor_body(db, value):
+    """Sanitize stored/legacy content before placing it in the shared editor source textarea."""
+    try:
+        return sanitize_html(value, image_ok=_image_ok(db))
+    except ContentTooLarge:
+        current_app.logger.warning("Isi Forum terlalu besar untuk dibuka di editor")
+        abort(413, description="Isi Forum terlalu besar untuk dibuka di editor. Hubungi administrator.")
+
+
+def _editor_context():
+    cfg = media.limits()
+    return {
+        "fonts": FONT_CHOICES, "sizes": SIZE_CHOICES,
+        "max_image_bytes": cfg["max_bytes"], "max_image_label": media.human_size(cfg["max_bytes"]),
+        "image_accept": media.ACCEPT_ATTR,
+    }
+
+
 def _csrf_ok():
     """True bila token sah. Bila tidak, siapkan flash galat dan kembalikan False agar pemanggil me-redirect."""
     if csrf_valid():
@@ -129,9 +190,38 @@ def _parse_int(raw):
         return None
 
 
+def _read_thread_form(db, valid_ids):
+    source = request.form.get("body") if "body_html" not in request.form else request.form.get("body_html")
+    body, plain, body_error = _prepare_body(db, source)
+    values, errors = lg.validate_thread(
+        request.form.get("title"), plain, request.form.get("category_id"), valid_ids)
+    if body_error:
+        errors["body"] = body_error
+    else:
+        values["body"] = body
+    return values, errors
+
+
+def _read_post_body(db):
+    source = request.form.get("body") if "body_html" not in request.form else request.form.get("body_html")
+    body, plain, body_error = _prepare_body(db, source)
+    _, error = lg.validate_post(plain)
+    if body_error:
+        error = body_error
+    return (body if body_error is None else ""), error
+
+
 def _short(text, limit=80):
     text = " ".join(str(text or "").split())
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
+def _body_excerpt(body, limit):
+    try:
+        return _short(to_text(body), limit)
+    except ContentTooLarge:
+        current_app.logger.warning("Isi Forum terlalu besar untuk cuplikan")
+        return "Konten terlalu panjang untuk pratinjau."
 
 
 def _count_view(db, thread_id):
@@ -230,7 +320,76 @@ def index():
 def _render_new_thread(categories, values, errors, status=200):
     return render_template(
         "forum/new_thread.html", page_title="Buat Topik", categories=categories,
-        values=values, errors=errors, limits=LIMITS), status
+        values=values, errors=errors, limits=LIMITS, **_editor_context()), status
+
+
+def _forum_json(status, **data):
+    response = jsonify(ok=status < 400, **data)
+    response.status_code = status
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def _api_guard(json_body):
+    if g.get("user") is None:
+        return _forum_json(401, error=MSG_API_LOGIN_REQUIRED)
+    if request.headers.get("Sec-Fetch-Site") == "cross-site":
+        return _forum_json(403, error=MSG_REQUEST_REJECTED)
+    expected = session.get(CSRF_SESSION_KEY)
+    sent = request.headers.get("X-CSRF-Token", "")
+    if not expected or not hmac.compare_digest(str(expected), str(sent)):
+        return _forum_json(403, error=MSG_CSRF)
+    if json_body and not request.is_json:
+        return _forum_json(415, error=MSG_JSON_REQUIRED)
+    return None
+
+
+@bp.route("/api/pratinjau", methods=["POST"])
+def api_preview():
+    bad = _api_guard(json_body=True)
+    if bad:
+        return bad
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not isinstance(data.get("body_html", ""), str):
+        return _forum_json(400, error=MSG_DATA_INVALID)
+    try:
+        html = sanitize_html(data.get("body_html", ""), image_ok=_image_ok(get_db()))
+    except ContentTooLarge:
+        return _forum_json(413, error="Isi terlalu panjang untuk dipratinjau.")
+    if len(html) > MAX_BODY_HTML:
+        return _forum_json(413, error="Isi terlalu panjang untuk dipratinjau.")
+    return _forum_json(200, html=html, empty=not to_text(html) and "<img " not in html)
+
+
+@bp.route("/api/unggah", methods=["POST"])
+def api_upload():
+    bad = _api_guard(json_body=False)
+    if bad:
+        return bad
+    cfg = media.limits()
+    declared = request.content_length
+    if declared is not None and declared > cfg["max_bytes"] + UPLOAD_MULTIPART_SLACK:
+        return _forum_json(413, error=f"Ukuran gambar melebihi batas {media.human_size(cfg['max_bytes'])}.")
+    try:
+        request.max_content_length = cfg["max_bytes"] + UPLOAD_MULTIPART_SLACK
+    except AttributeError:
+        pass
+    try:
+        upload = request.files.get("file")
+        if upload is None or not upload.filename:
+            return _forum_json(400, error="Pilih berkas gambar terlebih dulu.")
+        data = media.read_limited(upload.stream, cfg["max_bytes"])
+        saved = media.save_image(get_db(), g.user["id"], upload.filename, data)
+    except RequestEntityTooLarge:
+        return _forum_json(413, error=f"Ukuran gambar melebihi batas {media.human_size(cfg['max_bytes'])}.")
+    except media.UploadError as exc:
+        return _forum_json(exc.status, error=str(exc))
+    except (sqlite3.Error, OSError):
+        current_app.logger.exception("Unggah gambar Forum gagal")
+        return _forum_json(500, error="Gambar belum bisa disimpan. Coba lagi sebentar lagi.")
+    log_activity(MODULE_KEY, "media_upload", f"{saved['name']} ({saved['size']} byte)")
+    return _forum_json(201, url=url_for("editor.media_file", name=saved["name"]), name=saved["name"],
+                       width=saved["width"], height=saved["height"])
 
 
 @bp.route("/buat", methods=["GET", "POST"])
@@ -246,8 +405,7 @@ def new_thread():
 
     if not _csrf_ok():
         return redirect(url_for("forum.new_thread"))
-    values, errors = lg.validate_thread(
-        request.form.get("title"), request.form.get("body"), request.form.get("category_id"), valid_ids)
+    values, errors = _read_thread_form(db, valid_ids)
     if errors:
         # Isian dipertahankan; kategori yang tidak sah dikosongkan agar pengguna memilih ulang.
         return _render_new_thread(categories, values, errors, status=422)
@@ -272,11 +430,89 @@ def new_thread():
 
 
 # --------------------------------------------------------------------------
+# Ubah dan hapus topik: hanya penulis, dan hapus hanya sebelum ada balasan
+# --------------------------------------------------------------------------
+@bp.route("/thread/<int:thread_id>/ubah", methods=["GET", "POST"])
+@login_required
+def edit_thread(thread_id):
+    db = get_db()
+    thread = _owned_thread_or_403(db, thread_id, ", t.category_id AS category_id")
+    categories = get_categories(db)
+    valid_ids = {c["id"] for c in categories}
+    values = {"title": thread["title"], "body": _editor_body(db, thread["body"]),
+              "category_id": thread["category_id"]}
+    errors = {}
+    if request.method == "POST":
+        if not _csrf_ok():
+            return redirect(url_for("forum.edit_thread", thread_id=thread_id))
+        values, errors = _read_thread_form(db, valid_ids)
+        if not errors:
+            now = now_iso()
+            try:
+                db.execute(
+                    "UPDATE threads SET category_id = ?, title = ?, body = ?, updated_at = ? "
+                    "WHERE id = ? AND user_id = ?",
+                    (values["category_id"], values["title"], values["body"], now, thread_id, g.user["id"]))
+                log_activity(MODULE_KEY, "edit_thread", _short(values["title"], 120), commit=False)
+                db.commit()
+            except sqlite3.Error:
+                db.rollback()
+                current_app.logger.exception("Gagal mengubah thread id=%s", thread_id)
+                flash(MSG_CHANGE_FAILED, "error")
+                errors = {"form": MSG_CHANGE_FAILED}
+                return _render_edit_thread(thread, categories, values, errors, status=500)
+            flash("Topik diperbarui.", "success")
+            return redirect(url_for("forum.thread", thread_id=thread_id))
+    return _render_edit_thread(thread, categories, values, errors, status=422 if errors else 200)
+
+
+def _render_edit_thread(thread, categories, values, errors, status=200):
+    return render_template(
+        "forum/edit_thread.html", page_title="Ubah Topik", thread=thread, categories=categories,
+        values=values, errors=errors, limits=LIMITS, **_editor_context()), status
+
+
+@bp.route("/thread/<int:thread_id>/hapus", methods=["GET", "POST"])
+@login_required
+def delete_thread(thread_id):
+    db = get_db()
+    thread = _owned_thread_or_403(db, thread_id)
+    if thread["reply_count"]:
+        if request.method == "POST":
+            flash("Topik yang sudah memiliki balasan tidak dapat dihapus.", "error")
+        else:
+            flash("Topik dengan balasan tidak dapat dihapus agar kontribusi anggota lain tetap terjaga.", "error")
+        return redirect(url_for("forum.thread", thread_id=thread_id))
+    if request.method == "POST":
+        if not _csrf_ok():
+            return redirect(url_for("forum.delete_thread", thread_id=thread_id))
+        try:
+            deleted = db.execute(
+                "DELETE FROM threads WHERE id = ? AND user_id = ? "
+                "AND NOT EXISTS (SELECT 1 FROM posts WHERE posts.thread_id = threads.id)",
+                (thread_id, g.user["id"]))
+            if deleted.rowcount != 1:
+                db.rollback()
+                flash("Topik yang sudah memiliki balasan tidak dapat dihapus.", "error")
+                return redirect(url_for("forum.thread", thread_id=thread_id))
+            log_activity(MODULE_KEY, "delete_thread", _short(thread["title"], 120), commit=False)
+            db.commit()
+        except sqlite3.Error:
+            db.rollback()
+            current_app.logger.exception("Gagal menghapus thread id=%s", thread_id)
+            flash(MSG_CHANGE_FAILED, "error")
+            return redirect(url_for("forum.thread", thread_id=thread_id))
+        flash("Topik dihapus.", "success")
+        return redirect(url_for("forum.index"))
+    return render_template("forum/delete_thread.html", page_title="Hapus Topik", thread=thread)
+
+
+# --------------------------------------------------------------------------
 # Detail thread + balasan bersarang (UC-FR-03)
 # --------------------------------------------------------------------------
 def _post_rows(db, thread_id):
     return db.execute(
-        "SELECT p.id, p.parent_post_id, p.user_id, p.body, p.created_at, u.full_name AS author_name "
+        "SELECT p.id, p.parent_post_id, p.user_id, p.body, p.created_at, p.updated_at, u.full_name AS author_name "
         "FROM posts p JOIN users u ON u.id = p.user_id WHERE p.thread_id = ?", (thread_id,)).fetchall()
 
 
@@ -291,19 +527,20 @@ def _render_thread(db, thread, *, reply_error=None, reply_body="", reply_parent_
     new_id = session.pop(NEW_POST_KEY, None) if pop_new else None
     for p in flat:
         p["initials"] = lg.initials(p["author_name"])
-        p["paragraphs"] = lg.paragraphs(p["body"])
         p["time_label"] = lg.relative_time(p["created_at"])
         p["datetime_label"] = lg.format_datetime(p["created_at"])
+        p["updated_label"] = lg.relative_time(p.get("updated_at"))
+        p["updated_datetime_label"] = lg.format_datetime(p.get("updated_at"))
         p["is_mine"] = uid is not None and p["user_id"] == uid
         p["is_solution"] = thread["accepted_post_id"] == p["id"]
         p["is_new"] = new_id == p["id"]
-        p["excerpt"] = _short(p["body"], 120)
+        p["excerpt"] = _body_excerpt(p["body"], 120)
 
     reply_parent = by_id.get(reply_parent_id) if reply_parent_id is not None else None
     detail = _thread_view(thread)
     detail["body"] = thread["body"]
-    detail["paragraphs"] = lg.paragraphs(thread["body"])
     detail["datetime_label"] = lg.format_datetime(thread["created_at"])
+    detail["updated_datetime_label"] = lg.format_datetime(thread["updated_at"])
     detail["solution_id"] = thread["accepted_post_id"] if thread["accepted_post_id"] in by_id else None
 
     return render_template(
@@ -318,6 +555,7 @@ def _render_thread(db, thread, *, reply_error=None, reply_body="", reply_parent_
         max_level=lg.MAX_DISPLAY_LEVEL,
         limits=LIMITS,
         related_items=related_for("topik", thread["id"]),
+        **_editor_context(),
     ), status
 
 
@@ -340,7 +578,7 @@ def reply(thread_id):
     if not _csrf_ok():
         return redirect(url_for("forum.thread", thread_id=thread_id))
 
-    body, error = lg.validate_post(request.form.get("body"))
+    body, error = _read_post_body(db)
     raw_parent = (request.form.get("parent_post_id") or "").strip()
     parent_id = _parse_int(raw_parent) if raw_parent else None
     if raw_parent:
@@ -357,8 +595,8 @@ def reply(thread_id):
     try:
         now = now_iso()
         cur = db.execute(
-            "INSERT INTO posts (thread_id, user_id, parent_post_id, body, created_at) VALUES (?, ?, ?, ?, ?)",
-            (thread_id, g.user["id"], parent_id, body, now))
+            "INSERT INTO posts (thread_id, user_id, parent_post_id, body, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (thread_id, g.user["id"], parent_id, body, now, now))
         post_id = cur.lastrowid
         db.execute("UPDATE threads SET updated_at = ? WHERE id = ?", (now, thread_id))
         if row["user_id"] != g.user["id"] and lg.notify_enabled(_get_setting(db, row["user_id"], lg.SETTING_NOTIFY)):
@@ -433,14 +671,17 @@ def mark_solution(thread_id):
 def edit_post(post_id):
     db = get_db()
     post = _owned_post_or_403(db, post_id)
-    body, error = post["body"], None
+    body, error = _editor_body(db, post["body"]), None
     if request.method == "POST":
         if not _csrf_ok():
             return redirect(url_for("forum.edit_post", post_id=post_id))
-        body, error = lg.validate_post(request.form.get("body"))
+        body, error = _read_post_body(db)
         if error is None:
             try:
-                db.execute("UPDATE posts SET body = ? WHERE id = ? AND user_id = ?", (body, post_id, g.user["id"]))
+                now = now_iso()
+                db.execute("UPDATE posts SET body = ?, updated_at = ? WHERE id = ? AND user_id = ?",
+                           (body, now, post_id, g.user["id"]))
+                db.execute("UPDATE threads SET updated_at = ? WHERE id = ?", (now, post["thread_id"]))
                 log_activity(MODULE_KEY, "edit_reply", _short(post["thread_title"], 120), commit=False)
                 db.commit()
             except sqlite3.Error:
@@ -451,7 +692,7 @@ def edit_post(post_id):
             flash("Balasan diperbarui.", "success")
             return redirect(url_for("forum.thread", thread_id=post["thread_id"]) + f"#balasan-{post_id}")
     return render_template("forum/edit_post.html", page_title="Ubah Balasan", post=post, body=body,
-                           error=error, limits=LIMITS), (422 if error else 200)
+                           error=error, limits=LIMITS, **_editor_context()), (422 if error else 200)
 
 
 @bp.route("/balasan/<int:post_id>/hapus", methods=["GET", "POST"])
@@ -463,10 +704,15 @@ def delete_post(post_id):
         if not _csrf_ok():
             return redirect(url_for("forum.delete_post", post_id=post_id))
         try:
+            now = now_iso()
             # Anak langsung dinaikkan ke induk balasan ini (atau jadi tingkat atas) agar jawaban orang lain tetap ada.
-            db.execute("UPDATE posts SET parent_post_id = ? WHERE parent_post_id = ?", (post["parent_post_id"], post_id))
+            db.execute("UPDATE posts SET parent_post_id = ?, updated_at = ? WHERE parent_post_id = ?",
+                       (post["parent_post_id"], now, post_id))
             if post["accepted_post_id"] == post_id:  # solusi dihapus -> thread kembali belum terjawab
-                db.execute("UPDATE threads SET is_solved = 0, accepted_post_id = NULL WHERE id = ?", (post["thread_id"],))
+                db.execute("UPDATE threads SET is_solved = 0, accepted_post_id = NULL, updated_at = ? WHERE id = ?",
+                           (now, post["thread_id"]))
+            else:
+                db.execute("UPDATE threads SET updated_at = ? WHERE id = ?", (now, post["thread_id"]))
             db.execute("DELETE FROM posts WHERE id = ? AND user_id = ?", (post_id, g.user["id"]))
             log_activity(MODULE_KEY, "delete_reply", _short(post["thread_title"], 120), commit=False)
             db.commit()
@@ -479,7 +725,7 @@ def delete_post(post_id):
         return redirect(url_for("forum.thread", thread_id=post["thread_id"]))
     child_count = db.execute("SELECT COUNT(*) FROM posts WHERE parent_post_id = ?", (post_id,)).fetchone()[0]
     return render_template("forum/delete_post.html", page_title="Hapus Balasan", post=post,
-                           child_count=child_count, excerpt=_short(post["body"], 200))
+                           child_count=child_count, excerpt=_body_excerpt(post["body"], 200))
 
 
 # --------------------------------------------------------------------------

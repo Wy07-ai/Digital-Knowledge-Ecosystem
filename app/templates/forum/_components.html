@@ -29,6 +29,9 @@
           <a href="{{ url_for('forum.profile', user_id=t.user_id) }}" class="fm-author">{{ t.author_name }}</a></li>
       {% endif %}
       <li class="inline-flex items-center gap-1.5">{{ icon('clock', 'h-4 w-4') }}<time datetime="{{ t.created_at }}" title="{{ t.date_label }}">{{ t.time_label }}</time></li>
+      {% if t.updated_at and t.updated_at != t.created_at %}
+        <li class="inline-flex items-center gap-1.5"><time datetime="{{ t.updated_at }}" title="{{ t.updated_datetime_label }}">Diperbarui {{ t.updated_label }}</time></li>
+      {% endif %}
       <li class="inline-flex items-center gap-1.5">{{ icon('eye', 'h-4 w-4') }}<span>{{ t.views }} dilihat</span></li>
     </ul>
   </div>

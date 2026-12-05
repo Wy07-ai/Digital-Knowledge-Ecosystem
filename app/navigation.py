@@ -215,6 +215,8 @@ node("portal.admin_review_article", "Tinjau Artikel", parent="portal.admin_artic
 # Forum: Forum > <judul thread>; Forum > <judul thread> > Ubah/Hapus Balasan; Forum > Buat Thread, dst.
 node("forum.thread", _thread_title, parent="forum.index")
 node("forum.new_thread", "Buat Topik", parent="forum.index")
+node("forum.edit_thread", "Ubah Topik", parent="forum.thread")
+node("forum.delete_thread", "Hapus Topik", parent="forum.thread")
 node("forum.edit_post", "Ubah Balasan", parent="forum.thread", parent_args=_post_thread_id)
 node("forum.delete_post", "Hapus Balasan", parent="forum.thread", parent_args=_post_thread_id)
 node("forum.my_threads", "Topik Saya", parent="forum.index")

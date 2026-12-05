@@ -270,7 +270,8 @@ CREATE TABLE IF NOT EXISTS posts (
   user_id INTEGER NOT NULL REFERENCES users(id),
   parent_post_id INTEGER REFERENCES posts(id),  -- balasan bersarang (1 level cukup)
   body TEXT NOT NULL,
-  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT
 );
 
 -- ===== EDITOR KONTEN (2 tabel, versi 6) =====
@@ -470,4 +471,4 @@ END;
 -- ===== VERSI SKEMA =====
 -- Harus sama dengan nomor migrasi terbaru di migrations/ (dijaga tests/test_migrations.py).
 -- schema.sql hanya dipakai untuk database KOSONG; database yang sudah ada dinaikkan lewat `python seed.py --migrate`.
-PRAGMA user_version = 9;
+PRAGMA user_version = 10;

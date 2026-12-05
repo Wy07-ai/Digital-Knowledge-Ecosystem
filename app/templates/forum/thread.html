@@ -2,6 +2,7 @@
 {% from "_components/_icons.html" import icon %}
 {% from "forum/_components.html" import avatar, solved_badge, field_error with context %}
 {% from "_components/related_content.html" import related_content %}
+{% from "editor/_cms_rich_field.html" import rich_field, image_dialog %}
 {% block title %}{{ thread.title }}{% endblock %}
 {% block main_class %}max-w-4xl{% endblock %}
 {% block module_content %}
@@ -21,12 +22,24 @@
         <a href="{{ url_for('forum.profile', user_id=thread.user_id) }}" class="fm-author font-semibold text-ink">{{ thread.author_name }}</a>
       </span>
       <span class="inline-flex items-center gap-1.5">{{ icon('calendar', 'h-4 w-4') }}<time datetime="{{ thread.created_at }}">{{ thread.datetime_label }}</time></span>
+      {% if thread.updated_at and thread.updated_at != thread.created_at %}
+        <span class="inline-flex items-center gap-1.5">Diperbarui <time datetime="{{ thread.updated_at }}" title="{{ thread.updated_datetime_label }}">{{ thread.updated_label }}</time></span>
+      {% endif %}
       <span class="inline-flex items-center gap-1.5">{{ icon('eye', 'h-4 w-4') }}<span>{{ thread.views }} dilihat</span></span>
     </div>
 
-    <div class="fm-prose mt-5">
-      {% for para in thread.paragraphs %}<p>{{ para }}</p>{% endfor %}
-    </div>
+    <div class="fm-prose ce-content mt-5">{{ content_html(thread.body) }}</div>
+
+    {% if is_owner %}
+      <footer class="mt-5 flex flex-wrap items-center gap-2 border-t border-line pt-4">
+        <a href="{{ url_for('forum.edit_thread', thread_id=thread.id) }}" class="fm-act">{{ icon('pencil', 'h-4 w-4') }}Ubah topik</a>
+        {% if not thread.reply_count %}
+          <a href="{{ url_for('forum.delete_thread', thread_id=thread.id) }}" class="fm-act fm-act-danger">{{ icon('trash', 'h-4 w-4') }}Hapus topik</a>
+        {% else %}
+          <span class="text-sm text-muted">Topik dengan balasan tidak dapat dihapus agar kontribusi anggota lain tetap terjaga.</span>
+        {% endif %}
+      </footer>
+    {% endif %}
 
     {% if thread.solution_id %}
       <p class="mt-5 text-sm"><a href="#balasan-{{ thread.solution_id }}" class="link-tap fm-text font-semibold underline underline-offset-2">Lihat balasan yang menjadi solusi</a></p>
@@ -53,6 +66,9 @@
                 {% if p.user_id == thread.user_id %}<span class="badge badge--accent">Penulis topik</span>{% endif %}
                 {% if p.is_solution %}<span class="fm-solved">{{ icon('success', 'h-3.5 w-3.5') }}Solusi</span>{% endif %}
                 <time class="text-sm text-muted" datetime="{{ p.created_at }}" title="{{ p.datetime_label }}">{{ p.time_label }}</time>
+                {% if p.updated_at and p.updated_at != p.created_at %}
+                  <span class="text-sm text-muted">Diperbarui <time datetime="{{ p.updated_at }}" title="{{ p.updated_datetime_label }}">{{ p.updated_label }}</time></span>
+                {% endif %}
               </header>
               {% if p.parent_author %}
                 <p class="mt-1 text-sm text-muted">
@@ -60,8 +76,8 @@
                   Membalas <a href="#balasan-{{ p.parent_post_id }}" class="font-semibold underline underline-offset-2">{{ p.parent_author }}</a>
                 </p>
               {% endif %}
-              <div class="fm-prose mt-2">
-                {% for para in p.paragraphs %}<p>{{ para }}</p>{% endfor %}
+              <div class="fm-prose ce-content mt-2">
+                {{ content_html(p.body) }}
               </div>
               <footer class="mt-3 flex flex-wrap items-center gap-1">
                 {% if current_user %}
@@ -104,9 +120,10 @@
     {% if current_user %}
       <section id="form-balas" class="fm-form rounded-xl border border-line bg-surface p-5 shadow-sm {{ 'fm-form-in' if reply_parent or reply_error }}" aria-labelledby="fm-form-title">
         <h2 id="fm-form-title" class="text-lg font-bold">Tulis balasan</h2>
-        <form method="post" action="{{ url_for('forum.reply', thread_id=thread.id) }}" novalidate data-fm-form data-draft-key="thread-{{ thread.id }}">
+        <form id="ce-form" method="post" action="{{ url_for('forum.reply', thread_id=thread.id) }}" novalidate data-fm-form data-draft-key="thread-{{ thread.id }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="parent_post_id" value="{{ reply_parent.id if reply_parent else '' }}">
+          <input id="ce-title" type="hidden" value="{{ thread.title }}">
 
           <p class="mt-1 text-sm text-muted" data-fm-context>
             <span data-fm-ctx-default {% if reply_parent %}hidden{% endif %}>Membalas topik ini.</span>
@@ -116,12 +133,11 @@
           </p>
 
           <div class="mt-3" data-fm-field>
-            <label for="f-reply" class="sr-only">Isi balasan</label>
-            <textarea id="f-reply" name="body" rows="5" required aria-required="true" data-validate data-draft data-label="Balasan"
-                      data-min="{{ limits.post_min }}" data-max="{{ limits.post_max }}"
-                      aria-describedby="err-body" {% if reply_error %}aria-invalid="true"{% endif %}
-                      class="field block w-full rounded-lg border bg-surface px-3 py-2 leading-relaxed text-ink placeholder:text-muted"
-                      placeholder="Tulis balasan yang membantu. Teks ditampilkan apa adanya.">{{ reply_body }}</textarea>
+            {{ rich_field(reply_body, csrf_token(), fonts, sizes, image_accept, max_image_bytes, max_image_label,
+                          source_name='body', upload_endpoint='forum.api_upload', preview_endpoint='forum.api_preview',
+                          field_min=limits.post_min, field_max=limits.post_max, field_label='Isi balasan',
+                          field_empty='Balasan belum diisi. Tulis balasan Anda.', error_id='err-body',
+                          invalid=reply_error) }}
             <div class="mt-1 flex justify-end"><p class="fm-counter text-sm" data-counter-for="body" aria-hidden="true"></p></div>
             {{ field_error('body', reply_error) }}
           </div>
@@ -130,6 +146,7 @@
           </div>
         </form>
       </section>
+      {{ image_dialog(image_accept, max_image_label) }}
     {% else %}
       <section class="rounded-xl border border-dashed border-line bg-surface p-6 text-center">
         <h2 class="text-lg font-bold">Ingin ikut membahas?</h2>

@@ -22,8 +22,13 @@
 
   // ---------------------------------------------------------------- validasi
   function normalized(el) {
-    var v = String(el.value || '').replace(/\r\n/g, '\n').trim();
+    var raw = el.isContentEditable ? el.innerText : el.value;
+    var v = String(raw || '').replace(/\r\n/g, '\n').trim();
     return el.tagName === 'INPUT' ? v.replace(/\s+/g, ' ') : v;   // judul satu baris: spasi beruntun jadi satu
+  }
+
+  function draftValue(el) {
+    return el.isContentEditable ? String(el.innerText || '') : String(el.value || '');
   }
 
   function messageFor(el) {
@@ -65,11 +70,18 @@
   }
 
   function restoreDraft(form) {
-    var key = draftKey(form), store = storage(), area = form.querySelector('[data-draft]');
-    if (!key || !store || !area || area.value) return;     // isian dari server (mis. setelah galat) selalu menang
+    var key = draftKey(form), store = storage();
+    var area = form.querySelector('[data-ce-surface]:not([hidden])') ||
+      form.querySelector('[data-ce-source][data-draft]:not([hidden])') ||
+      form.querySelector('[data-draft]:not([hidden])');
+    if (!key || !store || !area || draftValue(area).trim()) return;     // isian server selalu menang
     try {
       var saved = store.getItem(key);
-      if (saved) { area.value = saved; updateCounter(area); }
+      if (saved) {
+        if (area.isContentEditable) area.textContent = saved;
+        else area.value = saved;
+        updateCounter(area);
+      }
     } catch (e) { /* abaikan */ }
   }
 
@@ -77,7 +89,8 @@
     var key = draftKey(form), store = storage();
     if (!key || !store) return;
     try {
-      if (area.value) store.setItem(key, area.value); else store.removeItem(key);
+      var value = draftValue(area);
+      if (value) store.setItem(key, value); else store.removeItem(key);
     } catch (e) { /* penyimpanan penuh atau diblokir: abaikan */ }
   }
 
@@ -89,7 +102,9 @@
 
   // ---------------------------------------------------------------- formulir
   function initForm(form) {
-    var fields = all(form, '[data-validate]');
+    var fields = all(form, '[data-validate]').filter(function (field) {
+      return !(field.hasAttribute('data-ce-surface') && field.hidden);
+    });
 
     fields.forEach(function (field) {
       updateCounter(field);
@@ -107,6 +122,8 @@
         setError(field, messageFor(field));
       });
     });
+    var fallbackSource = form.querySelector('[data-ce-source][data-draft]:not([hidden])');
+    if (fallbackSource) fallbackSource.addEventListener('input', function () { saveDraft(form, fallbackSource); });
     restoreDraft(form);
 
     form.addEventListener('submit', function (event) {
@@ -153,7 +170,8 @@
     if (!box || !home) return;     // Guest atau halaman lain: tidak ada form
     var form = box.querySelector('form');
     var parentInput = form.querySelector('[name="parent_post_id"]');
-    var area = form.querySelector('textarea');
+    var surface = form.querySelector('[data-ce-surface]');
+    var area = surface && !surface.hidden ? surface : form.querySelector('textarea');
     var ctxDefault = box.querySelector('[data-fm-ctx-default]');
     var ctxParent = box.querySelector('[data-fm-ctx-parent]');
     var ctxName = box.querySelector('[data-fm-ctx-name]');
