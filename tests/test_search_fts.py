@@ -131,8 +131,10 @@ class SchemaTest(FtsCase):
 
     def test_trigger_update_hanya_memantau_kolom_yang_diindeks(self):
         """Penghitung `views` berubah di tiap kunjungan; tidak boleh menulis ulang indeks."""
-        for table, cols in (("articles", "title, excerpt"), ("threads", "title, body"), ("tutorials", "title, summary"),
-                            ("courses", "title, description, is_published"), ("products", "name, description, is_active, publication_status, product_type, course_id")):
+        for table, cols in (("articles", "title, excerpt, publication_status"), ("threads", "title, body"),
+                            ("tutorials", "title, summary, publication_status"),
+                            ("courses", "title, description, is_published"),
+                            ("products", "name, description, is_active, publication_status, product_type, course_id")):
             sql = self.rows("SELECT sql FROM sqlite_master WHERE name = ?", (f"trg_search_{table}_au",))[0][0]
             self.assertIn(f"AFTER UPDATE OF {cols} ON {table}", " ".join(sql.split()))
 
@@ -184,7 +186,9 @@ class IndexMaintenanceTest(FtsCase):
         self.sql("UPDATE courses SET is_published = 1 WHERE id = 1")
         self.assertEqual(index_counts_of(self), {"kelas": 1, "produk": 1})
         self.sql("UPDATE courses SET publication_status = 'pending' WHERE id = 1")
-        self.assertEqual(index_counts_of(self), {"kelas": 1, "produk": 0})
+        counts = index_counts_of(self)
+        self.assertEqual(counts.get("kelas"), 1)
+        self.assertEqual(counts.get("produk", 0), 0)
         self.sql("UPDATE courses SET is_published = 0 WHERE id = 1")
         self.sql("UPDATE products SET is_active = 0 WHERE id = 1")
         self.assertEqual(self.index_rows(), [])
@@ -337,7 +341,7 @@ class MigrationTest(unittest.TestCase):
             )
             conn.execute("INSERT INTO threads (id, user_id, title, body) VALUES (1, 1, 'Topik Lama', 'x')")
             conn.commit()
-            self.assertEqual(migrate.migrate(conn), [4, 5, 6, 7, 8])
+            self.assertEqual(migrate.migrate(conn), list(range(4, migrate.latest_version() + 1)))
             rows = conn.execute("SELECT kind, ref_id FROM search_index ORDER BY rowid").fetchall()
             self.assertEqual(rows, [("kelas", 1), ("produk", 1), ("topik", 1)])
             self.assertEqual(migrate.get_version(conn), migrate.latest_version())

@@ -1,0 +1,44 @@
+{% extends "etutorial/layout_etutorial.html" %}
+{% from "_components/empty_state.html" import empty_state %}
+{% block title %}Kelola Tutorial{% endblock %}
+{% block module_content %}
+  <header class="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <p class="text-sm font-semibold uppercase tracking-wide et-text">CMS E-Tutorial</p>
+      <h1 class="page-title mt-1 font-bold tracking-tight">Kelola Tutorial</h1>
+      <p class="mt-1 text-muted">Simpan draf, susun langkah, dan ajukan tutorial untuk ditinjau admin.</p>
+    </div>
+    <a class="btn btn--primary" href="{{ url_for('etutorial.creator_new_tutorial') }}">Buat tutorial</a>
+  </header>
+
+  {% if tutorials %}
+    <div class="space-y-3">
+      {% for tutorial in tutorials %}
+        <article class="rounded-xl border border-line bg-surface p-4">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 class="font-bold">{{ tutorial.title }}</h2>
+              <p class="mt-1 text-sm text-muted">{{ tutorial.step_count }} langkah</p>
+            </div>
+            <span class="badge {{ 'badge--success' if tutorial.publication_status == 'approved' else 'badge--muted' }}">
+              {{ status_labels[tutorial.publication_status] }}
+            </span>
+          </div>
+          {% if tutorial.rejection_reason %}
+            <p class="mt-3 rounded-lg border border-line p-3 text-sm" role="status">
+              <strong>Alasan penolakan:</strong> {{ tutorial.rejection_reason }}
+            </p>
+          {% endif %}
+          <div class="mt-3 flex flex-wrap gap-2">
+            <a class="btn btn-secondary" href="{{ url_for('etutorial.creator_edit_tutorial', tutorial_id=tutorial.id) }}">Kelola dan edit</a>
+            {% if tutorial.publication_status == 'approved' %}
+              <a class="btn btn-secondary" href="{{ url_for('etutorial.tutorial', slug=tutorial.slug) }}">Lihat publik</a>
+            {% endif %}
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    {{ empty_state('Belum ada tutorial', 'Tutorial yang Anda buat akan tampil di sini.', 'Buat tutorial', url_for('etutorial.creator_new_tutorial'), 'book') }}
+  {% endif %}
+{% endblock %}

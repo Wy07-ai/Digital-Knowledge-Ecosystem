@@ -67,13 +67,41 @@ def _lesson_title(args):
 
 
 def _article_title(args):
-    row = get_db().execute("SELECT title FROM articles WHERE slug = ?", (args["slug"],)).fetchone()
+    row = get_db().execute(
+        "SELECT title FROM articles WHERE slug = ? AND publication_status = 'approved'", (args["slug"],)
+    ).fetchone()
     return row["title"] if row else "Artikel"
 
 
 def _tutorial_title(args):
-    row = get_db().execute("SELECT title FROM tutorials WHERE slug = ?", (args["slug"],)).fetchone()
+    row = get_db().execute(
+        "SELECT title FROM tutorials WHERE slug = ? AND publication_status = 'approved'", (args["slug"],)
+    ).fetchone()
     return row["title"] if row else "Tutorial"
+
+
+def _own_tutorial_title(args):
+    from flask import g
+
+    user = g.get("user")
+    if user is None:
+        return "Tutorial"
+    row = get_db().execute("SELECT title, creator_id FROM tutorials WHERE id = ?", (args["tutorial_id"],)).fetchone()
+    if row and (user["role"] == "admin" or row["creator_id"] == user["id"]):
+        return row["title"]
+    return "Tutorial"
+
+
+def _own_article_title(args):
+    from flask import g
+
+    user = g.get("user")
+    if user is None:
+        return "Artikel"
+    row = get_db().execute("SELECT title, creator_id FROM articles WHERE id = ?", (args["article_id"],)).fetchone()
+    if row and (user["role"] == "admin" or row["creator_id"] == user["id"]):
+        return row["title"]
+    return "Artikel"
 
 
 def _product_name(args):
@@ -166,10 +194,23 @@ node("elearning.admin_course_reviews", "Persetujuan Kelas", parent="elearning.in
 node("etutorial.tutorial", _tutorial_title, parent="etutorial.index")
 node("etutorial.saved", "Tersimpan", parent="etutorial.index")
 node("etutorial.settings", "Pengaturan", parent="etutorial.index")
+node("etutorial.creator_tutorials", "Kelola Tutorial", parent="etutorial.index")
+node("etutorial.creator_new_tutorial", "Tutorial Baru", parent="etutorial.creator_tutorials")
+node("etutorial.creator_edit_tutorial", _own_tutorial_title, parent="etutorial.creator_tutorials")
+node("etutorial.creator_new_step", "Tambah Langkah", parent="etutorial.creator_edit_tutorial")
+node("etutorial.creator_edit_step", "Edit Langkah", parent="etutorial.creator_edit_tutorial")
+node("etutorial.creator_move_step", "Urutkan Langkah", parent="etutorial.creator_edit_tutorial")
+node("etutorial.admin_tutorial_reviews", "Persetujuan Tutorial", parent="etutorial.index")
+node("etutorial.admin_review_tutorial", "Tinjau Tutorial", parent="etutorial.admin_tutorial_reviews")
 
 # Portal: Portal > <judul artikel>; Portal > Pengaturan
 node("portal.article", _article_title, parent="portal.index")
 node("portal.settings", "Pengaturan", parent="portal.index")
+node("portal.creator_articles", "Kelola Artikel", parent="portal.index")
+node("portal.creator_new_article", "Artikel Baru", parent="portal.creator_articles")
+node("portal.creator_edit_article", _own_article_title, parent="portal.creator_articles")
+node("portal.admin_article_reviews", "Persetujuan Artikel", parent="portal.index")
+node("portal.admin_review_article", "Tinjau Artikel", parent="portal.admin_article_reviews")
 
 # Forum: Forum > <judul thread>; Forum > <judul thread> > Ubah/Hapus Balasan; Forum > Buat Thread, dst.
 node("forum.thread", _thread_title, parent="forum.index")

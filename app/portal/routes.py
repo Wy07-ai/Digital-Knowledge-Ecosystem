@@ -4,8 +4,8 @@ Use case (Blueprint 4.x): UC-PT-01 membaca artikel featured dan daftar artikel, 
 artikel per kategori, UC-PT-03 membaca detail artikel, UC-PT-04 mengatur preferensi kategori (Member).
 
 Aturan penting:
-  * Isi artikel berasal dari database, jadi SELALU lewat autoescape Jinja. Template modul ini tidak
-    boleh memakai |safe, Markup, atau {% autoescape false %} (dijaga oleh tes).
+  * Metadata artikel berasal dari database dan memakai autoescape Jinja. Isi HTML melewati sanitizer
+    allowlist Editor Konten Terpadu saat disimpan dan ditampilkan; template tidak memakai |safe/Markup.
   * Filter dan halaman memakai query string (?kategori=<slug>&halaman=<n>), sehingga tautan bisa
     dibagikan dan tombol Kembali peramban bekerja. Nilai yang tidak dikenal diabaikan, bukan error,
     dan nomor halaman dijepit ke rentang sah.
@@ -18,15 +18,23 @@ Aturan penting:
     (mis. javascript:) ditolak dan diganti sampul bawaan.
 """
 import re
+import secrets
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
 from flask import abort, current_app, flash, g, redirect, render_template, request, session, url_for
 
 from ..db import get_db
+from ..editor import media
+from ..editor.access import editor_required
+from ..editor.media import UploadError
+from ..editor.sanitizer import (
+    ContentTooLarge, FONT_CHOICES, MEDIA_NAME_RE, MEDIA_URL_PREFIX, SIZE_CHOICES, sanitize_html, to_text,
+)
 from ..search import related_for
 from ..module_settings import MSG_SAVE_FAILED, get_setting, msg_saved, set_setting
-from ..utils import MSG_CSRF, csrf_valid, log_activity, login_required
+from ..utils import (MSG_CSRF, admin_required, csrf_valid, log_activity, login_required, now_iso, notify,
+                     slugify)
 from . import bp
 
 MODULE_KEY = "portal"
@@ -49,6 +57,15 @@ ANON_AUTHOR = "Redaksi DKE"
 WIB = timezone(timedelta(hours=7))
 _BULAN = ("Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des")
 _STATIC_PATH = re.compile(r"^[A-Za-z0-9_./-]+$")
+MAX_ARTICLE_TITLE = 150
+MAX_ARTICLE_EXCERPT = 500
+MAX_ARTICLE_BODY = 200_000
+PUBLICATION_LABELS = {
+    "draft": "Draf",
+    "pending": "Menunggu Persetujuan",
+    "approved": "Disetujui",
+    "rejected": "Ditolak",
+}
 
 
 # --------------------------------------------------------------------------
@@ -121,6 +138,10 @@ def cover_src(cover_url):
     value = (cover_url or "").strip()
     if value.lower().startswith(("http://", "https://")) and not any(ch in value for ch in " \r\n\t\"'<>"):
         return value
+    if value.startswith(MEDIA_URL_PREFIX):
+        name = value[len(MEDIA_URL_PREFIX):]
+        if MEDIA_NAME_RE.fullmatch(name):
+            return value
     if value and _STATIC_PATH.match(value) and ".." not in value and not value.startswith(("/", ".")):
         return url_for("static", filename=value)
     return url_for("static", filename=DEFAULT_COVER)
@@ -160,6 +181,7 @@ def get_categories(db):
     return db.execute(
         "SELECT c.id, c.name, c.slug, COUNT(a.id) AS article_count "
         "FROM categories c LEFT JOIN articles a ON a.category_id = c.id "
+        "AND a.publication_status = 'approved' "
         "WHERE c.module_key = ? GROUP BY c.id ORDER BY c.name COLLATE NOCASE",
         (MODULE_KEY,),
     ).fetchall()
@@ -200,10 +222,14 @@ def _preference_rank(preferred):
 def pick_featured(db, category, preferred):
     """Artikel besar di atas: yang is_featured lebih dulu, lalu kategori favorit, lalu terbaru.
     Bila tidak ada yang featured, artikel terbaru (favorit lebih dulu) dipakai sebagai gantinya."""
-    where, params = ("WHERE c.slug = ?", [category]) if category else ("", [])
+    clauses, params = ["a.publication_status = 'approved'"], []
+    if category:
+        clauses.append("c.slug = ?")
+        params.append(category)
     rank, rank_params = _preference_rank(preferred)
     row = db.execute(
-        _select() + f" {where} ORDER BY a.is_featured DESC, {rank} datetime(a.published_at) DESC, a.id DESC LIMIT 1",
+        _select() + f" WHERE {' AND '.join(clauses)} "
+        f"ORDER BY a.is_featured DESC, {rank} datetime(a.published_at) DESC, a.id DESC LIMIT 1",
         params + rank_params,
     ).fetchone()
     return _view(row) if row else None
@@ -211,7 +237,7 @@ def pick_featured(db, category, preferred):
 
 def list_cards(db, category, preferred, exclude_id, limit, offset):
     """Kartu artikel (tanpa artikel besar): kategori favorit dulu, lalu terbaru."""
-    clauses, params = [], []
+    clauses, params = ["a.publication_status = 'approved'"], []
     if category:
         clauses.append("c.slug = ?")
         params.append(category)
@@ -232,7 +258,8 @@ def related_articles(db, article, limit=RELATED_LIMIT):
     if not article.get("category_slug"):
         return []
     rows = db.execute(
-        _select() + " WHERE c.slug = ? AND a.id <> ? ORDER BY datetime(a.published_at) DESC, a.id DESC LIMIT ?",
+        _select() + " WHERE c.slug = ? AND a.id <> ? AND a.publication_status = 'approved' "
+        "ORDER BY datetime(a.published_at) DESC, a.id DESC LIMIT ?",
         (article["category_slug"], article["id"], limit),
     ).fetchall()
     return [_view(r) for r in rows]
@@ -249,7 +276,13 @@ def _count_view(db, article_id):
     if COUNT_ONCE_PER_SESSION and article_id in seen:
         return False
     try:
-        db.execute("UPDATE articles SET views = views + 1 WHERE id = ?", (article_id,))
+        cur = db.execute(
+            "UPDATE articles SET views = views + 1 WHERE id = ? AND publication_status = 'approved'",
+            (article_id,),
+        )
+        if cur.rowcount != 1:
+            db.rollback()
+            return False
         db.commit()
     except sqlite3.Error:
         db.rollback()
@@ -283,7 +316,9 @@ def index():
     db = get_db()
     categories = get_categories(db)
     by_slug = {c["slug"]: c for c in categories}
-    all_total = db.execute("SELECT COUNT(*) FROM articles").fetchone()[0]
+    all_total = db.execute(
+        "SELECT COUNT(*) FROM articles WHERE publication_status = 'approved'"
+    ).fetchone()[0]
 
     req_cat = (request.args.get("kategori") or "").strip().lower()
     category = req_cat if req_cat in by_slug else None
@@ -325,14 +360,21 @@ def index():
 @bp.route("/artikel/<slug>")
 def article(slug):
     db = get_db()
-    row = db.execute(_select(", a.body AS body") + " WHERE a.slug = ?", (slug,)).fetchone()
+    row = db.execute(
+        _select(", a.body AS body") + " WHERE a.slug = ? AND a.publication_status = 'approved'", (slug,)
+    ).fetchone()
     if row is None:
         abort(404)
     if _count_view(db, row["id"]):
         # Baca ulang agar angka yang tampil sama dengan database (termasuk kunjungan serentak).
-        row = db.execute(_select(", a.body AS body") + " WHERE a.id = ?", (row["id"],)).fetchone()
+        row = db.execute(
+            _select(", a.body AS body")
+            + " WHERE a.id = ? AND a.publication_status = 'approved'", (row["id"],)
+        ).fetchone()
+        if row is None:
+            abort(404)
     item = _view(row)
-    item["paragraphs"] = paragraphs(row["body"])
+    item["body"] = row["body"]
     return render_template(
         "portal/article.html",
         page_title=item["title"],
@@ -383,3 +425,284 @@ def settings():
         categories=categories,
         preferred=get_preferred(valid),
     )
+
+
+# --------------------------------------------------------------------------
+# CMS artikel dan persetujuan
+# --------------------------------------------------------------------------
+def _creator_article_or_404(article_id):
+    row = get_db().execute("SELECT * FROM articles WHERE id = ?", (article_id,)).fetchone()
+    if row is None or (g.user["role"] != "admin" and row["creator_id"] != g.user["id"]):
+        abort(404)
+    return dict(row)
+
+
+def _article_form_values(article=None):
+    return {
+        "title": article["title"] if article else "",
+        "excerpt": article["excerpt"] if article else "",
+        "category_id": str(article["category_id"] or "") if article else "",
+        "body": article["body"] if article else "",
+    }
+
+
+def _article_image_checker(db):
+    cache = {}
+
+    def exists(name):
+        if name not in cache:
+            cache[name] = db.execute(
+                "SELECT 1 FROM media_files WHERE stored_name = ?", (name,)
+            ).fetchone() is not None
+        return cache[name]
+
+    return exists
+
+
+def _read_article_form(db):
+    values = {
+        "title": " ".join((request.form.get("title") or "").split()),
+        "excerpt": " ".join((request.form.get("excerpt") or "").split()),
+        "category_id": (request.form.get("category_id") or "").strip(),
+        "body": request.form.get("body_html") or "",
+    }
+    errors = {}
+    if not values["title"]:
+        errors["title"] = "Judul artikel wajib diisi."
+    elif len(values["title"]) > MAX_ARTICLE_TITLE:
+        errors["title"] = f"Judul maksimal {MAX_ARTICLE_TITLE} karakter."
+    if not values["excerpt"]:
+        errors["excerpt"] = "Ringkasan artikel wajib diisi."
+    elif len(values["excerpt"]) > MAX_ARTICLE_EXCERPT:
+        errors["excerpt"] = f"Ringkasan maksimal {MAX_ARTICLE_EXCERPT} karakter."
+    categories = db.execute(
+        "SELECT id FROM categories WHERE module_key = ?", (MODULE_KEY,)
+    ).fetchall()
+    if values["category_id"] not in {str(row["id"]) for row in categories}:
+        errors["category_id"] = "Pilih kategori Portal yang tersedia."
+    try:
+        values["body"] = sanitize_html(values["body"], image_ok=_article_image_checker(db))
+    except ContentTooLarge:
+        values["body"] = ""
+        errors["body"] = "Isi artikel terlalu panjang."
+    if len(values["body"]) > MAX_ARTICLE_BODY:
+        errors["body"] = "Isi artikel maksimal 200.000 karakter."
+    if not to_text(values["body"]) and "<img " not in values["body"]:
+        errors["body"] = "Isi artikel wajib diisi."
+    return values, errors
+
+
+def _article_slug(title, article_id):
+    return f"{slugify(title, 55) or 'artikel'}-{article_id}"
+
+
+def _save_article_cover(upload, current_url=None, remove=False):
+    if remove:
+        return None
+    if upload is None or not upload.filename:
+        return current_url
+    data = media.read_limited(upload.stream, media.limits()["max_bytes"])
+    saved = media.save_image(get_db(), g.user["id"], upload.filename, data)
+    return url_for("editor.media_file", name=saved["name"])
+
+
+def _article_cms_render(article=None, values=None, errors=None, status=200):
+    db = get_db()
+    categories = db.execute(
+        "SELECT id, name FROM categories WHERE module_key = ? ORDER BY name COLLATE NOCASE",
+        (MODULE_KEY,),
+    ).fetchall()
+    cfg = media.limits()
+    values = dict(values or _article_form_values(article))
+    if values.get("body"):
+        values["body"] = sanitize_html(
+            values["body"], image_ok=_article_image_checker(db)
+        )
+    return render_template(
+        "portal/article_edit.html", page_title="Kelola Artikel", article=article,
+        values=values, errors=errors or {}, categories=categories,
+        status_labels=PUBLICATION_LABELS, fonts=FONT_CHOICES, sizes=SIZE_CHOICES,
+        image_accept=media.ACCEPT_ATTR, max_image_bytes=cfg["max_bytes"],
+        max_image_label=media.human_size(cfg["max_bytes"]),
+        current_cover_url=cover_src(article["cover_url"]) if article and article["cover_url"] else None,
+    ), status
+
+
+def _articles_for_creator(db, user):
+    if user["role"] == "admin":
+        where, params = "", ()
+    else:
+        where, params = "WHERE a.creator_id = ?", (user["id"],)
+    return db.execute(
+        "SELECT a.id, a.title, a.slug, a.excerpt, a.publication_status, a.rejection_reason, "
+        "a.published_at AS created_at, "
+        "c.name AS category_name FROM articles a LEFT JOIN categories c ON c.id = a.category_id "
+        f"{where} ORDER BY a.id DESC",
+        params,
+    ).fetchall()
+
+
+@bp.route("/kreator/artikel")
+@editor_required
+def creator_articles():
+    return render_template(
+        "portal/article_mine.html", page_title="Kelola Artikel",
+        articles=_articles_for_creator(get_db(), g.user), status_labels=PUBLICATION_LABELS,
+    )
+
+
+@bp.route("/kreator/artikel/baru", methods=["GET", "POST"])
+@editor_required
+def creator_new_article():
+    if request.method == "GET":
+        return _article_cms_render()
+    if not csrf_valid():
+        flash(MSG_CSRF, "error")
+        return redirect(url_for("portal.creator_new_article"))
+    action = request.form.get("action", "save")
+    if action not in ("save", "submit"):
+        abort(400)
+    values, errors = _read_article_form(get_db())
+    cover_url = None
+    if not errors:
+        try:
+            cover_url = _save_article_cover(request.files.get("thumbnail"))
+        except UploadError as exc:
+            errors["thumbnail"] = str(exc)
+    if errors:
+        return _article_cms_render(values=values, errors=errors, status=400)
+
+    db = get_db()
+    publication_status = "pending" if action == "submit" else "draft"
+    now = now_iso()
+    try:
+        cursor = db.execute(
+            "INSERT INTO articles (category_id, author_id, title, slug, excerpt, body, cover_url, "
+            "read_minutes, published_at, creator_id, publication_status) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (int(values["category_id"]), g.user["id"], values["title"],
+             f"draft-{g.user['id']}-{secrets.token_hex(6)}", values["excerpt"], values["body"],
+             cover_url, estimate_minutes(len(to_text(values["body"]))), now, g.user["id"],
+             publication_status),
+        )
+        article_id = cursor.lastrowid
+        db.execute("UPDATE articles SET slug = ? WHERE id = ?",
+                   (_article_slug(values["title"], article_id), article_id))
+        log_activity(MODULE_KEY, "creator_article_create",
+                     f"Membuat artikel #{article_id}", commit=False)
+        db.commit()
+    except sqlite3.Error:
+        db.rollback()
+        current_app.logger.exception("Gagal membuat artikel creator_id=%s", g.user["id"])
+        flash(MSG_SAVE_FAILED, "error")
+        return _article_cms_render(values=values, status=500)
+    flash("Artikel diajukan kepada admin." if action == "submit" else "Draft artikel disimpan.", "success")
+    return redirect(url_for("portal.creator_articles"))
+
+
+@bp.route("/kreator/artikel/<int:article_id>/sunting", methods=["GET", "POST"])
+@editor_required
+def creator_edit_article(article_id):
+    article_row = _creator_article_or_404(article_id)
+    if request.method == "GET":
+        return _article_cms_render(article=article_row)
+    if not csrf_valid():
+        flash(MSG_CSRF, "error")
+        return redirect(url_for("portal.creator_edit_article", article_id=article_id))
+    action = request.form.get("action", "save")
+    if action not in ("save", "submit"):
+        abort(400)
+    values, errors = _read_article_form(get_db())
+    cover_url = article_row["cover_url"]
+    if not errors:
+        try:
+            cover_url = _save_article_cover(
+                request.files.get("thumbnail"), cover_url,
+                remove=request.form.get("remove_thumbnail") == "1",
+            )
+        except UploadError as exc:
+            errors["thumbnail"] = str(exc)
+    if errors:
+        return _article_cms_render(article=article_row, values=values, errors=errors, status=400)
+
+    db = get_db()
+    publication_status = "pending" if action == "submit" else "draft"
+    try:
+        db.execute(
+            "UPDATE articles SET category_id = ?, title = ?, excerpt = ?, body = ?, cover_url = ?, "
+            "read_minutes = ?, publication_status = ?, rejection_reason = NULL "
+            "WHERE id = ? AND (creator_id = ? OR ? = 'admin')",
+            (int(values["category_id"]), values["title"], values["excerpt"], values["body"], cover_url,
+             estimate_minutes(len(to_text(values["body"]))), publication_status, article_id,
+             g.user["id"], g.user["role"]),
+        )
+        log_activity(MODULE_KEY, "creator_article_submit" if action == "submit" else "creator_article_edit",
+                     f"Artikel #{article_id} berstatus {publication_status}", commit=False)
+        db.commit()
+    except sqlite3.Error:
+        db.rollback()
+        current_app.logger.exception("Gagal menyimpan artikel id=%s", article_id)
+        flash(MSG_SAVE_FAILED, "error")
+        return _article_cms_render(article=article_row, values=values, status=500)
+    flash("Artikel diajukan kepada admin." if action == "submit" else "Draft artikel disimpan.", "success")
+    return redirect(url_for("portal.creator_articles"))
+
+
+@bp.route("/admin/artikel")
+@admin_required
+def admin_article_reviews():
+    rows = get_db().execute(
+        "SELECT a.id, a.title, a.excerpt, a.body, a.cover_url, a.published_at AS created_at, "
+        "c.name AS category_name, u.full_name AS creator_name "
+        "FROM articles a LEFT JOIN categories c ON c.id = a.category_id "
+        "LEFT JOIN users u ON u.id = a.creator_id "
+        "WHERE a.publication_status = 'pending' ORDER BY a.id",
+    ).fetchall()
+    return render_template(
+        "portal/article_reviews.html", page_title="Persetujuan Artikel", articles=rows, cover_src=cover_src,
+    )
+
+
+@bp.route("/admin/artikel/<int:article_id>", methods=["POST"])
+@admin_required
+def admin_review_article(article_id):
+    db = get_db()
+    article_row = db.execute(
+        "SELECT id, title, creator_id, publication_status FROM articles WHERE id = ?", (article_id,)
+    ).fetchone()
+    if article_row is None:
+        abort(404)
+    if not csrf_valid():
+        flash(MSG_CSRF, "error")
+        return redirect(url_for("portal.admin_article_reviews"))
+    action = request.form.get("action")
+    reason = " ".join((request.form.get("rejection_reason") or "").split())[:500]
+    if article_row["publication_status"] != "pending" or action not in ("approve", "reject"):
+        abort(400)
+    if action == "reject" and not reason:
+        flash("Alasan penolakan wajib diisi.", "error")
+        return redirect(url_for("portal.admin_article_reviews"))
+    status = "approved" if action == "approve" else "rejected"
+    try:
+        db.execute(
+            "UPDATE articles SET publication_status = ?, rejection_reason = ?, "
+            "published_at = CASE WHEN ? = 'approved' THEN ? ELSE published_at END WHERE id = ?",
+            (status, None if action == "approve" else reason, status, now_iso(), article_id),
+        )
+        log_activity(MODULE_KEY, "admin_article_" + action,
+                     f"Artikel #{article_id}: {reason or status}", commit=False)
+        if article_row["creator_id"] is not None:
+            notify(
+                article_row["creator_id"], "Status pengajuan artikel diperbarui",
+                f"{article_row['title']}: {'disetujui' if action == 'approve' else 'ditolak'}. "
+                + (f"Alasan: {reason}" if reason else ""),
+                link=url_for("portal.creator_articles"), module=MODULE_KEY, commit=False,
+            )
+        db.commit()
+    except sqlite3.Error:
+        db.rollback()
+        current_app.logger.exception("Gagal meninjau artikel id=%s", article_id)
+        flash(MSG_SAVE_FAILED, "error")
+        return redirect(url_for("portal.admin_article_reviews"))
+    flash("Artikel disetujui." if action == "approve" else "Artikel ditolak.", "success")
+    return redirect(url_for("portal.admin_article_reviews"))

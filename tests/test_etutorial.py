@@ -205,15 +205,15 @@ class EtutorialTests(unittest.TestCase):
         self.assertIn("execCommand('copy')", source)  # cadangan untuk http:// non-aman
 
     # ---- Escape (autoescape Jinja wajib aktif) ----
-    def test_database_content_is_escaped(self):
+    def test_database_content_is_escaped_or_sanitized(self):
         html = self.get("/etutorial/tutorial/judul-xss")
         self.assertNotIn("<script>alert", html)
         self.assertNotIn("<img src=x", html)
+        self.assertNotIn("onerror", html)
         self.assertNotIn("<u>XSS</u>", html)
         self.assertNotIn("<b>Judul</b>", html)
         self.assertIn("&lt;script&gt;alert(&#34;kode&#34;)&lt;/script&gt;", html)
         self.assertIn("a &lt; b &amp;&amp; c &gt; d", html)
-        self.assertIn("&lt;img src=x onerror=alert(1)&gt;", html)
         self.assertIn("&lt;b&gt;Judul&lt;/b&gt; berbahaya", html)
 
     def test_escaped_everywhere_in_list_and_title(self):

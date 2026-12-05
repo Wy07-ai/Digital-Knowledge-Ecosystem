@@ -1,0 +1,55 @@
+{# Shared toolbar, upload dialog and preview used by E-Tutorial and Portal CMS forms. #}
+{% from "editor/_toolbar.html" import toolbar with context %}
+
+{% macro rich_field(source_html, csrf_value, fonts, sizes, image_accept, max_image_bytes, max_image_label) -%}
+<div class="ce-editor" data-ce data-csrf="{{ csrf_value }}"
+     data-upload-url="{{ url_for('editor.api_upload') }}"
+     data-preview-url="{{ url_for('editor.api_preview') }}"
+     data-max-bytes="{{ max_image_bytes }}" data-max-label="{{ max_image_label }}">
+  <div class="ce-bar">
+    <p id="ce-body-label" class="ce-label">Isi konten</p>
+    <div class="ce-tabs" role="tablist" aria-label="Mode editor" data-ce-tabs hidden>
+      <button type="button" role="tab" id="ce-tab-edit" class="ce-tab" aria-selected="true"
+              aria-controls="ce-surface" data-ce-tab="edit">Sunting</button>
+      <button type="button" role="tab" id="ce-tab-preview" class="ce-tab" aria-selected="false"
+              aria-controls="ce-preview" tabindex="-1" data-ce-tab="preview">Pratinjau</button>
+    </div>
+  </div>
+  {{ toolbar(fonts, sizes) }}
+  <div id="ce-surface" class="ce-content ce-surface" contenteditable="true" role="textbox"
+       aria-multiline="true" aria-labelledby="ce-body-label" spellcheck="true" data-ce-surface hidden></div>
+  <div id="ce-preview" class="ce-preview" role="tabpanel" aria-labelledby="ce-tab-preview"
+       tabindex="0" data-ce-preview hidden>
+    <p class="ce-preview-note">Pratinjau konten (belum disimpan).</p>
+    <h2 class="ce-preview-title" data-ce-preview-title></h2>
+    <div class="ce-content" data-ce-preview-body></div>
+  </div>
+  <textarea id="ce-source" name="body_html" class="ce-source" rows="14" data-ce-source
+            aria-labelledby="ce-body-label">{{ source_html }}</textarea>
+  <noscript><p class="ce-help">Editor visual membutuhkan JavaScript. Isi dapat ditulis sebagai HTML sederhana.</p></noscript>
+  <p class="ce-help" data-ce-help hidden>PNG, JPG, GIF, atau WebP, maksimal {{ max_image_label }}.</p>
+  <p class="ce-status" data-ce-status role="status" aria-live="polite"></p>
+</div>
+{%- endmacro %}
+
+{% macro image_dialog(image_accept, max_image_label) -%}
+<dialog id="ce-image-dialog" class="ce-dialog" aria-labelledby="ce-image-title" data-ce-dialog>
+  <form id="ce-image-form" class="ce-dialog-form" novalidate>
+    <h2 id="ce-image-title" class="ce-dialog-title">Sisipkan gambar</h2>
+    <div class="ce-field">
+      <label for="ce-image-file" class="ce-label">Pilih gambar dari perangkat</label>
+      <input id="ce-image-file" type="file" class="ce-input" accept="{{ image_accept }}" data-ce-file>
+      <p class="ce-help">PNG, JPG, GIF, atau WebP. Maksimal {{ max_image_label }}.</p>
+    </div>
+    <div class="ce-field">
+      <label for="ce-image-alt" class="ce-label">Teks pengganti (deskripsi singkat gambar)</label>
+      <input id="ce-image-alt" type="text" class="ce-input" maxlength="200" autocomplete="off" data-ce-alt>
+    </div>
+    <p class="ce-error" role="alert" data-ce-image-error hidden></p>
+    <div class="ce-actions">
+      <button type="button" class="btn btn-secondary" data-ce-image-cancel>Batal</button>
+      <button type="submit" class="btn btn-primary" data-ce-image-submit>Unggah dan sisipkan</button>
+    </div>
+  </form>
+</dialog>
+{%- endmacro %}

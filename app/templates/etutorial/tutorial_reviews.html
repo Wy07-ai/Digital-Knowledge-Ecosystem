@@ -1,0 +1,40 @@
+{% extends "etutorial/layout_etutorial.html" %}
+{% from "_components/empty_state.html" import empty_state %}
+{% block title %}Persetujuan Tutorial{% endblock %}
+{% block module_content %}
+  <header class="mb-6">
+    <p class="text-sm font-semibold uppercase tracking-wide et-text">Moderasi</p>
+    <h1 class="page-title mt-1 font-bold tracking-tight">Persetujuan Tutorial</h1>
+  </header>
+  {% if tutorials %}
+    <div class="space-y-4">
+      {% for tutorial in tutorials %}
+        <article class="rounded-xl border border-line bg-surface p-5">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-bold">{{ tutorial.title }}</h2>
+              <p class="text-sm text-muted">{{ tutorial.creator_name or 'Kreator lama' }} · {{ tutorial.category_name or 'Tanpa kategori' }} · {{ tutorial.step_count }} langkah</p>
+              {% if tutorial.summary %}<p class="mt-2">{{ tutorial.summary }}</p>{% endif %}
+            </div>
+            {% if tutorial.cover_url %}<img class="h-20 w-32 rounded-lg object-cover" src="{{ tutorial.cover_url }}" alt="Thumbnail {{ tutorial.title }}">{% endif %}
+          </div>
+          <div class="mt-4 flex flex-wrap gap-2">
+            <a class="btn btn-secondary" href="{{ url_for('etutorial.creator_edit_tutorial', tutorial_id=tutorial.id) }}">Tinjau dan edit</a>
+            <form method="post" action="{{ url_for('etutorial.admin_review_tutorial', tutorial_id=tutorial.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn--primary" name="action" value="approve">Setujui</button>
+            </form>
+          </div>
+          <form method="post" action="{{ url_for('etutorial.admin_review_tutorial', tutorial_id=tutorial.id) }}" class="mt-3 flex flex-wrap gap-2">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label class="sr-only" for="reason-{{ tutorial.id }}">Alasan penolakan</label>
+            <input id="reason-{{ tutorial.id }}" class="form-input min-w-64 flex-1" name="rejection_reason" maxlength="500" placeholder="Alasan penolakan (wajib)">
+            <button class="btn btn-secondary" name="action" value="reject">Tolak</button>
+          </form>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    {{ empty_state('Tidak ada tutorial menunggu persetujuan', 'Tutorial yang diajukan kreator akan tampil di sini.', 'Lihat tutorial', url_for('etutorial.index'), 'check') }}
+  {% endif %}
+{% endblock %}

@@ -13,6 +13,15 @@
     <a href="{{ url_for('etutorial.settings') }}"
        class="et-nav-link {% if ep == 'etutorial.settings' %}is-active{% endif %}"
        {% if ep == 'etutorial.settings' %}aria-current="page"{% endif %}>Pengaturan</a>
+    {% if can_edit_content() %}
+      <a href="{{ url_for('etutorial.creator_tutorials') }}"
+         class="et-nav-link {% if ep in ('etutorial.creator_tutorials', 'etutorial.creator_new_tutorial', 'etutorial.creator_edit_tutorial', 'etutorial.creator_new_step', 'etutorial.creator_edit_step', 'etutorial.creator_move_step') %}is-active{% endif %}">Kelola Tutorial</a>
+      <a href="{{ url_for('etutorial.creator_new_tutorial') }}" class="et-nav-link">+ Tutorial</a>
+      {% if current_user and current_user['role'] == 'admin' %}
+        <a href="{{ url_for('etutorial.admin_tutorial_reviews') }}"
+           class="et-nav-link {% if ep in ('etutorial.admin_tutorial_reviews', 'etutorial.admin_review_tutorial') %}is-active{% endif %}">Persetujuan</a>
+      {% endif %}
+    {% endif %}
   </nav>
   {% block module_content %}{% endblock %}
 {% endblock %}

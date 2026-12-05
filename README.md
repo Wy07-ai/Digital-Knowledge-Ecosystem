@@ -45,7 +45,7 @@ mengubah kode**. Bukan aplikasi ke-7 (tidak masuk `MODULES`), melainkan blueprin
 - **Keamanan**: isi disanitasi dengan daftar putih (`app/editor/sanitizer.py`, pustaka standar saja) saat disimpan dan
   dibersihkan ulang saat ditampilkan; tanpa `|safe`; CSP tidak dilonggarkan (JS berupa berkas statis, tanpa skrip inline).
 - Batas bisa diubah lewat config: `EDITOR_MAX_IMAGE_BYTES`, `EDITOR_USER_QUOTA_BYTES`, `EDITOR_UPLOADS_PER_10_MIN`, `UPLOAD_FOLDER`.
-- Pada database lama jalankan `python seed.py --migrate` (versi skema 8). Rincian: [`docs/PANDUAN_FITUR_APLIKASI.md`](docs/PANDUAN_FITUR_APLIKASI.md#editor-konten) dan
+- Pada database lama jalankan `python seed.py --migrate` (versi skema 9). Rincian: [`docs/PANDUAN_FITUR_APLIKASI.md`](docs/PANDUAN_FITUR_APLIKASI.md#editor-konten) dan
   uji manual [`docs/UJI_MANUAL_EDITOR.md`](docs/UJI_MANUAL_EDITOR.md).
 
 Beranda ada di `/` (blueprint `main`). Setelah server berjalan, buka http://127.0.0.1:5000.

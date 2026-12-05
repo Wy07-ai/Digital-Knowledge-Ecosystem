@@ -1,0 +1,43 @@
+{% extends "etutorial/layout_etutorial.html" %}
+{% from "editor/_cms_rich_field.html" import rich_field, image_dialog %}
+{% block title %}{{ 'Edit Langkah' if step else 'Langkah Baru' }} · {{ tutorial.title }}{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ url_for('static', filename='css/editor.css') }}">{% endblock %}
+{% block scripts_extra %}<script defer src="{{ url_for('static', filename='js/editor.js') }}"></script>{% endblock %}
+{% block module_content %}
+  <header class="mb-5">
+    <p class="text-sm font-semibold uppercase tracking-wide et-text">Langkah Tutorial · {{ tutorial.title }}</p>
+    <h1 class="page-title mt-1 font-bold tracking-tight">{{ 'Edit Langkah' if step else 'Tambah Langkah' }}</h1>
+  </header>
+  {% if errors %}
+    <div class="mb-4 rounded-lg border border-line bg-surface p-4" role="alert">
+      <p class="font-semibold">Periksa kembali formulir:</p>
+      <ul class="mt-2 list-disc pl-5">{% for message in errors.values() %}<li>{{ message }}</li>{% endfor %}</ul>
+    </div>
+  {% endif %}
+  <form id="ce-form" method="post"
+        action="{{ url_for('etutorial.creator_edit_step', tutorial_id=tutorial.id, step_id=step.id) if step else url_for('etutorial.creator_new_step', tutorial_id=tutorial.id) }}"
+        class="space-y-5">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="ce-field">
+      <label class="ce-label" for="ce-title">Judul langkah</label>
+      <input id="ce-title" class="ce-input w-full" name="title" maxlength="150" required value="{{ values.title }}">
+    </div>
+    {{ rich_field(values.body, csrf_token(), fonts, sizes, image_accept, max_image_bytes, max_image_label) }}
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div class="ce-field">
+        <label class="ce-label" for="step-code">Blok kode (opsional)</label>
+        <textarea id="step-code" class="ce-input w-full font-mono" name="code_snippet" rows="6" maxlength="30000">{{ values.code_snippet }}</textarea>
+      </div>
+      <div class="ce-field">
+        <label class="ce-label" for="step-language">Bahasa kode</label>
+        <input id="step-language" class="ce-input w-full" name="code_language" maxlength="20" value="{{ values.code_language }}">
+        <p class="ce-help">Contoh: python, bash, javascript.</p>
+      </div>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <button class="btn btn--primary" type="submit">Simpan langkah</button>
+      <a class="btn btn-secondary" href="{{ url_for('etutorial.creator_edit_tutorial', tutorial_id=tutorial.id) }}">Kembali ke tutorial</a>
+    </div>
+  </form>
+  {{ image_dialog(image_accept, max_image_label) }}
+{% endblock %}

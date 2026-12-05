@@ -171,16 +171,16 @@ def search_products(db, q, limit):
 
 
 def search_tutorials(db, q, limit):
-    """E-Tutorial: judul dan ringkasan tutorial (tabelnya belum punya kolom status terbit)."""
+    """E-Tutorial: judul dan ringkasan tutorial yang disetujui."""
     return _search(db, table="tutorials", id_col="id", title_col="title", text_col="summary",
-                   where="1 = 1", order_by="created_at DESC, id DESC", q=q, limit=limit,
+                   where="publication_status = 'approved'", order_by="created_at DESC, id DESC", q=q, limit=limit,
                    extra_cols=", slug")
 
 
 def search_articles(db, q, limit):
-    """Portal: judul dan kutipan artikel (tabelnya belum punya kolom status terbit)."""
+    """Portal: judul dan kutipan artikel yang disetujui."""
     return _search(db, table="articles", id_col="id", title_col="title", text_col="excerpt",
-                   where="1 = 1", order_by="published_at DESC, id DESC", q=q, limit=limit,
+                   where="publication_status = 'approved'", order_by="published_at DESC, id DESC", q=q, limit=limit,
                    extra_cols=", slug")
 
 
@@ -227,9 +227,11 @@ INDEXED_KINDS = {
                              "(SELECT 1 FROM courses c WHERE c.id = t.course_id "
                              "AND c.is_published = 1 AND c.publication_status = 'approved'))"),
                  "slug": True,  "order": "t.created_at DESC, t.id DESC"},
-    "tutorial": {"code": 3, "table": "tutorials", "title": "title", "text": "summary",     "visible": "1 = 1",
+    "tutorial": {"code": 3, "table": "tutorials", "title": "title", "text": "summary",
+                 "visible": "t.publication_status = 'approved'",
                  "slug": True,  "order": "t.created_at DESC, t.id DESC"},
-    "artikel":  {"code": 4, "table": "articles",  "title": "title", "text": "excerpt",     "visible": "1 = 1",
+    "artikel":  {"code": 4, "table": "articles",  "title": "title", "text": "excerpt",
+                 "visible": "t.publication_status = 'approved'",
                  "slug": True,  "order": "t.published_at DESC, t.id DESC"},
     "topik":    {"code": 5, "table": "threads",   "title": "title", "text": "body",        "visible": "1 = 1",
                  "slug": False, "order": "t.created_at DESC, t.id DESC"},

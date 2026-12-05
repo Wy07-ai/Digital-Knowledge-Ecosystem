@@ -214,8 +214,12 @@ CREATE TABLE IF NOT EXISTS tutorials (
   category_id INTEGER REFERENCES categories(id),
   title TEXT NOT NULL, slug TEXT NOT NULL UNIQUE, summary TEXT,
   difficulty TEXT NOT NULL DEFAULT 'mudah', est_minutes INTEGER,
-  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP ,
+  creator_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  cover_url TEXT,
+  publication_status TEXT NOT NULL DEFAULT 'approved'
+    CHECK (publication_status IN ('draft', 'pending', 'approved', 'rejected')),
+ rejection_reason TEXT);
 
 CREATE TABLE IF NOT EXISTS tutorial_steps (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -241,8 +245,11 @@ CREATE TABLE IF NOT EXISTS articles (
   excerpt TEXT, body TEXT NOT NULL, cover_url TEXT,
   is_featured INTEGER NOT NULL DEFAULT 0,
   read_minutes INTEGER, views INTEGER NOT NULL DEFAULT 0,
-  published_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
+  published_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP ,
+  creator_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  publication_status TEXT NOT NULL DEFAULT 'approved'
+    CHECK (publication_status IN ('draft', 'pending', 'approved', 'rejected')),
+ rejection_reason TEXT);
 
 -- ===== FORUM (2 tabel) =====
 CREATE TABLE IF NOT EXISTS threads (
@@ -304,6 +311,8 @@ CREATE INDEX IF NOT EXISTS idx_products_category       ON products(category_id);
 CREATE INDEX IF NOT EXISTS idx_products_course         ON products(course_id);
 CREATE INDEX IF NOT EXISTS idx_products_creator_status ON products(creator_id, publication_status);
 CREATE INDEX IF NOT EXISTS idx_product_images_product ON product_images(product_id, sort_order, id);
+CREATE INDEX IF NOT EXISTS idx_tutorials_creator_status ON tutorials(creator_id, publication_status);
+CREATE INDEX IF NOT EXISTS idx_articles_creator_status ON articles(creator_id, publication_status);
 CREATE INDEX IF NOT EXISTS idx_orders_user             ON orders(user_id);
 CREATE INDEX IF NOT EXISTS idx_order_items_order       ON order_items(order_id);
 CREATE INDEX IF NOT EXISTS idx_courses_category        ON courses(category_id);
@@ -400,14 +409,17 @@ END;
 CREATE TRIGGER IF NOT EXISTS trg_search_tutorials_ai AFTER INSERT ON tutorials
 BEGIN
   INSERT OR REPLACE INTO search_index(rowid, title, body, kind, ref_id)
-  SELECT NEW.id * 8 + 3, NEW.title, COALESCE(NEW.summary, ''), 'tutorial', NEW.id;
+  SELECT NEW.id * 8 + 3, NEW.title, COALESCE(NEW.summary, ''), 'tutorial', NEW.id
+  WHERE NEW.publication_status = 'approved';
 END;
 
-CREATE TRIGGER IF NOT EXISTS trg_search_tutorials_au AFTER UPDATE OF title, summary ON tutorials
+CREATE TRIGGER IF NOT EXISTS trg_search_tutorials_au
+AFTER UPDATE OF title, summary, publication_status ON tutorials
 BEGIN
   DELETE FROM search_index WHERE rowid = OLD.id * 8 + 3;
   INSERT OR REPLACE INTO search_index(rowid, title, body, kind, ref_id)
-  SELECT NEW.id * 8 + 3, NEW.title, COALESCE(NEW.summary, ''), 'tutorial', NEW.id;
+  SELECT NEW.id * 8 + 3, NEW.title, COALESCE(NEW.summary, ''), 'tutorial', NEW.id
+  WHERE NEW.publication_status = 'approved';
 END;
 
 CREATE TRIGGER IF NOT EXISTS trg_search_tutorials_ad AFTER DELETE ON tutorials
@@ -418,14 +430,17 @@ END;
 CREATE TRIGGER IF NOT EXISTS trg_search_articles_ai AFTER INSERT ON articles
 BEGIN
   INSERT OR REPLACE INTO search_index(rowid, title, body, kind, ref_id)
-  SELECT NEW.id * 8 + 4, NEW.title, COALESCE(NEW.excerpt, ''), 'artikel', NEW.id;
+  SELECT NEW.id * 8 + 4, NEW.title, COALESCE(NEW.excerpt, ''), 'artikel', NEW.id
+  WHERE NEW.publication_status = 'approved';
 END;
 
-CREATE TRIGGER IF NOT EXISTS trg_search_articles_au AFTER UPDATE OF title, excerpt ON articles
+CREATE TRIGGER IF NOT EXISTS trg_search_articles_au
+AFTER UPDATE OF title, excerpt, publication_status ON articles
 BEGIN
   DELETE FROM search_index WHERE rowid = OLD.id * 8 + 4;
   INSERT OR REPLACE INTO search_index(rowid, title, body, kind, ref_id)
-  SELECT NEW.id * 8 + 4, NEW.title, COALESCE(NEW.excerpt, ''), 'artikel', NEW.id;
+  SELECT NEW.id * 8 + 4, NEW.title, COALESCE(NEW.excerpt, ''), 'artikel', NEW.id
+  WHERE NEW.publication_status = 'approved';
 END;
 
 CREATE TRIGGER IF NOT EXISTS trg_search_articles_ad AFTER DELETE ON articles
@@ -455,4 +470,4 @@ END;
 -- ===== VERSI SKEMA =====
 -- Harus sama dengan nomor migrasi terbaru di migrations/ (dijaga tests/test_migrations.py).
 -- schema.sql hanya dipakai untuk database KOSONG; database yang sudah ada dinaikkan lewat `python seed.py --migrate`.
-PRAGMA user_version = 8;
+PRAGMA user_version = 9;
