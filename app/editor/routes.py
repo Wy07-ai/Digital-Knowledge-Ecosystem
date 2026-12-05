@@ -14,7 +14,7 @@ Rute (semua di bawah /konten):
   GET  /media/<nama>          Penyajian gambar unggahan
 
 Aturan keamanan:
-  * Izin: editor_required (admin atau Member berizin). Konten orang lain tidak bisa dibuka (404).
+  * Semua POST memerlukan login dan CSRF; konten orang lain tetap tidak bisa dibuka (404).
   * Semua POST memeriksa CSRF (field form `csrf_token`, atau header X-CSRF-Token untuk API JSON/unggah).
   * body_html disanitasi saat disimpan (sanitize_html) DAN dibersihkan ulang saat ditampilkan
     (content_html). Template tidak memakai |safe; satu-satunya jalur HTML mentah adalah content_html().
@@ -215,8 +215,6 @@ def new():
     action = request.form.get("action", "save")
     if action not in ("save", "submit", "publish"):
         abort(400)
-    if action == "publish" and g.user["role"] != "admin":
-        abort(403)
     values, errors = _read_form(db)
     if action in ("submit", "publish") and not errors and not _has_content(values["body_html"]):
         errors.append(MSG_EMPTY_BODY)
@@ -238,7 +236,7 @@ def new():
                        (_make_slug(values["title"], doc_id), now, doc_id))
         log_activity(
             values["module_key"],
-            {"save": "content_create", "submit": "content_submit", "publish": "content_approve"}[action],
+            {"save": "content_create", "submit": "content_submit", "publish": "content_publish"}[action],
             f"{values['title']} (status: {publication_status})", commit=False)
         db.commit()
     except sqlite3.Error:
@@ -266,8 +264,6 @@ def edit(doc_id):
     action = request.form.get("action", "save")
     if action not in ("save", "submit", "publish"):
         abort(400)
-    if action == "publish" and g.user["role"] != "admin":
-        abort(403)
     values, errors = _read_form(db)
     if action in ("submit", "publish") and not errors and not _has_content(values["body_html"]):
         errors.append(MSG_EMPTY_BODY)
@@ -290,7 +286,7 @@ def edit(doc_id):
         )
         log_activity(
             values["module_key"],
-            {"save": "content_update", "submit": "content_submit", "publish": "content_approve"}[action],
+            {"save": "content_update", "submit": "content_submit", "publish": "content_publish"}[action],
             f"{values['title']} (status: {publication_status})", commit=False)
         db.commit()
     except sqlite3.Error:
@@ -554,11 +550,9 @@ def _json(status=200, **payload):
 
 
 def _api_guard(json_body):
-    """Pemeriksaan umum API: masuk, berizin, bukan lintas-situs, token CSRF di header. None bila lolos."""
+    """Pemeriksaan umum API: masuk, bukan lintas-situs, token CSRF di header. None bila lolos."""
     if g.get("user") is None:
         return _json(401, error=MSG_API_LOGIN_REQUIRED)
-    if not user_can_edit(g.user):
-        return _json(403, error="Akun Anda tidak punya izin memakai Editor Konten.")
     if request.headers.get("Sec-Fetch-Site") == "cross-site":
         return _json(403, error=MSG_REQUEST_REJECTED)
     expected = session.get(CSRF_SESSION_KEY)

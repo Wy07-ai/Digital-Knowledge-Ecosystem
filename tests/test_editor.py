@@ -1,4 +1,4 @@
-"""Tes Editor Konten: sanitasi XSS, izin, draf (simpan/buka/ubah), terbit, pratinjau, unggah gambar, CSP.
+"""Tes Editor Konten: akses login, sanitasi XSS, draf, terbit, pratinjau, unggah gambar, CSP.
 
 Jalankan:  python -m unittest tests.test_editor
 """
@@ -190,19 +190,22 @@ class PermissionTests(EditorBase):
             self.assertEqual(resp.status_code, 302, path)
             self.assertIn("/infosys/login", resp.headers["Location"])
 
-    def test_member_tanpa_izin_ditolak(self):
+    def test_semua_member_login_otomatis_mendapat_akses_editor(self):
         cl = self.client("biasa@x.test")
         for path in ("/konten/baru", "/konten/saya"):
-            self.assertEqual(cl.get(path).status_code, 403, path)
-        self.assertNotIn("Konten Saya", cl.get("/infosys/").get_data(as_text=True))
+            self.assertEqual(cl.get(path).status_code, 200, path)
+        new_page = cl.get("/konten/baru").get_data(as_text=True)
+        for module in ("ecommerce", "elearning", "etutorial", "portal", "forum"):
+            self.assertIn(f'value="{module}"', new_page)
+        self.assertIn("Konten Saya", cl.get("/infosys/").get_data(as_text=True))
 
-    def test_member_berizin_dan_admin_boleh(self):
-        for email in ("p1@x.test", "admin@x.test"):
+    def test_member_tanpa_izin_dan_admin_boleh_membuka_editor(self):
+        for email in ("biasa@x.test", "admin@x.test"):
             self.assertEqual(self.client(email).get("/konten/baru").status_code, 200, email)
-        self.assertEqual(self.client("p1@x.test").get("/ecommerce/kreator/produk").status_code, 200)
+        self.assertEqual(self.client("biasa@x.test").get("/ecommerce/kreator/produk").status_code, 200)
 
-    def test_tab_konten_tampil_untuk_berizin(self):
-        self.assertIn("Konten Saya", self.client("p1@x.test").get("/infosys/").get_data(as_text=True))
+    def test_tautan_konten_tampil_untuk_semua_member_login(self):
+        self.assertIn("Konten Saya", self.client("biasa@x.test").get("/infosys/").get_data(as_text=True))
 
     def test_konten_orang_lain_tidak_bisa_dibuka(self):
         self.create(self.client("p1@x.test"))
@@ -220,42 +223,28 @@ class PermissionTests(EditorBase):
         html = self.client("p2@x.test").get("/konten/1/sunting").get_data(as_text=True)
         self.assertNotIn("Rahasia Draf Satu", html)
 
-    def test_admin_memberi_dan_mencabut_izin(self):
+    def test_akses_editor_tidak_lagi_dikelola_dari_halaman_akun(self):
         admin = self.client("admin@x.test")
         page = admin.get("/infosys/admin?tab=akun").get_data(as_text=True)
-        self.assertIn("Beri akses", page)
-        form = {"csrf_token": self.token(page), "module_key": "portal", "izin": "beri"}
-        resp = admin.post("/infosys/admin/akun/3/izin-editor", data=form)
-        self.assertEqual(resp.status_code, 302)
-        self.assertEqual(self.client("biasa@x.test").get("/konten/baru").status_code, 200)
-        self.assertEqual(self.client("biasa@x.test").get("/etutorial/kreator/tutorial").status_code, 403)
-        admin.post("/infosys/admin/akun/3/izin-editor", data={**form, "izin": "cabut"})
-        self.assertEqual(self.client("biasa@x.test").get("/konten/baru").status_code, 403)
-
-    def test_toggle_izin_butuh_admin_dan_csrf(self):
-        member = self.client("p1@x.test")
-        self.assertEqual(member.post("/infosys/admin/akun/3/izin-editor", data={"izin": "beri"}).status_code, 403)
-        admin = self.client("admin@x.test")
-        admin.post("/infosys/admin/akun/3/izin-editor", data={
-            "izin": "beri", "module_key": "portal", "csrf_token": "salah",
-        })
-        self.assertEqual(self.client("biasa@x.test").get("/konten/baru").status_code, 403)
-
-    def test_member_dengan_izin_satu_aplikasi_tidak_bisa_mengelola_aplikasi_lain(self):
-        admin = self.client("admin@x.test")
-        page = admin.get("/infosys/admin?tab=akun").get_data(as_text=True)
-        admin.post("/infosys/admin/akun/3/izin-editor", data={
+        self.assertNotIn("Beri akses", page)
+        self.assertIn("Editor Konten: semua aplikasi", page)
+        self.assertEqual(admin.post("/infosys/admin/akun/3/izin-editor", data={
             "csrf_token": self.token(page), "module_key": "portal", "izin": "beri",
-        })
+        }).status_code, 404)
+        self.assertEqual(self.client("biasa@x.test").get("/konten/baru").status_code, 200)
+
+    def test_member_login_dapat_membuka_cms_lima_aplikasi(self):
         member = self.client("biasa@x.test")
-        self.assertEqual(member.get("/portal/kreator/artikel").status_code, 200)
-        self.assertEqual(member.get("/ecommerce/kreator/produk").status_code, 403)
-        self.assertEqual(member.get("/etutorial/kreator/tutorial").status_code, 403)
+        for path in (
+            "/ecommerce/kreator/produk", "/elearning/kreator/kelas",
+            "/etutorial/kreator/tutorial", "/portal/kreator/artikel",
+        ):
+            self.assertEqual(member.get(path).status_code, 200, path)
 
 
 class DraftFlowTests(EditorBase):
-    def test_kreator_harus_mengajukan_dan_alasan_penolakan_bisa_diperbaiki(self):
-        creator = self.client("p1@x.test")
+    def test_pengajuan_tinjauan_admin_tetap_dapat_dipakai(self):
+        creator = self.client("biasa@x.test")
         self.create(creator, title="Konten Diajukan", action="submit")
         self.assertEqual(self.db().execute(
             "SELECT publication_status FROM content_documents WHERE id = 1").fetchone()[0], "pending")
@@ -270,20 +259,30 @@ class DraftFlowTests(EditorBase):
             "module_key": "portal", "body_html": "<p>Sumber sudah ditambahkan.</p>", "action": "submit",
         })
         self.assertEqual(submitted.status_code, 302)
-        self.assertEqual(self.db().execute(
-            "SELECT publication_status, rejection_reason FROM content_documents WHERE id = 1").fetchone(),
-            ("pending", None))
+        row = self.db().execute(
+            "SELECT publication_status, rejection_reason FROM content_documents WHERE id = 1").fetchone()
+        self.assertEqual((row["publication_status"], row["rejection_reason"]), ("pending", None))
         self.assertEqual(self.approve_content(1).status_code, 302)
         self.assertEqual(creator.get("/konten/baca/konten-diajukan-1").status_code, 200)
 
-    def test_kreator_tidak_bisa_menerbitkan_langsung(self):
-        creator = self.client("p1@x.test")
-        response = creator.post("/konten/baru", data={
-            "csrf_token": self.csrf(creator), "title": "Tidak langsung terbit",
-            "module_key": "portal", "body_html": "<p>Isi.</p>", "action": "publish",
-        })
-        self.assertEqual(response.status_code, 403)
-        self.assertEqual(self.db().execute("SELECT COUNT(*) FROM content_documents").fetchone()[0], 0)
+    def test_member_tanpa_izin_dapat_menerbitkan_langsung_di_lima_aplikasi(self):
+        member = self.client("biasa@x.test")
+        for module in ("ecommerce", "elearning", "etutorial", "portal", "forum"):
+            title = f"Terbit {module}"
+            self.create(member, title=title, module=module, action="publish")
+        rows = self.db().execute(
+            "SELECT module_key, publication_status, status, slug FROM content_documents ORDER BY id"
+        ).fetchall()
+        self.assertEqual(len(rows), 5)
+        for module, row in zip(("ecommerce", "elearning", "etutorial", "portal", "forum"), rows):
+            self.assertEqual((row["module_key"], row["publication_status"], row["status"]),
+                             (module, "approved", "published"))
+            self.assertIsNotNone(row["slug"])
+            self.assertEqual(self.client().get(f"/konten/baca/{row['slug']}").status_code, 200)
+        actions = [row[0] for row in self.db().execute(
+            "SELECT action FROM activity_logs WHERE user_id = 3"
+        )]
+        self.assertEqual(actions.count("content_publish"), 5)
 
     def test_buat_draf_simpan_buka_dan_ubah(self):
         cl = self.client("p1@x.test")
@@ -385,8 +384,10 @@ class DraftFlowTests(EditorBase):
         page = cl.get("/konten/saya").get_data(as_text=True)
         self.assertIn("Draf A", page)
         self.assertIn("Terbit B", page)
-        self.assertNotIn("Terbit B", cl.get("/konten/saya?status=draf").get_data(as_text=True))
-        self.assertNotIn("Draf A", cl.get("/konten/saya?status=disetujui").get_data(as_text=True))
+        draft_page = cl.get("/konten/saya?status=draf").get_data(as_text=True)
+        approved_page = cl.get("/konten/saya?status=disetujui").get_data(as_text=True)
+        self.assertNotRegex(draft_page, r'<td class="ce-cell-title"><a[^>]*>Terbit B</a>')
+        self.assertNotRegex(approved_page, r'<td class="ce-cell-title"><a[^>]*>Draf A</a>')
         self.assertNotIn("Draf A", self.client("p2@x.test").get("/konten/saya").get_data(as_text=True))
         self.assertEqual(cl.get("/konten/saya?status=ngawur&aplikasi=ngawur&halaman=abc").status_code, 200)
 
@@ -445,7 +446,9 @@ class ApiTests(EditorBase):
         self.assertEqual(cl.post("/konten/api/pratinjau", json={"body_html": "x"}).status_code, 403)
         self.assertEqual(self.client().post("/konten/api/pratinjau", json={}).status_code, 401)
         biasa = self.client("biasa@x.test")
-        self.assertEqual(biasa.post("/konten/api/pratinjau", json={}, headers={"X-CSRF-Token": "x"}).status_code, 403)
+        preview = biasa.post("/konten/api/pratinjau", json={"body_html": "<p>ok</p>"},
+                             headers={"X-CSRF-Token": self.csrf(biasa)})
+        self.assertEqual(preview.status_code, 200)
         resp = cl.post("/konten/api/pratinjau", data="x", headers={"X-CSRF-Token": self.csrf(cl)})
         self.assertEqual(resp.status_code, 415)
 
@@ -544,9 +547,11 @@ class UploadTests(EditorBase):
         self.app.config["EDITOR_USER_QUOTA_BYTES"] = 10
         self.assertEqual(self.upload(cl, png_bytes(), token=token).status_code, 413)
 
-    def test_unggah_butuh_login_izin_dan_csrf(self):
+    def test_unggah_butuh_login_dan_csrf(self):
         self.assertEqual(self.upload(self.client(), png_bytes(), token="x").status_code, 401)
-        self.assertEqual(self.upload(self.client("biasa@x.test"), png_bytes(), token="x").status_code, 403)
+        biasa = self.client("biasa@x.test")
+        self.assertEqual(self.upload(biasa, png_bytes(), token="x").status_code, 403)
+        self.assertEqual(self.upload(biasa, png_bytes()).status_code, 201)
         cl = self.client("p1@x.test")
         self.assertEqual(self.upload(cl, png_bytes(), token="salah").status_code, 403)
         self.assertEqual(self.upload(cl, png_bytes(), token="").status_code, 403)
@@ -612,7 +617,7 @@ class CspAndTemplateTests(EditorBase):
                        'data-cmd="italic"', 'data-cmd="underline"', 'data-cmd="insertUnorderedList"',
                        'data-cmd="insertOrderedList"', 'data-cmd="justifyCenter"', "data-ce-image", 'accept="image/png,image/jpeg,image/gif,image/webp"',
                        'value="serif"', 'value="mono"', 'value="xxl"', "Pratinjau", "Simpan draf",
-                       "Ajukan persetujuan"):
+                       "Terbitkan langsung", "Ajukan tinjauan admin"):
             self.assertIn(needle, html, needle)
 
     def test_log_aktivitas_dan_navigasi(self):

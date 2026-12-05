@@ -21,7 +21,7 @@
           {{ icon(ico, 'h-5 w-5 flex-none') }}<span>{{ label }}</span>
         </a>
       {% endfor %}
-      {% if can_edit_content() %}
+      {% if current_user %}
         <a href="{{ url_for('editor.mine') }}" class="cp-tab">
           {{ icon('portal', 'h-5 w-5 flex-none') }}<span>Konten Saya</span>
         </a>

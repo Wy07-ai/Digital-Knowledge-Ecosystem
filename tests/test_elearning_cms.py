@@ -98,12 +98,21 @@ class ElearningCmsTests(unittest.TestCase):
             data["image"] = (io.BytesIO(_png()), "materi.png")
         return self.client.post(f"/elearning/kreator/kelas/{course_id}/materi/baru", data=data)
 
-    def test_member_tanpa_izin_tidak_bisa_membuka_rute_kreator(self):
+    def test_member_login_tanpa_izin_dapat_membuat_kelas(self):
         self.login(4)
         for path in ("/elearning/kreator/kelas", "/elearning/kreator/kelas/baru"):
-            self.assertEqual(self.client.get(path).status_code, 403, path)
-        response = self.client.post("/elearning/kreator/kelas/baru", data={"action": "save"})
-        self.assertEqual(response.status_code, 403)
+            self.assertEqual(self.client.get(path).status_code, 200, path)
+        response = self.client.post("/elearning/kreator/kelas/baru", data={
+            "csrf_token": self.token("/elearning/kreator/kelas/baru"),
+            "title": "Kelas oleh Member",
+            "description": "Materi yang lengkap.",
+            "category_id": "1",
+            "level": "pemula",
+            "price": "0",
+            "action": "save",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.sql("SELECT creator_id FROM courses WHERE title = 'Kelas oleh Member'"), [(4,)])
 
     def test_admin_bisa_mengelola_kelas_milik_kreator_lain(self):
         course_id = self.create_course()

@@ -15,7 +15,7 @@
 
   {% if not rows %}
     {{ empty_state('Belum ada konten terbit', 'Konten yang diterbitkan akan muncul di sini.',
-                   'Tulis konten baru' if can_edit_content() else None, url_for('editor.new') if can_edit_content() else None, 'portal') }}
+                   'Tulis konten baru' if current_user else None, url_for('editor.new') if current_user else None, 'portal') }}
   {% else %}
     <ul class="ce-cards">
       {% for r in rows %}

@@ -100,7 +100,6 @@ hanya untuk admin. Guest diarahkan ke login; Member biasa mendapat **403** di se
 | `/infosys/admin/thread/<id>/hapus` | GET konfirmasi, POST hapus thread (balasannya ikut terhapus) |
 | `/infosys/admin/balasan/<id>/hapus` | GET konfirmasi, POST hapus balasan (anak naik satu tingkat; solusi dihapus -> thread belum terjawab) |
 | `/infosys/admin/akun/<id>/nonaktifkan` dan `/aktifkan` | GET konfirmasi, POST ubah `users.is_active` |
-| `POST /infosys/admin/akun/<id>/izin-editor` | Beri/cabut izin kreator per aplikasi berkonten |
 
 - Setiap POST memeriksa token CSRF dan dilakukan dalam satu transaksi.
 - Setiap aksi dicatat di `activity_logs` (`user_id` = admin, `module_key = 'infosys'`) dengan action `admin_delete_thread`,
@@ -108,12 +107,12 @@ hanya untuk admin. Guest diarahkan ke login; Member biasa mendapat **403** di se
 - Akun nonaktif tidak bisa login, dan **sesi yang sedang berjalan langsung tidak berlaku** (dicek tiap permintaan di
   `load_user_and_settings`).
 - Admin tidak bisa menonaktifkan dirinya sendiri maupun admin lain (tidak ada jalur kunci-keluar).
-- Peran efektif: Guest = Pengunjung; akun tanpa izin = Member; satu atau lebih izin di `creator_permissions` = Kreator;
-  `users.role = 'admin'` = Admin. Admin memberi izin secara terpisah untuk E-Commerce, E-Learning, E-Tutorial, Portal,
-  dan Editor Konten Forum. Pendaftaran tidak dapat menaikkan peran sendiri; pengangkatan admin tidak tersedia di UI.
-- Pemeriksaan izin dilakukan di backend pada setiap rute CMS. Kreator hanya dapat mengelola konten miliknya; Admin dapat
-  mengelola semua konten dan meninjau pengajuan pada halaman admin tiap modul. Interaksi Forum Member tetap dimoderasi
-  melalui tab Topik/Balasan.
+- Peran akun tetap Guest/Pengunjung, Member, dan Admin. Semua akun aktif yang masuk otomatis dapat memakai Editor Konten
+  untuk lima aplikasi; `creator_permissions` tetap ada untuk kompatibilitas data lama, tetapi tidak lagi menjadi gerbang akses.
+  Pendaftaran tidak dapat menaikkan peran sendiri; pengangkatan admin tidak tersedia di UI.
+- Rute CMS memeriksa autentikasi dan kepemilikan di backend. Pengguna hanya dapat mengelola konten miliknya; Admin dapat
+  mengelola semua konten dan memoderasi pengajuan. Alur persetujuan di CMS masing-masing aplikasi tetap berlaku.
+  Interaksi Forum Member tetap dimoderasi melalui tab Topik/Balasan.
 - Tes: `python -m unittest tests.test_admin`. Uji manual: [`UJI_MANUAL_ADMIN.md`](UJI_MANUAL_ADMIN.md).
 
 ## E-Commerce
@@ -126,7 +125,7 @@ transaksi database. Alur ini tercakup dalam `python -m unittest tests.test_ecomm
 Produk bertipe kursus terhubung ke kursus E-Learning lewat `course_id`; kursus hasil checkout
 (`enrollments.source = 'order'`) langsung tampil di Kelas Saya (lihat [E-Learning](#e-learning-dan-kuis)).
 
-**CMS Produk** (`/ecommerce/kreator/produk`): admin dan Kreator yang diberi izin E-Commerce dapat membuat dan mengelola
+**CMS Produk** (`/ecommerce/kreator/produk`): semua pengguna yang masuk dan admin dapat membuat serta mengelola
 produk miliknya. Nama, deskripsi, kategori, jenis, harga, thumbnail, dan hingga 8 gambar pendukung disunting lewat
 website; gambar divalidasi dari isi berkas dan disimpan melalui penyimpanan media bersama. Produk dapat disimpan
 sebagai draft atau diajukan ke `/ecommerce/admin/produk`. Status draft/menunggu persetujuan/ditolak tidak tampil
@@ -167,7 +166,7 @@ Uji: `python -m unittest tests.test_quiz`; panduan manual: [`UJI_MANUAL_KUIS.md`
 | `/elearning/kelas/<id>/kuis/hasil/<attempt_id>` | Skor, lulus/belum, pembahasan tiap soal, tombol Coba Lagi (UC-EL-06); hanya pemilik percobaan |
 | `/elearning/pengaturan` | Kecepatan video dan target belajar (UC-EL-07) |
 
-**CMS Kelas Kreator** (`/elearning/kreator/kelas`): hanya Admin atau Kreator yang memiliki izin E-Learning dapat membuat
+**CMS Kelas Kreator** (`/elearning/kreator/kelas`): semua pengguna yang masuk dan admin dapat membuat
 kelas, mengatur harga dan thumbnail, mengelola materi, serta mengajukan kelas ke `/elearning/admin/persetujuan`.
 Admin dapat mengelola kelas lintas pemilik. Draft, pengajuan, dan kelas ditolak tidak tampil di katalog publik;
 kelas berbayar tetap menggunakan E-Commerce dan kelas gratis tetap memakai enrollment gratis.
@@ -178,7 +177,7 @@ kelas berbayar tetap menggunakan E-Commerce dan kelas gratis tetap memakai enrol
 - **Halaman tutorial** (`/etutorial/tutorial/<slug>/langkah/<n>`): satu kolom, satu langkah per halaman, stepper Step 1..n dengan tombol Sebelumnya/Berikutnya, bar posisi, dan titik indikator.
 - **Blok kode + Salin** (`static/js/copy.js`): toast "Kode disalin"; memakai Clipboard API dan cadangan `execCommand` untuk http:// non-aman.
 - **Bookmark** (UC-ET-04, Member): POST `/etutorial/tutorial/<slug>/simpan` (CSRF, idempoten, dicatat di activity_logs) dan halaman **Tersimpan** (`/etutorial/tersimpan`).
-- **CMS kreator** (`/etutorial/kreator/tutorial`): admin atau Kreator berizin E-Tutorial dapat membuat dan mengedit tutorial miliknya, mengunggah thumbnail, menambah/mengedit langkah memakai Editor Konten Terpadu, serta mengurutkan langkah dengan kontrol Naik/Turun. Draf dapat diajukan ke `/etutorial/admin/tutorial`; admin menyetujui atau menolak dengan alasan. Perubahan tutorial terbit mengembalikannya ke draf. Tutorial yang belum disetujui tersembunyi dari daftar, detail, bookmark, dan pencarian.
+- **CMS kreator** (`/etutorial/kreator/tutorial`): semua pengguna yang masuk dan admin dapat membuat dan mengedit tutorial miliknya, mengunggah thumbnail, menambah/mengedit langkah memakai Editor Konten Terpadu, serta mengurutkan langkah dengan kontrol Naik/Turun. Draf dapat diajukan ke `/etutorial/admin/tutorial`; admin menyetujui atau menolak dengan alasan. Perubahan tutorial terbit mengembalikannya ke draf. Tutorial yang belum disetujui tersembunyi dari daftar, detail, bookmark, dan pencarian.
 - **Ukuran font** Kecil/Sedang/Besar (14/16/20 px): Member di `module_settings` (`etutorial` / `font_size` = `sm|md|lg`), Guest di cookie `dke_et_font`. Besar punya aturan khusus ponsel (layar sempit dan Mobile View): tombol bawah ditumpuk, kode dibungkus baris, target sentuh >= 48 px.
 - **Keamanan**: judul dan ringkasan lewat autoescape Jinja; isi langkah dibersihkan dengan sanitizer allowlist Editor Konten Terpadu dan gambar hanya dari penyimpanan media DKE.
 
@@ -191,7 +190,7 @@ Uji: `python -m unittest tests.test_etutorial tests.test_content_cms_tutorial_po
 - **Paginasi** (`?halaman=<n>`, 6 kartu per halaman). Artikel featured hanya tampil di halaman 1 dan tidak pernah muncul dobel di kartu. Nomor halaman di luar rentang dijepit.
 - **Empty state**: kategori tanpa artikel ("Belum ada artikel di kategori ...") dan Portal yang sama sekali kosong. Seed sengaja membuat kategori *Kesehatan Digital* tanpa artikel untuk demo.
 - **Detail artikel** (`/portal/artikel/<slug>`): waktu baca (kolom `read_minutes`, bila kosong diperkirakan dari panjang teks), penulis (bila kosong "Redaksi DKE"), tanggal (WIB), jumlah views, dan hingga 3 **artikel terkait** dari kategori yang sama.
-- **CMS kreator** (`/portal/kreator/artikel`): admin atau Kreator berizin Portal dapat membuat dan mengedit artikelnya, menyunting judul/ringkasan/kategori, mengunggah thumbnail, serta menulis isi dan menyisipkan gambar lewat Editor Konten Terpadu. Draf diajukan ke `/portal/admin/artikel`; admin menyetujui atau menolak dengan alasan. Artikel yang belum disetujui tidak tampil di Portal, detail publik, kategori, atau pencarian.
+- **CMS kreator** (`/portal/kreator/artikel`): semua pengguna yang masuk dan admin dapat membuat dan mengedit artikelnya, menyunting judul/ringkasan/kategori, mengunggah thumbnail, serta menulis isi dan menyisipkan gambar lewat Editor Konten Terpadu. Draf diajukan ke `/portal/admin/artikel`; admin menyetujui atau menolak dengan alasan. Artikel yang belum disetujui tidak tampil di Portal, detail publik, kategori, atau pencarian.
 - **Views**: bertambah lewat `UPDATE articles SET views = views + 1` (atomik). Bawaan: satu kali per sesi peramban untuk tiap artikel supaya muat ulang tidak menggelembungkan angka; HEAD dan 404 tidak dihitung. Untuk menghitung tiap kunjungan, set `COUNT_ONCE_PER_SESSION = False` di `app/portal/routes.py`.
 - **Preferensi kategori** (`/portal/pengaturan`, Member): disimpan di `module_settings` (`portal` / `preferred_categories` = slug dipisah koma). Pengaruhnya pada beranda tanpa filter: artikel featured dari kategori favorit dipilih lebih dulu, kartu kategori favorit tampil lebih dulu (lalu terbaru), dan chip favorit diberi bintang + teks "(favorit)". Preferensi hanya **mengurutkan**, tidak ada artikel yang disembunyikan. Guest diarahkan ke login (UC-PT-04 khusus Member).
 - **Gambar**: semua `<img>` memakai `loading="lazy"`, `decoding="async"`, `width`/`height` (cegah layout bergeser), dan teks `alt` ("Sampul artikel: <judul>"). Sampul lokal ada di `static/img/portal/` (SVG ringan, satu per artikel + `default.svg`); `cover_url` boleh berisi jalur relatif static atau URL http(s), nilai lain (mis. `javascript:`) diganti sampul bawaan. `static/js/portal.js` mengganti gambar yang gagal dimuat dengan sampul bawaan.
@@ -448,7 +447,7 @@ Blueprint `editor` (`/konten`), kode di `app/editor/`. Fondasi penulisan konten 
 | `GET /konten/` | Konten terbit (publik), filter `?aplikasi=` |
 | `GET /konten/baca/<slug>` | Baca konten terbit (publik) |
 | `GET /konten/saya` | Konten saya (admin: semua), filter status dan aplikasi |
-| `GET/POST /konten/baru` | Buat konten (Simpan draf / Ajukan persetujuan; Admin dapat menerbitkan langsung) |
+| `GET/POST /konten/baru` | Buat konten (Simpan draf / Terbitkan langsung / Ajukan tinjauan admin) |
 | `GET/POST /konten/<id>/sunting` | Buka dan ubah draf, pengajuan, penolakan, atau konten terbit |
 | `GET /konten/admin` | Antrean persetujuan konten umum (Admin) |
 | `POST /konten/admin/<id>/review` | Setujui atau tolak dengan alasan (Admin) |
@@ -459,8 +458,8 @@ Blueprint `editor` (`/konten`), kode di `app/editor/`. Fondasi penulisan konten 
 | `POST /konten/api/unggah` | Unggah gambar (multipart, header `X-CSRF-Token`) |
 | `GET /konten/media/<nama>` | Penyajian gambar |
 
-- **Izin**: `creator_permissions` memberi izin per aplikasi; `admin_required` melindungi antrean persetujuan. Kreator hanya bisa membuka konten miliknya dalam aplikasi yang diizinkan (konten orang lain/di luar izin: 404); Admin dapat mengelola semuanya.
-- **Alur publikasi**: Draf → Menunggu Persetujuan → Disetujui atau Ditolak. Penolakan menyimpan alasan, kreator dapat memperbaiki dan mengajukan ulang. Konten umum Kreator tidak dapat diterbitkan langsung; hanya Admin yang dapat menerbitkan langsung.
+- **Akses**: semua pengguna yang masuk dapat membuat dan mengelola konten miliknya di lima aplikasi; tidak perlu izin per aplikasi. Kepemilikan tetap diperiksa di backend (konten orang lain: 404); Admin dapat mengelola semua konten.
+- **Publikasi**: pengguna dapat menerbitkan langsung tanpa menunggu persetujuan. Pengajuan tinjauan admin tetap tersedia secara opsional; penolakan menyimpan alasan dan penulis dapat memperbaiki serta mengajukan ulang. Antrean `/konten/admin` tetap untuk pengajuan yang menunggu.
 - **Data**: `content_documents` (judul, aplikasi tujuan, `body_html` tersanitasi, status publikasi, alasan penolakan, slug dibuat saat disetujui) dan `media_files` (metadata gambar).
   Dua penyuntingan serentak terdeteksi lewat `loaded_at` (409, isi pengguna tidak hilang).
 - **Format**: font (Inter, Sans-serif sistem, Serif, Monospace), ukuran (Kecil, Normal, Besar, Sangat besar, Judul besar), perataan, dan heading
@@ -469,5 +468,5 @@ Blueprint `editor` (`/konten`), kode di `app/editor/`. Fondasi penulisan konten 
 - **Menampilkan konten di aplikasi lain** (misalnya halaman Portal): pakai `{{ content_html(doc.body_html) }}` di template. Fungsi ini membersihkan ulang
   isi dan tidak butuh `|safe`. `app.editor.sanitizer.to_text()` memberi teks polos untuk kutipan.
 - Fondasi ini belum otomatis menggantikan isi bawaan aplikasi lain (mis. `articles.body` Portal masih teks polos); menghubungkannya adalah langkah berikutnya.
-- Log aktivitas mencatat penyimpanan, pengajuan, persetujuan/penolakan, pencabutan izin aplikasi, penghapusan, dan unggahan media.
+- Log aktivitas mencatat penyimpanan, penerbitan langsung, pengajuan, persetujuan/penolakan, penghapusan, dan unggahan media.
 - Gambar yang tidak lagi dipakai konten tidak dihapus otomatis dari `instance/uploads/` (dibatasi kuota per pengguna).

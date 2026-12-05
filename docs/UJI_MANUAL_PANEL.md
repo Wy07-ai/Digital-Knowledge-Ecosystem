@@ -22,3 +22,4 @@ Prasyarat: `python seed.py --reset && python run.py` (kunci sesi: lihat README, 
 | 16 | Masuk sebagai akun lain, coba `?user_id=1` di semua tab | Data tetap milik akun yang sedang masuk |
 | 17 | Aktifkan Mobile View (tombol di bilah atas) | Sidebar menjadi tab horizontal yang bisa digeser; tabel bisa digeser horizontal |
 | 18 | Ganti ke tema Gelap | Semua kartu, tabel, dan sidebar tetap terbaca (token warna) |
+| 19 | Sebagai admin, buka Admin > Akun | Akses Editor Konten ditampilkan otomatis untuk semua akun aktif; tidak ada kontrol izin kreator per aplikasi |

@@ -5,8 +5,7 @@ Satu halaman: GET /infosys/admin?tab=thread|balasan|akun&halaman=N
   * Thread  : daftar + hapus (halaman konfirmasi, lalu POST ber-CSRF). Balasan thread ikut terhapus (ON DELETE CASCADE).
   * Balasan : daftar + hapus. Anak balasan dinaikkan ke induk balasan itu; bila yang dihapus adalah solusi,
               thread kembali berstatus belum terjawab (aturan sama dengan hapus balasan oleh penulisnya).
-  * Akun    : nonaktifkan / aktifkan (users.is_active). Akun nonaktif tidak bisa login dan sesi yang sedang
-              berjalan langsung tidak berlaku (lihat load_user_and_settings di app/__init__.py).
+  * Akun    : nonaktifkan / aktifkan (users.is_active). Semua akun aktif otomatis dapat memakai Editor Konten.
 
 Aturan:
   * Semua rute memakai @admin_required: Guest -> login, Member biasa -> 403. Pemeriksaan di server.
@@ -22,7 +21,7 @@ import sqlite3
 from flask import abort, current_app, flash, g, redirect, render_template, request, url_for
 
 from ..db import get_db
-from ..editor.access import CONTENT_MODULE_KEYS, CONTENT_MODULES, access_role, creator_modules
+from ..editor.access import access_role
 from ..editor.sanitizer import ContentTooLarge, to_text
 from ..messages import MSG_CHANGE_FAILED
 from ..utils import MSG_CSRF, admin_required, csrf_valid, log_activity, now_iso
@@ -101,13 +100,13 @@ def admin():
         if "body" in r:
             r["excerpt"] = _body_excerpt(r["body"], 100)
         if tab == "akun":
-            modules = creator_modules(r)
-            r["creator_modules"] = [label for key, label in CONTENT_MODULES if key in modules]
-            r["effective_role"] = {"admin": "Admin", "creator": "Kreator", "member": "Member"}[access_role(r)]
+            r["effective_role"] = (
+                "Nonaktif" if not r["is_active"] and r["role"] != "admin"
+                else {"admin": "Admin", "creator": "Kreator", "member": "Member"}[access_role(r)]
+            )
     return render_template(
         "infosys/admin.html", tab="admin", page_title="Admin", admin_tab=tab, admin_tabs=TABS, rows=rows,
         pager=_pagination_ctx("infosys.admin", info, tab=tab if tab != "thread" else None),
-        creator_modules=CONTENT_MODULES,
         noun={"thread": "topik", "balasan": "balasan", "akun": "akun"}[tab])
 
 
@@ -272,53 +271,3 @@ def admin_deactivate_user(user_id):
 @admin_required
 def admin_activate_user(user_id):
     return _set_user_status(user_id, make_active=True)
-
-
-# --------------------------------------------------------------------------
-# Izin Editor Konten (beri / cabut) - hanya Member; admin selalu boleh
-# --------------------------------------------------------------------------
-@bp.route("/admin/akun/<int:user_id>/izin-editor", methods=["POST"])
-@admin_required
-def admin_toggle_editor(user_id):
-    db = get_db()
-    user = db.execute("SELECT id, full_name, email, role FROM users WHERE id = ?", (user_id,)).fetchone()
-    if user is None:
-        abort(404)
-    back = _admin_url("akun")
-    if not _csrf_ok():
-        return redirect(back)
-    if user["role"] == "admin":
-        flash("Admin sudah otomatis memiliki akses ke semua aplikasi konten.", "info")
-        return redirect(back)
-    module_key = (request.form.get("module_key") or "").strip()
-    action = request.form.get("izin")
-    if module_key not in CONTENT_MODULE_KEYS or action not in ("beri", "cabut"):
-        abort(400)
-    grant = action == "beri"
-    try:
-        if grant:
-            cursor = db.execute(
-                "INSERT OR IGNORE INTO creator_permissions (user_id, module_key, granted_by) VALUES (?, ?, ?)",
-                (user_id, module_key, g.user["id"]),
-            )
-        else:
-            cursor = db.execute(
-                "DELETE FROM creator_permissions WHERE user_id = ? AND module_key = ?",
-                (user_id, module_key),
-            )
-        changed = cursor.rowcount == 1
-        if not changed:
-            db.rollback()
-            flash(f"Akses {module_key} sudah {'diberikan' if grant else 'dicabut'}.", "info")
-            return redirect(back)
-        log_activity(
-            MODULE, "admin_grant_creator_access" if grant else "admin_revoke_creator_access",
-            f"Akun #{user_id} {user['full_name']} ({user['email']}), aplikasi {module_key}", commit=False)
-        db.commit()
-    except sqlite3.Error:
-        db.rollback()
-        current_app.logger.exception("Admin gagal mengubah izin kreator id=%s module=%s", user_id, module_key)
-        flash(MSG_CHANGE_FAILED, "error")
-        return redirect(back)
-    flash(f"Akses {module_key} {'diberikan kepada' if grant else 'dicabut dari'} {user['full_name']}.", "success")
-    return redirect(back)

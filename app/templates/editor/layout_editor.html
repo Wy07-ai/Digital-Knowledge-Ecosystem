@@ -8,7 +8,7 @@
   <nav class="ce-subnav" aria-label="Navigasi konten">
     <a href="{{ url_for('editor.index') }}" class="ce-subnav-link{{ ' is-active' if ep in ('editor.index', 'editor.view') }}"
        {% if ep in ('editor.index', 'editor.view') %}aria-current="page"{% endif %}>Konten terbit</a>
-    {% if can_edit_content() %}
+    {% if current_user %}
       <a href="{{ url_for('editor.mine') }}" class="ce-subnav-link{{ ' is-active' if ep == 'editor.mine' }}"
          {% if ep == 'editor.mine' %}aria-current="page"{% endif %}>{{ 'Kelola konten' if current_user and current_user['role'] == 'admin' else 'Konten saya' }}</a>
       <a href="{{ url_for('editor.new') }}" class="ce-subnav-link{{ ' is-active' if ep == 'editor.new' }}"

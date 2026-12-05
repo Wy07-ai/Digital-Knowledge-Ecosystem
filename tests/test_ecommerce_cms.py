@@ -124,9 +124,20 @@ class EcommerceCmsTests(unittest.TestCase):
         }
         return self.admin.post(f"/ecommerce/admin/produk/{product_id}", data=data)
 
-    def test_only_editors_can_create_and_only_owner_or_admin_can_edit(self):
-        self.assertEqual(self.clients[3].get("/ecommerce/kreator/produk").status_code, 403)
-        self.assertEqual(self.create_product(self.clients[3]).status_code, 403)
+    def test_logged_in_member_can_create_but_only_owner_or_admin_can_edit(self):
+        self.assertEqual(self.clients[3].get("/ecommerce/kreator/produk").status_code, 200)
+        self.assertEqual(self.create_product(self.clients[3]).status_code, 302)
+        member_product_id = self.product_id()
+        self.assertEqual(self.sql("SELECT creator_id FROM products WHERE id = ?", (member_product_id,)),
+                         [(3,)])
+        self.assertEqual(
+            self.clients[1].get(f"/ecommerce/kreator/produk/{member_product_id}/sunting").status_code,
+            404,
+        )
+        self.assertEqual(
+            self.admin.get(f"/ecommerce/kreator/produk/{member_product_id}/sunting").status_code,
+            200,
+        )
 
         self.assertEqual(self.create_product().status_code, 302)
         product_id = self.product_id()

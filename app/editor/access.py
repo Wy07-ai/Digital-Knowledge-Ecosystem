@@ -3,7 +3,6 @@ from functools import wraps
 
 from flask import abort, g
 
-from ..db import get_db
 from ..utils import login_required
 
 CONTENT_MODULES = (
@@ -17,44 +16,31 @@ CONTENT_MODULE_KEYS = frozenset(key for key, _label in CONTENT_MODULES)
 
 
 def creator_modules(user):
-    """Return the content modules a user may manage; admins always receive all modules."""
-    if user is None:
-        return frozenset()
-    if user["role"] == "admin":
-        return CONTENT_MODULE_KEYS
-
-    cached = g.get("_creator_modules")
-    if cached is None or cached[0] != user["id"]:
-        rows = get_db().execute(
-            "SELECT module_key FROM creator_permissions WHERE user_id = ?", (user["id"],)
-        ).fetchall()
-        cached = (user["id"], frozenset(row["module_key"] for row in rows))
-        g._creator_modules = cached
-    return cached[1]
+    """Return all Editor Content modules to every authenticated user."""
+    return CONTENT_MODULE_KEYS if user is not None else frozenset()
 
 
 def user_can_edit(user, module_key=None):
-    """True for admins, or creators granted access to the requested module."""
-    modules = creator_modules(user)
-    if module_key is None:
-        return bool(modules)
-    return module_key in CONTENT_MODULE_KEYS and module_key in modules
+    """True for authenticated users; a supplied module must be one of the Editor modules."""
+    if user is None:
+        return False
+    return module_key is None or module_key in CONTENT_MODULE_KEYS
 
 
 def access_role(user):
-    """Expose the effective account role without changing legacy member/admin identities."""
+    """Expose Editor access role without changing stored member/admin identities."""
     if user is None:
         return "visitor"
     if user["role"] == "admin":
         return "admin"
-    return "creator" if user_can_edit(user) else "member"
+    return "creator"
 
 
 def editor_required(view_or_module=None):
-    """Require an authenticated creator with access to a module, or an admin.
+    """Require authentication and, when supplied, a valid Editor module.
 
-    Bare ``@editor_required`` remains available for shared editor pages, which accept any
-    creator permission. Module CMS routes should use ``@editor_required("etutorial")``.
+    Module permissions are not required for Editor Content; ownership checks remain in the
+    route handlers.
     """
     if callable(view_or_module):
         view = view_or_module

@@ -105,7 +105,7 @@ class ContentCmsTests(unittest.TestCase):
         return response.json["url"]
 
     def test_tutorial_draft_step_editor_reorder_approval_bookmark_and_owner_access(self):
-        self.assertEqual(self.clients[3].get("/etutorial/kreator/tutorial").status_code, 403)
+        self.assertEqual(self.clients[3].get("/etutorial/kreator/tutorial").status_code, 200)
         form_path = "/etutorial/kreator/tutorial/baru"
         response = self.creator.post(
             form_path,
@@ -209,7 +209,7 @@ class ContentCmsTests(unittest.TestCase):
         self.assertEqual(self.creator.get(f"/etutorial/tutorial/{slug}").status_code, 404)
 
     def test_article_submission_rejection_resubmission_approval_and_public_filter(self):
-        self.assertEqual(self.clients[3].get("/portal/kreator/artikel").status_code, 403)
+        self.assertEqual(self.clients[3].get("/portal/kreator/artikel").status_code, 200)
         form_path = "/portal/kreator/artikel/baru"
         image_url = self.upload(self.creator, form_path, "article.png")
         response = self.creator.post(
