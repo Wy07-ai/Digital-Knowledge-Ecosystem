@@ -280,7 +280,7 @@ dan cocok untuk mobile. Modal pencarian cepat bisa menjadi issue lanjutan.
   tutorial (`title`, `summary`), artikel (`title`, `excerpt`), topik Forum (`title`, `body`). Tabel `tutorials`, `articles`, dan
   `threads` belum punya kolom status terbit, jadi semua barisnya publik. Hanya data publik yang dicari; tidak ada email atau data akun.
 - **Mesin:** SQLite FTS5, satu tabel virtual `search_index` untuk lima jenis konten, dijaga trigger (tanpa kode tambahan di tiap rute
-  yang mengubah data). Lokal di berkas database yang sama, jadi tetap bekerja tanpa internet. Database lama: `python seed.py --migrate`;
+  yang mengubah data). Lokal di berkas database yang sama, jadi tetap bekerja tanpa internet. Database lama: `python migrate.py`;
   pemulihan indeks: `python seed.py --reindex`. Bila indeks belum ada (database v3 atau SQLite tanpa FTS5), pencarian otomatis memakai cadangan LIKE.
 - **Kata kunci:** `strip`, maksimal 100 karakter, minimal 2 karakter. Kosong, hanya spasi, atau terlalu pendek menampilkan
   `empty_state()` tanpa mencari. Dicocokkan **per kata**: semua kata harus ada (judul atau isi), tanpa membedakan huruf besar/kecil
@@ -375,14 +375,16 @@ Contoh langsung 3 jenjang (E-Learning > judul kelas > Materi N): http://127.0.0.
 
 ## Database dan data contoh
 
-- `schema.sql` : 23 tabel sesuai Blueprint 3.3 (dapat dijalankan sendiri di SQLite).
+- `schema.sql` : 27 tabel (dapat dijalankan sendiri di SQLite).
 - `seed.py`    : membuat database dari awal dan mengisi data contoh berbahasa Indonesia.
-- `migrate.py` + `migrations/` : versi skema dan langkah migrasi (`python seed.py --migrate`).
+- `migrate.py` + `migrations/` : versi skema dan langkah migrasi.
 
 ```bash
 python seed.py            # aman dijalankan ulang: tidak menggandakan data, tidak menimpa kata sandi
 python seed.py --reset    # hapus semua tabel lalu bangun ulang dari nol (data lama hilang)
-python seed.py --migrate  # naikkan skema database lama ke versi terbaru (data dipertahankan; tanpa seed)
+python migrate.py         # naikkan skema instance/dke.db (data dipertahankan; aman diulang)
+python migrate.py --db jalur.db  # migrasikan berkas SQLite lain
+python seed.py --migrate  # alternatif perintah migrasi, tanpa menjalankan seed
 python seed.py --reindex  # bangun ulang indeks pencarian FTS5 dari konten yang ada (tanpa seed)
 ```
 

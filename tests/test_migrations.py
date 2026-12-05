@@ -33,10 +33,12 @@ def schema_db(path=":memory:"):
     return conn
 
 
-def legacy_db(path):
+def legacy_db(path, omit_checks=False):
     """DB buatan skema lama: bentuk baseline (versi 1, sebelum migrasi apa pun), tanpa user_version, berisi data."""
     conn = sqlite3.connect(path)
     for stmt in migrate._statements(read(BASELINE)):
+        if omit_checks:
+            stmt = migrate._without_check_constraints(stmt)
         conn.execute(stmt)
     conn.execute("PRAGMA user_version = 0")
     conn.execute("INSERT INTO users (id, full_name, email, password_hash) VALUES (1, 'Ani', 'ani@x.test', 'h')")
@@ -150,6 +152,35 @@ class VersionOnFreshDbTests(TmpCase):
 
 
 class LegacyDbTests(TmpCase):
+    def test_migrate_cli_memperbarui_db_yang_dipilih_dan_mempertahankan_data(self):
+        conn = legacy_db(self.db)
+        before = dump(conn)
+        conn.close()
+
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            result = migrate.main(["--db", self.db])
+        self.assertEqual(result, 0, out.getvalue() + err.getvalue())
+        self.assertIn("Migrasi selesai", out.getvalue())
+
+        conn = sqlite3.connect(self.db)
+        self.assertEqual(migrate.get_version(conn), migrate.latest_version())
+        after = dump(conn)
+        for table, rows in before.items():
+            self.assertEqual([r[:len(b)] for r, b in zip(after[table], rows)], rows, table)
+            self.assertEqual(len(after[table]), len(rows), table)
+        snapshot = (migrate.get_version(conn), migrate.schema_signature(conn), after)
+        conn.close()
+
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            result = migrate.main(["--db", self.db])
+        self.assertEqual(result, 0, out.getvalue() + err.getvalue())
+        self.assertIn("sudah versi terbaru", out.getvalue())
+        conn = sqlite3.connect(self.db)
+        self.assertEqual((migrate.get_version(conn), migrate.schema_signature(conn), dump(conn)), snapshot)
+        conn.close()
+
     def test_db_lama_tanpa_versi_dinaikkan_dan_data_tetap(self):
         conn = legacy_db(self.db)
         self.assertEqual(migrate.get_version(conn), 0)
@@ -166,6 +197,43 @@ class LegacyDbTests(TmpCase):
         for table, rows in before.items():
             self.assertEqual([r[:len(b)] for r, b in zip(after[table], rows)], rows, table)
             self.assertEqual(len(after[table]), len(rows), table)
+        conn.close()
+
+    def test_db_lama_tanpa_check_dipulihkan_dan_data_tetap(self):
+        conn = legacy_db(self.db, omit_checks=True)
+        before = dump(conn)
+        conn.close()
+
+        code, out, err = self.run_seed("--migrate")
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("constraint baseline dipulihkan", out)
+
+        conn = sqlite3.connect(self.db)
+        self.assertEqual(migrate.get_version(conn), migrate.latest_version())
+        self.assertEqual(conn.execute("PRAGMA foreign_key_check").fetchall(), [])
+        via_schema = schema_db()
+        self.assertEqual(migrate.schema_signature(conn), migrate.schema_signature(via_schema))
+        after = dump(conn)
+        for table, rows in before.items():
+            self.assertEqual([r[:len(b)] for r, b in zip(after[table], rows)], rows, table)
+            self.assertEqual(len(after[table]), len(rows), table)
+        conn.close()
+        via_schema.close()
+
+    def test_db_lama_data_melanggar_check_gagal_tanpa_perubahan(self):
+        conn = legacy_db(self.db, omit_checks=True)
+        conn.execute("UPDATE products SET price = -1 WHERE id = 1")
+        conn.commit()
+        before = dump(conn)
+        conn.close()
+
+        code, _out, err = self.run_seed("--migrate")
+        self.assertEqual(code, 1)
+        self.assertIn("dibatalkan", err)
+
+        conn = sqlite3.connect(self.db)
+        self.assertEqual(migrate.get_version(conn), 0)
+        self.assertEqual(dump(conn), before)
         conn.close()
 
     def test_migrate_dua_kali_tidak_berefek_pada_kali_kedua(self):

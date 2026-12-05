@@ -16,14 +16,17 @@ Aturan:
   * Database lama tanpa user_version yang bentuknya cocok dengan baseline hanya ditandai
     versi 1 (data tidak disentuh). Bentuk tidak cocok -> galat, tidak ada yang diubah.
 """
+import argparse
 import importlib.util
 import os
 import re
 import sqlite3
+import sys
 from collections import namedtuple
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MIGRATIONS_DIR = os.path.join(BASE_DIR, "migrations")
+DEFAULT_DB = os.path.join(BASE_DIR, "instance", "dke.db")
 
 Migration = namedtuple("Migration", "version name path kind")
 _FILE_RE = re.compile(r"^(\d{3,})_([a-z0-9_]+)\.(sql|py)$")
@@ -82,7 +85,70 @@ _NOISE_RE = re.compile(r"'(?:[^']|'')*'|--[^\n]*")
 def _normalize_sql(sql):
     """Buang komentar dan rapikan spasi, supaya perbedaan format tidak dianggap perbedaan skema."""
     sql = _NOISE_RE.sub(lambda m: m.group(0) if m.group(0).startswith("'") else " ", sql)
+    sql = re.sub(r'(?i)\b(CREATE TABLE)\s+"([A-Za-z_][A-Za-z0-9_]*)"', r"\1 \2", sql)
+    parts = re.split(r"('(?:[^']|'')*')", sql)
+    for index in range(0, len(parts), 2):
+        parts[index] = re.sub(r"\s+([,)])", r"\1", parts[index])
+    sql = "".join(parts)
     return re.sub(r"\s+", " ", sql).strip()
+
+
+def _without_check_constraints(sql):
+    """Normalize legacy table SQL while ignoring CHECK clauses absent in early databases."""
+    sql = _NOISE_RE.sub(lambda match: match.group(0) if match.group(0).startswith("'") else " ", sql)
+    result = []
+    index = 0
+    while index < len(sql):
+        if sql[index] == "'":
+            end = index + 1
+            while end < len(sql):
+                if sql[end] == "'":
+                    if end + 1 < len(sql) and sql[end + 1] == "'":
+                        end += 2
+                        continue
+                    end += 1
+                    break
+                end += 1
+            result.append(sql[index:end])
+            index = end
+            continue
+
+        match = re.match(r"(?i)CHECK\b", sql[index:])
+        if match and (index == 0 or not (sql[index - 1].isalnum() or sql[index - 1] == "_")):
+            end = index + match.end()
+            while end < len(sql) and sql[end].isspace():
+                end += 1
+            if end < len(sql) and sql[end] == "(":
+                depth = 1
+                end += 1
+                while end < len(sql) and depth:
+                    if sql[end] == "'":
+                        end += 1
+                        while end < len(sql):
+                            if sql[end] == "'":
+                                if end + 1 < len(sql) and sql[end + 1] == "'":
+                                    end += 2
+                                    continue
+                                end += 1
+                                break
+                            end += 1
+                    elif sql[end] == "(":
+                        depth += 1
+                        end += 1
+                    elif sql[end] == ")":
+                        depth -= 1
+                        end += 1
+                    else:
+                        end += 1
+                if depth == 0:
+                    index = end
+                    continue
+        result.append(sql[index])
+        index += 1
+    parts = re.split(r"('(?:[^']|'')*')", "".join(result))
+    for index in range(0, len(parts), 2):
+        parts[index] = re.sub(r",\s*(?=\))", "", parts[index])
+    return _normalize_sql("".join(parts))
 
 
 def schema_signature(conn):
@@ -232,7 +298,30 @@ def _stamp_legacy(conn, migrations, log):
     finally:
         ref.close()
 
-    problems = schema_differences(schema_signature(conn), wanted)
+    actual = schema_signature(conn)
+    problems = schema_differences(actual, wanted)
+    rebuild = []
+    if problems:
+        incompatible = []
+        for key, sql in wanted.items():
+            if key not in actual:
+                incompatible.append(key[1])
+            elif (
+                actual[key] != sql
+                and _normalize_sql(actual[key]) == _without_check_constraints(actual[key])
+                and _without_check_constraints(actual[key]) == _without_check_constraints(sql)
+            ):
+                rebuild.append(key[1])
+            elif actual[key] != sql:
+                incompatible.append(key[1])
+        if incompatible:
+            problems = [problem for problem in problems
+                        if problem.split(":", 1)[0].split(" ", 1)[-1] in incompatible]
+        else:
+            problems = []
+            log("  database lama cocok dengan baseline tanpa CHECK: constraint baseline dipulihkan")
+        if problems:
+            rebuild = []
     if problems:
         raise MigrationError(
             "Database lama tanpa versi skema, tetapi bentuknya tidak cocok dengan baseline (versi 1):\n  - "
@@ -240,7 +329,80 @@ def _stamp_legacy(conn, migrations, log):
             + "\nTidak ada yang diubah. Pulihkan dari cadangan, atau jalankan `python seed.py --reset` "
               "bila datanya boleh hilang.")
 
-    log("  database lama cocok dengan baseline: ditandai versi 1 (data tidak diubah)")
-    # Baseline bersifat idempoten (IF NOT EXISTS): tabel sudah ada, hanya indeks yang mungkin belum ada yang dibuat.
-    _apply_step(conn, baseline, expected_before=0)
+    log("  database lama cocok dengan baseline: ditandai versi 1 (data lama dipertahankan)")
+
+    def apply_legacy_baseline(connection, migration):
+        for table in rebuild:
+            _rebuild_legacy_table(connection, table, wanted[("table", table)])
+        _run_body(connection, migration)
+
+    _apply_step(conn, baseline, expected_before=0, body=apply_legacy_baseline)
     return baseline.version
+
+
+def _rebuild_legacy_table(conn, table, definition):
+    """Restore missing baseline CHECK constraints by rebuilding a compatible legacy table in-place."""
+    temp = f"__dke_legacy_{table}"
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE name = ?", (temp,)).fetchone():
+        raise MigrationError(f"Tabel sementara {temp} sudah ada; tidak ada yang diubah.")
+
+    objects = conn.execute(
+        "SELECT type, sql FROM sqlite_master WHERE tbl_name = ? "
+        "AND type IN ('index', 'trigger') AND sql IS NOT NULL",
+        (table,),
+    ).fetchall()
+    columns = [row[1] for row in conn.execute(f'PRAGMA table_info("{table}")')]
+    match = re.match(rf"(?i)^(CREATE TABLE\s+){re.escape(table)}\b", definition)
+    if match is None:
+        raise MigrationError(f"Definisi tabel baseline {table} tidak dapat dipakai untuk pemulihan.")
+    create_sql = f"{match.group(1)}{temp}" + definition[match.end():]
+    conn.execute(create_sql)
+    column_list = ", ".join(f'"{column}"' for column in columns)
+    conn.execute(
+        f'INSERT INTO "{temp}" ({column_list}) SELECT {column_list} FROM "{table}"'
+    )
+    conn.execute(f'DROP TABLE "{table}"')
+    conn.execute(f"ALTER TABLE {temp} RENAME TO {table}")
+    for _kind, sql in objects:
+        conn.execute(sql)
+
+
+def main(argv=None):
+    """CLI untuk memperbarui database aplikasi tanpa menghapus data lama."""
+    parser = argparse.ArgumentParser(description="Migrasikan skema database DKE tanpa menghapus data.")
+    parser.add_argument("--db", default=DEFAULT_DB,
+                        help="jalur berkas SQLite (bawaan: instance/dke.db)")
+    args = parser.parse_args(argv)
+    db_path = os.path.abspath(args.db)
+    os.makedirs(os.path.dirname(db_path), exist_ok=True)
+    conn = None
+    try:
+        conn = sqlite3.connect(db_path, timeout=30)
+        conn.execute("PRAGMA busy_timeout = 30000")
+        conn.execute("PRAGMA foreign_keys = ON")
+        print(f"Database: {db_path}")
+        before = get_version(conn)
+        latest = latest_version()
+        applied = migrate(conn, log=lambda message: print(message))
+        after = get_version(conn)
+        if applied:
+            print(f"Migrasi selesai: versi skema {before} -> {after} (terbaru: {latest}).")
+        else:
+            print(f"Skema sudah versi terbaru ({latest}); tidak ada yang dijalankan.")
+        return 0
+    except (MigrationError, sqlite3.Error, OSError) as exc:
+        print(f"Migrasi GAGAL: {exc}", file=sys.stderr)
+        if conn is not None:
+            try:
+                version = get_version(conn)
+            except sqlite3.Error:
+                version = "tidak dapat dibaca"
+            print(f"Versi skema tetap {version}; langkah yang gagal dibatalkan.", file=sys.stderr)
+        return 1
+    finally:
+        if conn is not None:
+            conn.close()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

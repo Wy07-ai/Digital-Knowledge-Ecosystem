@@ -163,8 +163,10 @@ Hasil sama untuk Tamu dan Member. Bila ada kolom status baru (mis. `is_published
 dikutip, sehingga operator menjadi kata biasa, tanpa galat sintaks maupun penyalahgunaan filter kolom. (3) Hasil dicetak lewat autoescape Jinja.
 Dijaga `QuerySecurityTest` (muatan SQL/FTS, kanari parameter, tabel tetap utuh).
 
-**Migrasi dan cadangan.** Versi skema 4 (`PRAGMA user_version`). `migrate.py` kini membandingkan trigger juga (`schema_signature`), dan tabel
-virtual beserta tabel bayangannya tidak dihitung sebagai tabel aplikasi (`user_tables`). Bila SQLite tidak mendukung FTS5, migrasi 004 dibatalkan dengan
+**Migrasi dan cadangan.** Versi skema terbaru adalah 11 (`PRAGMA user_version`). Jalankan `python migrate.py` untuk memperbarui `instance/dke.db`
+tanpa menghapus data; `python migrate.py --db jalur.db` memilih berkas lain. Migrasi tiap langkah berjalan atomik dan aman diulang.
+`migrate.py` membandingkan trigger juga (`schema_signature`), dan tabel virtual beserta tabel bayangannya tidak dihitung sebagai tabel aplikasi (`user_tables`).
+Bila SQLite tidak mendukung FTS5, migrasi 004 dibatalkan dengan
 pesan jelas dan pencarian tetap berjalan lewat cadangan LIKE (`SEARCHERS`); konten terkait dilewati. Perubahan perilaku dari LIKE: pencarian kini
 per kata/awalan (bukan substring) dan tanda baca diabaikan.
 
