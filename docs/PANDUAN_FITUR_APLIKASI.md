@@ -124,6 +124,14 @@ transaksi database. Alur ini tercakup dalam `python -m unittest tests.test_ecomm
 Produk bertipe kursus terhubung ke kursus E-Learning lewat `course_id`; kursus hasil checkout
 (`enrollments.source = 'order'`) langsung tampil di Kelas Saya (lihat [E-Learning](#e-learning-dan-kuis)).
 
+**CMS Produk** (`/ecommerce/kreator/produk`): admin dan Member dengan izin Editor Konten dapat membuat dan mengelola
+produk miliknya. Nama, deskripsi, kategori, jenis, harga, thumbnail, dan hingga 8 gambar pendukung disunting lewat
+website; gambar divalidasi dari isi berkas dan disimpan melalui penyimpanan media bersama. Produk dapat disimpan
+sebagai draft atau diajukan ke `/ecommerce/admin/produk`. Status draft/menunggu persetujuan/ditolak tidak tampil
+di katalog, detail publik, pencarian, maupun checkout. Alasan penolakan ditampilkan kepada pemilik agar produk
+dapat diperbaiki dan diajukan ulang. Produk kursus harus terkait ke kelas yang telah disetujui sebelum produk dapat
+disetujui; checkout tetap membuat enrollment melalui `course_id`. Uji: `python -m unittest tests.test_ecommerce_cms`.
+
 ## E-Learning dan Kuis
 
 **Bagian 1.** E-Learning menyediakan daftar kelas dengan filter level, detail kelas, enroll kelas gratis,

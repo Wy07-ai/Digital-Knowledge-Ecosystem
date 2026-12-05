@@ -45,7 +45,7 @@ mengubah kode**. Bukan aplikasi ke-7 (tidak masuk `MODULES`), melainkan blueprin
 - **Keamanan**: isi disanitasi dengan daftar putih (`app/editor/sanitizer.py`, pustaka standar saja) saat disimpan dan
   dibersihkan ulang saat ditampilkan; tanpa `|safe`; CSP tidak dilonggarkan (JS berupa berkas statis, tanpa skrip inline).
 - Batas bisa diubah lewat config: `EDITOR_MAX_IMAGE_BYTES`, `EDITOR_USER_QUOTA_BYTES`, `EDITOR_UPLOADS_PER_10_MIN`, `UPLOAD_FOLDER`.
-- Pada database lama jalankan `python seed.py --migrate` (versi skema 6). Rincian: [`docs/PANDUAN_FITUR_APLIKASI.md`](docs/PANDUAN_FITUR_APLIKASI.md#editor-konten) dan
+- Pada database lama jalankan `python seed.py --migrate` (versi skema 8). Rincian: [`docs/PANDUAN_FITUR_APLIKASI.md`](docs/PANDUAN_FITUR_APLIKASI.md#editor-konten) dan
   uji manual [`docs/UJI_MANUAL_EDITOR.md`](docs/UJI_MANUAL_EDITOR.md).
 
 Beranda ada di `/` (blueprint `main`). Setelah server berjalan, buka http://127.0.0.1:5000.
@@ -62,7 +62,7 @@ JavaScript biasa. Node.js hanya dibutuhkan untuk membangun ulang CSS.
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python seed.py        # membuat instance/dke.db, 25 tabel, data contoh, akun demo + admin (catat kata sandi admin yang dicetak)
+python seed.py        # membuat instance/dke.db, 26 tabel, data contoh, akun demo + admin (catat kata sandi admin yang dicetak)
 export DKE_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_hex(32))')"
 python run.py
 ```
@@ -134,7 +134,7 @@ Lencana status (ganti `OWNER/REPO` dengan milik repositori ini):
 ```
 .
 ├── run.py                  # titik masuk aplikasi
-├── seed.py, schema.sql     # database (25 tabel) dan data contoh
+├── seed.py, schema.sql     # database (26 tabel) dan data contoh
 ├── requirements.txt
 ├── package.json, tailwind.config.js, scripts/   # hanya untuk build CSS dan alat bantu teks
 ├── app/

@@ -54,7 +54,7 @@ ADMIN_EMAIL = "admin@dke.test"
 DEMO_DEFAULT_PASSWORD = "Demo12345"
 ADMIN_RANDOM_BYTES = 16  # secrets.token_urlsafe(16) -> 22 karakter, ~128 bit
 
-# 25 tabel: 23 menurut Blueprint 3.2 + 2 tabel Editor Konten (versi skema 6).
+# 26 tabel: 23 menurut Blueprint 3.2 + 3 tabel CMS dan media.
 EXPECTED_TABLES = [
     "users", "user_settings", "module_settings", "activity_logs", "notifications", "categories",
     "products", "cart_items", "orders", "order_items",
@@ -62,7 +62,7 @@ EXPECTED_TABLES = [
     "tutorials", "tutorial_steps", "tutorial_bookmarks",
     "articles",
     "threads", "posts",
-    "content_documents", "media_files",
+    "content_documents", "media_files", "product_images",
 ]
 
 
@@ -1313,7 +1313,11 @@ def _search_index_matches(conn):
         return False
     expected = {
         "kelas": scalar(conn, "SELECT COUNT(*) FROM courses WHERE is_published = 1"),
-        "produk": scalar(conn, "SELECT COUNT(*) FROM products WHERE is_active = 1"),
+        "produk": scalar(conn, "SELECT COUNT(*) FROM products p "
+                               "WHERE p.is_active = 1 AND p.publication_status = 'approved' "
+                               "AND (p.product_type != 'course' OR p.course_id IS NULL OR EXISTS "
+                               "(SELECT 1 FROM courses c WHERE c.id = p.course_id "
+                               "AND c.is_published = 1 AND c.publication_status = 'approved'))"),
         "tutorial": scalar(conn, "SELECT COUNT(*) FROM tutorials"),
         "artikel": scalar(conn, "SELECT COUNT(*) FROM articles"),
         "topik": scalar(conn, "SELECT COUNT(*) FROM threads"),
@@ -1326,7 +1330,7 @@ def run_checks(conn):
     """Pemeriksaan kewajaran data. Mengembalikan jumlah pemeriksaan yang gagal."""
     tables = set(migrate.user_tables(conn))      # tanpa tabel virtual FTS5 dan bayangannya
     checks = [
-        ("25 tabel (23 Blueprint + 2 Editor Konten)", tables == set(EXPECTED_TABLES)),
+        ("26 tabel (23 Blueprint + 3 CMS dan media)", tables == set(EXPECTED_TABLES)),
         ("kategori ada untuk 5 modul berkonten",
          scalar(conn, "SELECT COUNT(DISTINCT module_key) FROM categories") == 5),
         ("6 produk, minimal 1 bertipe kursus dengan course_id valid",
@@ -1376,7 +1380,7 @@ def run_checks(conn):
 
 
 def print_row_counts(conn):
-    """Kueri verifikasi akhir: jumlah baris tiap tabel (25 tabel)."""
+    """Kueri verifikasi akhir: jumlah baris tiap tabel (26 tabel)."""
     sql = " UNION ALL ".join(f"SELECT '{t}' AS tabel, COUNT(*) AS baris FROM {t}" for t in EXPECTED_TABLES)
     rows = conn.execute(sql).fetchall()
     width = max(len(r[0]) for r in rows)

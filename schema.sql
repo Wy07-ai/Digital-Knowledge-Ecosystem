@@ -1,7 +1,7 @@
 -- =====================================================================
 -- Digital Knowledge Ecosystem (DKE) - schema.sql
 -- Sumber: Project Blueprint, bagian 3.3 (Skema SQL / dasar Kamus Data)
--- Total: 23 tabel dalam satu berkas SQLite (instance/dke.db)
+-- Total: 26 tabel aplikasi dalam satu berkas SQLite (instance/dke.db), selain indeks FTS5.
 --
 -- Catatan:
 --  * Seluruh CREATE memakai IF NOT EXISTS agar aman dijalankan ulang.
@@ -114,6 +114,17 @@ CREATE TABLE IF NOT EXISTS products (
   product_type TEXT NOT NULL DEFAULT 'course'  -- course | ebook | template
     CHECK (product_type IN ('course', 'ebook', 'template')),
   is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP ,
+  creator_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  publication_status TEXT NOT NULL DEFAULT 'approved'
+    CHECK (publication_status IN ('draft', 'pending', 'approved', 'rejected')),
+  rejection_reason TEXT);
+
+CREATE TABLE IF NOT EXISTS product_images (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  image_url TEXT NOT NULL,
+  sort_order INTEGER NOT NULL DEFAULT 0 CHECK (sort_order >= 0),
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -291,6 +302,8 @@ CREATE INDEX IF NOT EXISTS idx_activity_logs_action    ON activity_logs(action, 
 CREATE INDEX IF NOT EXISTS idx_notifications_user      ON notifications(user_id, is_read);
 CREATE INDEX IF NOT EXISTS idx_products_category       ON products(category_id);
 CREATE INDEX IF NOT EXISTS idx_products_course         ON products(course_id);
+CREATE INDEX IF NOT EXISTS idx_products_creator_status ON products(creator_id, publication_status);
+CREATE INDEX IF NOT EXISTS idx_product_images_product ON product_images(product_id, sort_order, id);
 CREATE INDEX IF NOT EXISTS idx_orders_user             ON orders(user_id);
 CREATE INDEX IF NOT EXISTS idx_order_items_order       ON order_items(order_id);
 CREATE INDEX IF NOT EXISTS idx_courses_category        ON courses(category_id);
@@ -312,7 +325,8 @@ CREATE INDEX IF NOT EXISTS idx_media_owner             ON media_files(owner_id);
 -- ===== PENCARIAN TERPADU (FTS5) =====
 -- Pencarian terpadu (FTS5). Satu indeks untuk lima jenis konten; rowid = id * 8 + kode jenis
 -- (kelas 1, produk 2, tutorial 3, artikel 4, topik 5), jadi baris indeks bisa dihapus/diganti langsung lewat rowid.
--- Hanya konten yang boleh tampil yang diindeks: kelas terbit (is_published = 1) dan produk aktif (is_active = 1);
+-- Hanya konten yang boleh tampil yang diindeks: kelas terbit; produk aktif dan disetujui,
+-- dengan kelas terkait yang juga terbit dan disetujui;
 -- tutorial, artikel, dan topik tidak punya kolom status. Isi pelajaran, soal kuis, langkah tutorial, isi artikel,
 -- balasan, dan data akun TIDAK diindeks. Trigger menjaga indeks otomatis; kolom yang dipantau sengaja dibatasi
 -- (bukan semua UPDATE) agar penghitung `views` tidak menulis ulang indeks pada setiap kunjungan.
@@ -345,15 +359,37 @@ CREATE TRIGGER IF NOT EXISTS trg_search_products_ai AFTER INSERT ON products
 BEGIN
   INSERT OR REPLACE INTO search_index(rowid, title, body, kind, ref_id)
   SELECT NEW.id * 8 + 2, NEW.name, COALESCE(NEW.description, ''), 'produk', NEW.id
-  WHERE NEW.is_active = 1;
+  WHERE NEW.is_active = 1 AND NEW.publication_status = 'approved'
+    AND (NEW.product_type != 'course' OR NEW.course_id IS NULL OR EXISTS
+         (SELECT 1 FROM courses c WHERE c.id = NEW.course_id
+          AND c.is_published = 1 AND c.publication_status = 'approved'));
 END;
 
-CREATE TRIGGER IF NOT EXISTS trg_search_products_au AFTER UPDATE OF name, description, is_active ON products
+CREATE TRIGGER IF NOT EXISTS trg_search_products_au
+AFTER UPDATE OF name, description, is_active, publication_status, product_type, course_id ON products
 BEGIN
   DELETE FROM search_index WHERE rowid = OLD.id * 8 + 2;
   INSERT OR REPLACE INTO search_index(rowid, title, body, kind, ref_id)
   SELECT NEW.id * 8 + 2, NEW.name, COALESCE(NEW.description, ''), 'produk', NEW.id
-  WHERE NEW.is_active = 1;
+  WHERE NEW.is_active = 1 AND NEW.publication_status = 'approved'
+    AND (NEW.product_type != 'course' OR NEW.course_id IS NULL OR EXISTS
+         (SELECT 1 FROM courses c WHERE c.id = NEW.course_id
+          AND c.is_published = 1 AND c.publication_status = 'approved'));
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_search_course_products_au
+AFTER UPDATE OF is_published, publication_status ON courses
+BEGIN
+  DELETE FROM search_index
+   WHERE kind = 'produk' AND ref_id IN (
+     SELECT id FROM products WHERE product_type = 'course' AND course_id = NEW.id
+   );
+  INSERT OR REPLACE INTO search_index(rowid, title, body, kind, ref_id)
+  SELECT p.id * 8 + 2, p.name, COALESCE(p.description, ''), 'produk', p.id
+    FROM products p
+   WHERE p.product_type = 'course' AND p.course_id = NEW.id
+     AND p.is_active = 1 AND p.publication_status = 'approved'
+     AND NEW.is_published = 1 AND NEW.publication_status = 'approved';
 END;
 
 CREATE TRIGGER IF NOT EXISTS trg_search_products_ad AFTER DELETE ON products
@@ -419,4 +455,4 @@ END;
 -- ===== VERSI SKEMA =====
 -- Harus sama dengan nomor migrasi terbaru di migrations/ (dijaga tests/test_migrations.py).
 -- schema.sql hanya dipakai untuk database KOSONG; database yang sudah ada dinaikkan lewat `python seed.py --migrate`.
-PRAGMA user_version = 7;
+PRAGMA user_version = 8;

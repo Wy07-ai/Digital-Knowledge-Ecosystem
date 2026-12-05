@@ -23,26 +23,36 @@
         {% set owned = item.product_id in owned_product_ids %}
         <article class="flex flex-col gap-4 rounded-xl border border-line bg-surface p-4 shadow-sm sm:flex-row sm:items-center"
                  data-cart-item data-unit-price="{{ item.price }}">
-          <a href="{{ url_for('ecommerce.product', slug=item.slug) }}"
-             class="ecom-product-art flex h-24 w-full flex-none items-center justify-center overflow-hidden rounded-lg bg-amber-100 text-amber-950 sm:w-28"
-             aria-label="Lihat {{ item.name }}">
-            {% if item.image_url %}
-              <img src="{{ item.image_url }}" alt="{{ item.name }}" class="h-full w-full object-cover" loading="lazy">
-            {% else %}
-              {{ icon('ecommerce', 'h-8 w-8') }}
-            {% endif %}
-          </a>
+          {% if item.available %}
+            <a href="{{ url_for('ecommerce.product', slug=item.slug) }}"
+               class="ecom-product-art flex h-24 w-full flex-none items-center justify-center overflow-hidden rounded-lg bg-amber-100 text-amber-950 sm:w-28"
+               aria-label="Lihat {{ item.name }}">
+              {% if item.image_url %}
+                <img src="{{ item.image_url }}" alt="{{ item.name }}" class="h-full w-full object-cover" loading="lazy">
+              {% else %}
+                {{ icon('ecommerce', 'h-8 w-8') }}
+              {% endif %}
+            </a>
+          {% else %}
+            <div class="ecom-product-art flex h-24 w-full flex-none items-center justify-center overflow-hidden rounded-lg bg-amber-100 text-amber-950 sm:w-28">
+              {% if item.image_url %}<img src="{{ item.image_url }}" alt="" class="h-full w-full object-cover">{% else %}{{ icon('ecommerce', 'h-8 w-8') }}{% endif %}
+            </div>
+          {% endif %}
           <div class="min-w-0 flex-1">
-            <a href="{{ url_for('ecommerce.product', slug=item.slug) }}" class="font-bold text-ink hover:underline">{{ item.name }}</a>
+            {% if item.available %}<a href="{{ url_for('ecommerce.product', slug=item.slug) }}" class="font-bold text-ink hover:underline">{{ item.name }}</a>
+            {% else %}<span class="font-bold text-ink">{{ item.name }}</span>{% endif %}
             <p class="ecommerce-price mt-1 text-sm font-semibold">{{ item.price|rupiah }}</p>
             <p class="mt-1 text-sm text-muted" data-quantity-label>Jumlah: {{ item.qty }}</p>
+            {% if not item.available %}<p class="mt-1 text-sm font-semibold text-red-700 dark:text-red-300">Produk tidak tersedia, hapus dari keranjang untuk melanjutkan.</p>{% endif %}
           </div>
           <div class="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
             <div class="text-right">
               <p class="text-xs text-muted">Subtotal item</p>
               <p class="ecommerce-price font-bold" data-line-total>{{ (item.price * item.qty)|rupiah }}</p>
             </div>
-            {% if owned %}
+            {% if not item.available %}
+              <span class="badge badge--warning">Tidak tersedia</span>
+            {% elif owned %}
               <span class="badge badge--accent" data-owned>Sudah dimiliki</span>
             {% else %}
               <form method="post" action="{{ url_for('ecommerce.update_cart_quantity', item_id=item.cart_item_id) }}" data-cart-update>
@@ -76,7 +86,10 @@
           <dd class="ecommerce-price font-bold" data-total>{{ total|rupiah }}</dd>
         </div>
       </dl>
-      {% if items and has_owned_items %}
+      {% if items and has_unavailable_items %}
+        <button type="button" class="btn btn--primary mt-5 w-full" disabled>Produk tidak tersedia</button>
+        <p class="mt-2 text-sm text-muted">Hapus produk yang tidak tersedia dari keranjang sebelum membayar.</p>
+      {% elif items and has_owned_items %}
         <button type="button" class="btn btn--primary mt-5 w-full" disabled aria-describedby="owned-cart-note">Lanjut bayar</button>
         <p id="owned-cart-note" class="mt-2 text-sm text-muted">Hapus kursus yang sudah dimiliki, lalu bayar.</p>
       {% elif items %}
