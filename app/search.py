@@ -129,6 +129,17 @@ def highlight_parts(text, q):
     return parts
 
 
+def _display_text(kind, text):
+    if kind != "topik":
+        return text or ""
+    from .editor.sanitizer import ContentTooLarge, to_text
+
+    try:
+        return to_text(text)
+    except ContentTooLarge:
+        return ""
+
+
 # --------------------------------------------------------------------------
 # Kueri per aplikasi
 # --------------------------------------------------------------------------
@@ -335,7 +346,7 @@ def search_all(db, q, kind=None):
         results = [
             {
                 "title_parts": highlight_parts(row["title"], mark),
-                "snippet_parts": highlight_parts(make_snippet(row["text"], mark), mark),
+                "snippet_parts": highlight_parts(make_snippet(_display_text(key, row["text"]), mark), mark),
                 "url": _url(key, row),
             }
             for row in rows
@@ -416,7 +427,8 @@ def related_content(db, kind, ref_id, limit=RELATED_LIMIT):
         by_kind.setdefault(k, []).append(rid)
     for k, ids in by_kind.items():
         for rid, row in _related_rows(db, k, ids).items():
-            words = set(_TERM_RE.findall(_fold(f"{row['title']} {row['text'] or ''}")))
+            text = _display_text(k, row["text"])
+            words = set(_TERM_RE.findall(_fold(f"{row['title']} {text}")))
             matched = [w for w in keywords if w in words]
             same_cat = row["cid"] == src["cid"] and k == kind
             candidates.append((-len(matched), 0 if same_cat else 1, scored[(k, rid)], k, rid, row, matched, same_cat))
@@ -433,7 +445,7 @@ def related_content(db, kind, ref_id, limit=RELATED_LIMIT):
             reason.append("Kategori sama" + (f": {src['cname']}" if src["cname"] else ""))
         items.append({
             "kind": k, "label": kind_spec["label"], "app": MODULE_BY_KEY[kind_spec["app"]],
-            "title": row["title"], "snippet": make_snippet(row["text"], matched, width=110),
+            "title": row["title"], "snippet": make_snippet(_display_text(k, row["text"]), matched, width=110),
             "url": _url(k, row), "reason": " \u00b7 ".join(reason),
         })
         per_kind[k] = per_kind.get(k, 0) + 1

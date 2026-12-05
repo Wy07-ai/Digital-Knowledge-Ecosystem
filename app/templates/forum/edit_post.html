@@ -1,5 +1,6 @@
 {% extends "forum/layout_forum.html" %}
 {% from "forum/_components.html" import field_error with context %}
+{% from "editor/_cms_rich_field.html" import rich_field, image_dialog %}
 {% block title %}Ubah Balasan{% endblock %}
 {% block main_class %}max-w-3xl{% endblock %}
 {% block module_content %}
@@ -7,15 +8,15 @@
     <h1 class="text-3xl font-bold tracking-tight">Ubah balasan</h1>
     <p class="mt-1 text-muted">Di topik: <a href="{{ url_for('forum.thread', thread_id=post.thread_id) }}" class="font-semibold underline underline-offset-2">{{ post.thread_title }}</a></p>
   </header>
-  <form method="post" action="{{ url_for('forum.edit_post', post_id=post.id) }}" novalidate data-fm-form
+  <form id="ce-form" method="post" action="{{ url_for('forum.edit_post', post_id=post.id) }}" novalidate data-fm-form
         class="rounded-xl border border-line bg-surface p-5 shadow-sm sm:p-6">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input id="ce-title" type="hidden" value="{{ post.thread_title }}">
     <div data-fm-field>
-      <label for="f-edit" class="block text-sm font-semibold">Isi balasan</label>
-      <textarea id="f-edit" name="body" rows="8" required aria-required="true" data-validate data-label="Balasan"
-                data-min="{{ limits.post_min }}" data-max="{{ limits.post_max }}"
-                aria-describedby="err-body" {% if error %}aria-invalid="true"{% endif %}
-                class="field mt-1 block w-full rounded-lg border bg-surface px-3 py-2 leading-relaxed text-ink">{{ body }}</textarea>
+      {{ rich_field(body, csrf_token(), fonts, sizes, image_accept, max_image_bytes, max_image_label,
+                    source_name='body', upload_endpoint='forum.api_upload', preview_endpoint='forum.api_preview',
+                    field_min=limits.post_min, field_max=limits.post_max, field_label='Isi balasan',
+                    field_empty='Balasan belum diisi. Tulis balasan Anda.', error_id='err-body', invalid=error) }}
       <div class="mt-1 flex justify-end"><p class="fm-counter text-sm" data-counter-for="body" aria-hidden="true"></p></div>
       {{ field_error('body', error) }}
     </div>
@@ -24,4 +25,5 @@
       <a href="{{ url_for('forum.thread', thread_id=post.thread_id) }}#balasan-{{ post.id }}" class="btn btn-secondary">Batal</a>
     </div>
   </form>
+  {{ image_dialog(image_accept, max_image_label) }}
 {% endblock %}

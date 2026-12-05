@@ -26,6 +26,8 @@ ACTION_LABELS = {
     "quiz_passed": "Lulus kuis",
     "quiz_failed": "Kuis belum lulus",
     "create_thread": "Buat topik",
+    "edit_thread": "Ubah topik",
+    "delete_thread": "Hapus topik",
     "reply": "Balas topik",
     "edit_reply": "Ubah balasan",
     "delete_reply": "Hapus balasan",
@@ -47,7 +49,7 @@ ACTION_LABELS = {
     "content_publish": "Terbitkan konten",
     "content_unpublish": "Tarik konten ke draf",
     "content_delete": "Hapus konten",
-    "media_upload": "Unggah gambar konten",
+    "media_upload": "Unggah gambar",
     "admin_grant_editor": "Admin: beri izin Editor Konten",
     "admin_revoke_editor": "Admin: cabut izin Editor Konten",
 }

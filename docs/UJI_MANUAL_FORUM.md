@@ -13,7 +13,7 @@ Tes otomatis: `python -m unittest tests.test_forum`.
 | 4 | Klik tab "Belum terjawab" | Hanya 3 topik tanpa solusi; yang paling sedikit balasannya di atas. Angka chip ikut berubah. "Terbaru" mengembalikan urutan semula. |
 | 5 | Buka topik 3 ("Urutan belajar...") | Balasan berlekuk dengan garis utas teal: tingkat 1, 2, 3. Balasan ke-4 tingkat (Pengguna Demo > Budi) tampil sejajar tingkat 3 dengan keterangan "Membalas Budi Santoso" dan catatan "lebih dari 3 tingkat". |
 | 6 | Sebagai Guest, lihat bagian bawah topik | Tidak ada form; ada ajakan "Masuk untuk membalas" yang kembali ke topik setelah masuk. Tidak ada tombol Balas/Ubah/Hapus. |
-| 7 | Masuk sebagai demo, buka `/forum/buat` | Form kategori, judul, isi. |
+| 7 | Masuk sebagai demo, buka `/forum/buat` | Form kategori, judul, dan editor terpadu dengan format teks, pratinjau, unggah gambar, serta penghitung karakter. |
 | 8 | Kirim form kosong | Pesan inline di bawah tiap field (ikon + teks), field berborder merah, toast "Periksa kembali isian yang ditandai.", fokus ke field pertama yang salah. Tidak ada topik baru. |
 | 9 | Judul `abc`, isi `pendek`, lalu perbaiki | Pesan "terlalu pendek" muncul saat meninggalkan field dan hilang saat sudah benar. Penghitung karakter bergerak. Setelah sah, topik dibuat dan Anda dibawa ke halamannya dengan toast sukses. |
 | 10 | Matikan JavaScript, kirim form kosong | Server tetap menolak (422) dengan pesan yang sama dan isian dipertahankan. |
@@ -26,11 +26,14 @@ Tes otomatis: `python -m unittest tests.test_forum`.
 | 17 | Demo membuka topik miliknya (topik 3, belum Terjawab), klik "Tandai sebagai solusi" pada satu balasan | Toast sukses, balasan berlencana "Solusi" dengan latar hijau, topik berlabel **Terjawab** (juga di daftar). Pilih balasan lain: solusi pindah. "Batalkan tanda solusi": kembali belum terjawab. |
 | 18 | Masuk sebagai admin, buka topik milik demo | Tidak ada tombol "Tandai sebagai solusi". Kirim paksa lewat DevTools/curl: 403. |
 | 19 | Demo: lihat balasan sendiri | Ada "Ubah" dan "Hapus" hanya pada balasan milik demo. |
-| 20 | Ubah balasan sendiri | Form terisi teks lama; setelah disimpan kembali ke balasan itu dengan toast. Waktu kirim tidak berubah. |
+| 20 | Ubah balasan sendiri | Form terisi isi lama; setelah disimpan kembali ke balasan itu dengan toast. Waktu dibuat tetap, waktu diperbarui ditampilkan. |
 | 21 | Buka `/forum/balasan/<id-balasan-orang-lain>/ubah` dan `/hapus` | Halaman 403 (juga untuk pemilik topik). POST paksa: 403, data tetap. |
 | 22 | Hapus balasan sendiri yang punya balasan anak | Halaman konfirmasi menyebut jumlah balasan yang naik satu tingkat. Setelah dihapus, balasan anak tetap tampil. Menghapus balasan solusi mengembalikan topik ke belum terjawab. |
 | 23 | Forum > Topik Saya | Hanya topik milik sendiri, dengan ringkasan "N topik, M Terjawab". Akun tanpa topik melihat empty state dengan tombol "Buat topik pertama". |
 | 24 | Pengaturan: Privasi "Privat", simpan; buka `/forum/pengguna/<id-demo>` sebagai Guest/akun lain | "Profil ini privat"; bio dan ringkasan tidak tampil, nama tetap. Demo sendiri melihat profilnya dengan catatan. "Hanya anggota": Guest diminta masuk, anggota melihat profil. |
-| 25 | Buat topik berjudul `<script>alert(1)</script>`, balasan `<img src=x onerror=alert(2)>`, ubah nama profil jadi `<b>x</b>` | Semua tampil sebagai teks literal di daftar, detail, Topik Saya, profil, dan lonceng; tidak ada pop-up. |
+| 25 | Buat topik dan balasan berformat; coba sisipkan `<script>alert(1)</script>` atau gambar dari URL luar | Format aman dan gambar tersimpan ditampilkan. Skrip, atribut event, serta gambar luar dibuang; tidak ada pop-up. Judul/nama tetap di-escape. |
 | 26 | Aktifkan Dark Mode, lalu Mobile View (atau lebar 360 px) | Teks terbaca, lekuk balasan menyempit, tidak ada gulir samping, tombol minimal 44 px. Aktifkan "kurangi gerak" di sistem: tidak ada animasi. |
-| 27 | Log Aktivitas (Information System) | Baris "Buat topik", "Balas topik", "Tandai solusi", "Ubah balasan", "Hapus balasan", "Ubah pengaturan Forum". |
+| 27 | Buka topik milik demo, ubah judul/kategori/isi | Perubahan tersimpan, konten tampil aman, serta waktu pembaruan tercatat. Pengguna lain menerima 403 untuk GET maupun POST edit. |
+| 28 | Hapus topik milik sendiri yang belum memiliki balasan | GET menampilkan konfirmasi, POST ber-CSRF menghapus topik. Topik yang sudah memiliki balasan tidak dapat dihapus oleh pemilik. |
+| 29 | Ubah balasan dengan format atau gambar, lalu buka pencarian dan Admin > Balasan | Detail, cuplikan pencarian, dan pratinjau moderasi tidak menampilkan tag mentah. Moderasi admin tetap dapat menghapus topik/balasan. |
+| 30 | Log Aktivitas (Information System) | Baris "Buat topik", "Ubah topik", "Hapus topik", "Balas topik", "Ubah balasan", "Hapus balasan", unggah media, dan pengaturan Forum. |

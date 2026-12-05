@@ -1,13 +1,16 @@
-{# Shared toolbar, upload dialog and preview used by E-Tutorial and Portal CMS forms. #}
+{# Shared toolbar, upload dialog and preview used by the CMS and Forum editors. #}
 {% from "editor/_toolbar.html" import toolbar with context %}
 
-{% macro rich_field(source_html, csrf_value, fonts, sizes, image_accept, max_image_bytes, max_image_label) -%}
+{% macro rich_field(source_html, csrf_value, fonts, sizes, image_accept, max_image_bytes, max_image_label,
+                    source_name='body_html', upload_endpoint='editor.api_upload', preview_endpoint='editor.api_preview',
+                    field_min=none, field_max=none, field_label='Isi konten', field_empty='', error_id='ce-body-label',
+                    hint_id='', invalid=false) -%}
 <div class="ce-editor" data-ce data-csrf="{{ csrf_value }}"
-     data-upload-url="{{ url_for('editor.api_upload') }}"
-     data-preview-url="{{ url_for('editor.api_preview') }}"
+     data-upload-url="{{ url_for(upload_endpoint) }}"
+     data-preview-url="{{ url_for(preview_endpoint) }}"
      data-max-bytes="{{ max_image_bytes }}" data-max-label="{{ max_image_label }}">
   <div class="ce-bar">
-    <p id="ce-body-label" class="ce-label">Isi konten</p>
+    <p id="ce-body-label" class="ce-label">{{ field_label }}</p>
     <div class="ce-tabs" role="tablist" aria-label="Mode editor" data-ce-tabs hidden>
       <button type="button" role="tab" id="ce-tab-edit" class="ce-tab" aria-selected="true"
               aria-controls="ce-surface" data-ce-tab="edit">Sunting</button>
@@ -17,14 +20,21 @@
   </div>
   {{ toolbar(fonts, sizes) }}
   <div id="ce-surface" class="ce-content ce-surface" contenteditable="true" role="textbox"
-       aria-multiline="true" aria-labelledby="ce-body-label" spellcheck="true" data-ce-surface hidden></div>
+       aria-multiline="true" aria-labelledby="ce-body-label"
+       aria-describedby="{{ ([hint_id, error_id] | reject('equalto', 'ce-body-label') | join(' ')) or none }}"
+       spellcheck="true" data-ce-surface
+       {% if field_min is not none %}data-validate data-draft data-label="{{ field_label }}"
+       data-empty="{{ field_empty }}" data-min="{{ field_min }}" data-max="{{ field_max }}"{% endif %}
+       {% if invalid %}aria-invalid="true"{% endif %}
+       hidden></div>
   <div id="ce-preview" class="ce-preview" role="tabpanel" aria-labelledby="ce-tab-preview"
        tabindex="0" data-ce-preview hidden>
     <p class="ce-preview-note">Pratinjau konten (belum disimpan).</p>
     <h2 class="ce-preview-title" data-ce-preview-title></h2>
     <div class="ce-content" data-ce-preview-body></div>
   </div>
-  <textarea id="ce-source" name="body_html" class="ce-source" rows="14" data-ce-source
+  <textarea id="ce-source" name="{{ source_name }}" class="ce-source" rows="14" data-ce-source
+            {% if field_min is not none %}data-draft{% endif %}
             aria-labelledby="ce-body-label">{{ source_html }}</textarea>
   <noscript><p class="ce-help">Editor visual membutuhkan JavaScript. Isi dapat ditulis sebagai HTML sederhana.</p></noscript>
   <p class="ce-help" data-ce-help hidden>PNG, JPG, GIF, atau WebP, maksimal {{ max_image_label }}.</p>

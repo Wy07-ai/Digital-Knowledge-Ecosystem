@@ -22,8 +22,9 @@ import sqlite3
 from flask import abort, current_app, flash, g, redirect, render_template, request, url_for
 
 from ..db import get_db
+from ..editor.sanitizer import ContentTooLarge, to_text
 from ..messages import MSG_CHANGE_FAILED
-from ..utils import MSG_CSRF, admin_required, csrf_valid, log_activity
+from ..utils import MSG_CSRF, admin_required, csrf_valid, log_activity, now_iso
 from . import bp, panel
 from .routes import MODULE, _pagination_ctx
 
@@ -34,6 +35,14 @@ TABS = (("thread", "Topik"), ("balasan", "Balasan"), ("akun", "Akun"))
 def _short(text, limit=80):
     text = " ".join(str(text or "").split())
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
+def _body_excerpt(text, limit):
+    try:
+        return _short(to_text(text), limit)
+    except ContentTooLarge:
+        current_app.logger.warning("Isi Forum terlalu besar untuk cuplikan moderasi")
+        return "Konten terlalu panjang untuk pratinjau."
 
 
 def _csrf_ok():
@@ -89,7 +98,7 @@ def admin():
     rows = [dict(r) for r in db.execute(list_sql, (info["per_page"], info["offset"])).fetchall()] if total else []
     for r in rows:
         if "body" in r:
-            r["excerpt"] = _short(r["body"], 100)
+            r["excerpt"] = _body_excerpt(r["body"], 100)
     return render_template(
         "infosys/admin.html", tab="admin", page_title="Admin", admin_tab=tab, admin_tabs=TABS, rows=rows,
         pager=_pagination_ctx("infosys.admin", info, tab=tab if tab != "thread" else None),
@@ -163,10 +172,15 @@ def admin_delete_post(post_id):
         if not _csrf_ok():
             return redirect(url_for("infosys.admin_delete_post", post_id=post_id))
         try:
+            now = now_iso()
             # Anak langsung dinaikkan ke induk balasan ini agar jawaban orang lain tetap ada.
-            db.execute("UPDATE posts SET parent_post_id = ? WHERE parent_post_id = ?", (post["parent_post_id"], post_id))
+            db.execute("UPDATE posts SET parent_post_id = ?, updated_at = ? WHERE parent_post_id = ?",
+                       (post["parent_post_id"], now, post_id))
             if post["accepted_post_id"] == post_id:  # solusi dihapus -> thread kembali belum terjawab
-                db.execute("UPDATE threads SET is_solved = 0, accepted_post_id = NULL WHERE id = ?", (post["thread_id"],))
+                db.execute("UPDATE threads SET is_solved = 0, accepted_post_id = NULL, updated_at = ? WHERE id = ?",
+                           (now, post["thread_id"]))
+            else:
+                db.execute("UPDATE threads SET updated_at = ? WHERE id = ?", (now, post["thread_id"]))
             db.execute("DELETE FROM posts WHERE id = ?", (post_id,))
             log_activity(MODULE, "admin_delete_reply",
                          f"Balasan #{post_id} oleh {post['author_name']} di topik #{post['thread_id']} "
@@ -187,7 +201,7 @@ def admin_delete_post(post_id):
         notes.append("Balasan ini ditandai sebagai solusi, jadi topik kembali berstatus belum terjawab.")
     return _confirm(
         title="Hapus balasan ini?", lead=f"Balasan oleh {post['author_name']} di topik \"{_short(post['thread_title'], 80)}\":",
-        subject=_short(post["body"], 200), notes=notes,
+        subject=_body_excerpt(post["body"], 200), notes=notes,
         action_url=url_for("infosys.admin_delete_post", post_id=post_id),
         confirm_label="Ya, hapus balasan", cancel_url=back)
 

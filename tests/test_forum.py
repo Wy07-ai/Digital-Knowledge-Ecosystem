@@ -5,9 +5,12 @@ import os
 import re
 import shutil
 import sqlite3
+import struct
 import tempfile
 import unittest
 from datetime import datetime, timezone
+from io import BytesIO
+import zlib
 
 from werkzeug.security import generate_password_hash
 
@@ -19,6 +22,16 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 XSS = "<script>alert(1)</script>"
 XSS_ESCAPED = "&lt;script&gt;alert(1)&lt;/script&gt;"
 ATTR = '" onmouseover="alert(2)" x="'
+
+
+def png_bytes(width=2, height=2):
+    def chunk(kind, data):
+        body = kind + data
+        return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body))
+
+    raw = b"".join(b"\x00" + b"\x10\x20\x30" * width for _ in range(height))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
 
 
 # ==========================================================================
@@ -177,7 +190,8 @@ class ForumTestCase(unittest.TestCase):
              (31, 3, 2, None, "Balasan tiga puluh satu adalah solusi", "2026-01-03T05:00:00+00:00")))
         conn.commit()
         conn.close()
-        self.app = create_app({"TESTING": True, "DATABASE": self.db_path, "SECRET_KEY": "test"})
+        self.app = create_app({"TESTING": True, "DATABASE": self.db_path, "SECRET_KEY": "test",
+                               "UPLOAD_FOLDER": os.path.join(self.tmp, "uploads")})
         self.client = self.app.test_client()
 
     def tearDown(self):
@@ -343,6 +357,9 @@ class CreateThreadTests(ForumTestCase):
         html = self.get("/forum/buat")
         self.assertIn('name="title"', html)
         self.assertIn('name="body"', html)
+        self.assertIn('data-ce-toolbar', html)
+        self.assertIn('data-ce-preview', html)
+        self.assertIn('data-ce-image', html)
         self.assertIn("Diskusi Umum", html)
         self.assertNotIn("Teknologi", html)
 
@@ -362,6 +379,20 @@ class CreateThreadTests(ForumTestCase):
         page = self.client.get(response.headers["Location"]).get_data(as_text=True)
         self.assertIn("Pertanyaan baru", page)
         self.assertIn("flash-data", page)
+
+    def test_rich_thread_body_is_sanitized_and_rendered(self):
+        self.as_user(1)
+        body = '<h2>Ringkasan</h2><p>Isi pertanyaan yang cukup panjang <strong>dan jelas</strong>.</p><script>alert(1)</script>'
+        response = self.post("/forum/buat", {"title": "Topik berformat", "body": body, "category_id": "1"})
+        self.assertEqual(response.status_code, 302)
+        row = self.sql("SELECT body FROM threads ORDER BY id DESC LIMIT 1")[0][0]
+        self.assertIn("<h2>Ringkasan</h2>", row)
+        self.assertIn("<strong>dan jelas</strong>", row)
+        self.assertNotIn("<script", row)
+        page = self.client.get(response.headers["Location"]).get_data(as_text=True)
+        self.assertIn("<h2>Ringkasan</h2>", page)
+        self.assertIn("<strong>dan jelas</strong>", page)
+        self.assertNotIn("alert(1)", page)
 
     def test_validation_errors_keep_input(self):
         self.as_user(1)
@@ -408,6 +439,51 @@ class CreateThreadTests(ForumTestCase):
         self.assertEqual(response.status_code, 302)
         self.assertIn("/infosys/login", response.headers["Location"])
         self.assertEqual(self.sql("SELECT COUNT(*) FROM threads")[0][0], 3)
+
+
+# --------------------------------------------------------------------------
+class EditThreadTests(ForumTestCase):
+    def test_owner_can_edit_thread_and_updated_time_is_shown(self):
+        self.as_user(1)
+        self.assertIn('action="/forum/thread/1/ubah"', self.get("/forum/thread/1/ubah"))
+        response = self.post("/forum/thread/1/ubah", {
+            "title": "Judul topik diperbarui", "category_id": "2",
+            "body": "<p>Isi topik diperbarui dengan panjang cukup.</p>",
+        })
+        self.assertEqual(response.status_code, 302)
+        row = self.sql("SELECT title, category_id, body, created_at, updated_at FROM threads WHERE id=1")[0]
+        self.assertEqual(row[:3], ("Judul topik diperbarui", 2, "<p>Isi topik diperbarui dengan panjang cukup.</p>"))
+        self.assertNotEqual(row[3], row[4])
+        html = self.get("/forum/thread/1")
+        self.assertIn("Diperbarui", html)
+        self.assertIn("Isi topik diperbarui dengan panjang cukup.", html)
+
+    def test_other_members_cannot_edit_or_delete_thread(self):
+        for user_id in (2, 3):
+            self.as_user(user_id)
+            for path in ("/forum/thread/1/ubah", "/forum/thread/1/hapus"):
+                self.assertEqual(self.client.get(path).status_code, 403, (user_id, path))
+                self.assertEqual(self.post(path, {"title": "Dibajak", "category_id": "1",
+                                                  "body": "Isi cukup panjang sekali"}).status_code, 403)
+        self.assertEqual(self.sql("SELECT title FROM threads WHERE id=1")[0][0], "Topik Milik Demo")
+
+    def test_thread_with_replies_cannot_be_deleted_by_owner(self):
+        self.as_user(1)
+        response = self.client.get("/forum/thread/1/hapus")
+        self.assertEqual(response.status_code, 302)
+        response = self.post("/forum/thread/1/hapus")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM threads WHERE id=1")[0][0], 1)
+
+    def test_owner_can_delete_thread_without_replies_after_confirmation(self):
+        self.sql("INSERT INTO threads (id, category_id, user_id, title, body, created_at) "
+                 "VALUES (9, 1, 1, 'Topik kosong', 'Isi topik yang cukup panjang.', '2026-01-01T00:00:00+00:00')")
+        self.as_user(1)
+        self.assertEqual(self.client.get("/forum/thread/9/hapus").status_code, 200)
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM threads WHERE id=9")[0][0], 1)
+        response = self.post("/forum/thread/9/hapus")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM threads WHERE id=9")[0][0], 0)
 
 
 # --------------------------------------------------------------------------
@@ -505,6 +581,18 @@ class ReplyTests(ForumTestCase):
         self.assertTrue(is_safe_next(note[0][3]))
         self.assertIn(("reply", "forum"), self.sql("SELECT action, module_key FROM activity_logs WHERE user_id=2"))
         self.assertIsNotNone(self.sql("SELECT updated_at FROM threads WHERE id=1")[0][0])
+
+    def test_rich_reply_is_sanitized_and_has_update_metadata(self):
+        self.as_user(2)
+        response = self.reply(1, "<p>Balasan <strong>yang cukup panjang</strong>.</p><script>alert(3)</script>")
+        self.assertEqual(response.status_code, 302)
+        row = self.sql("SELECT body, created_at, updated_at FROM posts ORDER BY id DESC LIMIT 1")[0]
+        self.assertIn("<strong>yang cukup panjang</strong>", row[0])
+        self.assertNotIn("<script", row[0])
+        self.assertEqual(row[1], row[2])
+        page = self.client.get(response.headers["Location"].split("#")[0]).get_data(as_text=True)
+        self.assertIn("<strong>yang cukup panjang</strong>", page)
+        self.assertNotIn("alert(3)", page)
 
     def test_notification_visible_in_topbar_for_thread_author(self):
         self.as_user(2)
@@ -712,6 +800,21 @@ class OwnPostTests(ForumTestCase):
         self.assertEqual(self.sql("SELECT created_at, parent_post_id, user_id FROM posts WHERE id=10")[0],
                          ("2026-01-01T04:00:00+00:00", None, 2))
         self.assertIn("edit_reply", [r[0] for r in self.sql("SELECT action FROM activity_logs")])
+
+    def test_owner_can_edit_rich_reply_and_updates_timestamp(self):
+        self.as_user(2)
+        before = self.sql("SELECT created_at FROM posts WHERE id=10")[0][0]
+        response = self.post("/forum/balasan/10/ubah", {
+            "body": "<p>Isi balasan yang <em>sudah diformat</em> dengan cukup jelas.</p>",
+        })
+        self.assertEqual(response.status_code, 302)
+        body, created_at, updated_at = self.sql(
+            "SELECT body, created_at, updated_at FROM posts WHERE id=10")[0]
+        self.assertEqual(created_at, before)
+        self.assertNotEqual(updated_at, created_at)
+        self.assertIn("<em>sudah diformat</em>", body)
+        self.assertIn("<em>sudah diformat</em>", self.get("/forum/thread/1"))
+        self.assertIn("Diperbarui", self.get("/forum/thread/1"))
 
     def test_edit_validation(self):
         self.as_user(2)
@@ -926,6 +1029,54 @@ class ProfilePrivacyTests(ForumTestCase):
 
 # --------------------------------------------------------------------------
 class SecurityTests(ForumTestCase):
+    def test_preview_api_requires_login_csrf_and_sanitizes(self):
+        guest = self.client.post("/forum/api/pratinjau", json={"body_html": "<p>Aman</p>"})
+        self.assertEqual(guest.status_code, 401)
+        member = self.client_for(1)
+        missing_token = member.post("/forum/api/pratinjau", json={"body_html": "<p>Aman</p>"})
+        self.assertEqual(missing_token.status_code, 403)
+        response = member.post(
+            "/forum/api/pratinjau",
+            json={"body_html": '<p onclick="alert(1)">Diskusi aman</p><script>alert(2)</script>'},
+            headers={"X-CSRF-Token": self.csrf(member)},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["html"], "<p>Diskusi aman</p>")
+        self.assertNotIn("alert", response.get_json()["html"])
+
+    def test_image_upload_uses_shared_validation_and_sanitized_media(self):
+        member = self.client_for(1)
+        token = self.csrf(member)
+        response = member.post(
+            "/forum/api/unggah",
+            data={"file": (BytesIO(png_bytes()), "diagram.png")},
+            headers={"X-CSRF-Token": token},
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(response.status_code, 201, response.get_data(as_text=True))
+        uploaded = response.get_json()
+        self.assertRegex(uploaded["name"], r"^[0-9a-f]{32}\.png$")
+        self.assertEqual(self.sql("SELECT owner_id, mime_type FROM media_files WHERE stored_name=?",
+                                  (uploaded["name"],))[0], (1, "image/png"))
+        body = f'<p>Diskusi dengan gambar yang cukup deskriptif <img src="{uploaded["url"]}" alt="diagram"></p>'
+        created = self.new_thread(body=body, client=member)
+        self.assertEqual(created.status_code, 302)
+        stored = self.sql("SELECT body FROM threads ORDER BY id DESC LIMIT 1")[0][0]
+        self.assertIn(f'<img src="{uploaded["url"]}" alt="diagram"', stored)
+        page = member.get(created.headers["Location"]).get_data(as_text=True)
+        self.assertIn(f'<img src="{uploaded["url"]}" alt="diagram"', page)
+
+    def test_image_upload_rejects_invalid_file_and_missing_csrf(self):
+        member = self.client_for(1)
+        missing = member.post(
+            "/forum/api/unggah", data={"file": (BytesIO(png_bytes()), "diagram.png")},
+            content_type="multipart/form-data")
+        self.assertEqual(missing.status_code, 403)
+        invalid = member.post(
+            "/forum/api/unggah", data={"file": (BytesIO(b"not an image"), "diagram.png")},
+            headers={"X-CSRF-Token": self.csrf(member)}, content_type="multipart/form-data")
+        self.assertEqual(invalid.status_code, 415)
+
     def test_user_content_is_escaped_everywhere(self):
         self.sql("UPDATE users SET full_name = ?, bio = ? WHERE id = 2", (f"Nama {XSS}", f"Bio {XSS}"))
         self.sql("INSERT INTO threads (id, category_id, user_id, title, body, created_at) VALUES (50, 1, 2, ?, ?, '2026-04-01T00:00:00+00:00')",
@@ -961,12 +1112,13 @@ class SecurityTests(ForumTestCase):
         self.assertNotIn(XSS, html)
         self.assertIn("membalas topik Anda", html)
 
-    def test_xss_payload_stored_verbatim_not_mangled(self):
+    def test_xss_payload_is_removed_from_rich_body(self):
         self.as_user(1)
         self.new_thread(title=f"Judul {XSS} ok", body=f"Isi topik {XSS} cukup panjang")
         row = self.sql("SELECT title, body FROM threads ORDER BY id DESC LIMIT 1")[0]
         self.assertIn(XSS, row[0])                                   # disimpan apa adanya; dilindungi saat dicetak
-        self.assertIn(XSS, row[1])
+        self.assertNotIn(XSS, row[1])
+        self.assertIn("Isi topik", row[1])
 
     def test_templates_never_disable_escaping(self):
         folders = [os.path.join(ROOT, "app", "templates", "forum"), os.path.join(ROOT, "app", "forum")]

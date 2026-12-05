@@ -1,0 +1,55 @@
+{% extends "forum/layout_forum.html" %}
+{% from "forum/_components.html" import field_error with context %}
+{% from "editor/_cms_rich_field.html" import rich_field, image_dialog %}
+{% block title %}Ubah Topik{% endblock %}
+{% block main_class %}max-w-3xl{% endblock %}
+{% block module_content %}
+  <header class="mb-6">
+    <h1 class="text-3xl font-bold tracking-tight">Ubah topik</h1>
+    <p class="mt-1 text-muted">Perbarui informasi atau isi diskusi Anda.</p>
+  </header>
+  <form id="ce-form" method="post" action="{{ url_for('forum.edit_thread', thread_id=thread.id) }}"
+        novalidate data-fm-form class="rounded-xl border border-line bg-surface p-5 shadow-sm sm:p-6">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div data-fm-field>
+      <label for="ce-title" class="block text-sm font-semibold">Judul</label>
+      <input id="ce-title" name="title" type="text" value="{{ values.title }}" autocomplete="off"
+             required aria-required="true" data-validate data-label="Judul"
+             data-min="{{ limits.title_min }}" data-max="{{ limits.title_max }}"
+             aria-describedby="hint-title err-title" {% if errors.title %}aria-invalid="true"{% endif %}
+             class="field mt-1 block min-h-[44px] w-full rounded-lg border bg-surface px-3 py-2 text-ink">
+      <p id="hint-title" class="mt-1 text-sm text-muted">{{ limits.title_min }}&ndash;{{ limits.title_max }} karakter.</p>
+      {{ field_error('title', errors.title) }}
+    </div>
+    <div class="mt-5" data-fm-field>
+      <label for="f-category" class="block text-sm font-semibold">Kategori</label>
+      <select id="f-category" name="category_id" required aria-required="true" data-validate data-label="Kategori"
+              data-empty="Pilih salah satu kategori." aria-describedby="err-category"
+              {% if errors.category %}aria-invalid="true"{% endif %}
+              class="field mt-1 block min-h-[44px] w-full rounded-lg border bg-surface px-3 py-2 text-ink">
+        <option value="" {% if not values.category_id %}selected{% endif %}>Pilih kategori&hellip;</option>
+        {% for c in categories %}
+          <option value="{{ c.id }}" {% if values.category_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+      {{ field_error('category', errors.category) }}
+    </div>
+    <div class="mt-5" data-fm-field>
+      {{ rich_field(values.body, csrf_token(), fonts, sizes, image_accept, max_image_bytes, max_image_label,
+                    source_name='body', upload_endpoint='forum.api_upload', preview_endpoint='forum.api_preview',
+                    field_min=limits.thread_min, field_max=limits.thread_max, field_label='Isi topik',
+                    field_empty='Isi topik belum diisi. Jelaskan pertanyaan atau cerita Anda.',
+                    error_id='err-body', hint_id='hint-body', invalid=errors.body) }}
+      <div class="mt-1 flex items-start justify-between gap-3">
+        <p id="hint-body" class="text-sm text-muted">Minimal {{ limits.thread_min }} karakter. Anda dapat memformat teks dan menyisipkan gambar.</p>
+        <p class="fm-counter text-sm" data-counter-for="body" aria-hidden="true"></p>
+      </div>
+      {{ field_error('body', errors.body) }}
+    </div>
+    <div class="mt-6 flex flex-wrap gap-3">
+      <button type="submit" class="btn btn--primary" data-busy="Menyimpan&hellip;">Simpan perubahan</button>
+      <a href="{{ url_for('forum.thread', thread_id=thread.id) }}" class="btn btn-secondary">Batal</a>
+    </div>
+  </form>
+  {{ image_dialog(image_accept, max_image_label) }}
+{% endblock %}
