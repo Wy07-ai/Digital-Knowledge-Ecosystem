@@ -85,8 +85,11 @@ CREATE TABLE IF NOT EXISTS courses (
     CHECK (level IN ('pemula', 'menengah', 'lanjut')),
   thumbnail_url TEXT, instructor_name TEXT, est_hours REAL,
   is_published INTEGER NOT NULL DEFAULT 1,
-  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP ,
+  creator_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  publication_status TEXT NOT NULL DEFAULT 'approved'
+    CHECK (publication_status IN ('draft', 'pending', 'approved', 'rejected')),
+  rejection_reason TEXT);
 
 CREATE TABLE IF NOT EXISTS lessons (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -96,6 +99,7 @@ CREATE TABLE IF NOT EXISTS lessons (
     CHECK (content_type IN ('text', 'video')),
   content_body TEXT, video_url TEXT,
   duration_min INTEGER CHECK (duration_min IS NULL OR duration_min >= 0),
+  image_url TEXT,
   UNIQUE (course_id, order_no)
 );
 
@@ -290,6 +294,7 @@ CREATE INDEX IF NOT EXISTS idx_products_course         ON products(course_id);
 CREATE INDEX IF NOT EXISTS idx_orders_user             ON orders(user_id);
 CREATE INDEX IF NOT EXISTS idx_order_items_order       ON order_items(order_id);
 CREATE INDEX IF NOT EXISTS idx_courses_category        ON courses(category_id);
+CREATE INDEX IF NOT EXISTS idx_courses_creator_status  ON courses(creator_id, publication_status);
 CREATE INDEX IF NOT EXISTS idx_quiz_attempts_user_quiz ON quiz_attempts(user_id, quiz_id);
 CREATE INDEX IF NOT EXISTS idx_tutorials_category      ON tutorials(category_id);
 CREATE INDEX IF NOT EXISTS idx_articles_category       ON articles(category_id, published_at);
@@ -414,4 +419,4 @@ END;
 -- ===== VERSI SKEMA =====
 -- Harus sama dengan nomor migrasi terbaru di migrations/ (dijaga tests/test_migrations.py).
 -- schema.sql hanya dipakai untuk database KOSONG; database yang sudah ada dinaikkan lewat `python seed.py --migrate`.
-PRAGMA user_version = 6;
+PRAGMA user_version = 7;

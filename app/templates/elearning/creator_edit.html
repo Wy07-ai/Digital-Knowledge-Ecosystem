@@ -1,0 +1,128 @@
+{% extends "elearning/layout_elearning.html" %}
+{% block title %}{{ 'Edit kelas' if course else 'Buat kelas' }}{% endblock %}
+{% block module_content %}
+  <header class="mb-6">
+    <p class="text-sm font-semibold uppercase tracking-wide el-text">CMS E-Learning</p>
+    <h1 class="mt-1 text-3xl font-bold tracking-tight">{{ 'Edit kelas' if course else 'Buat kelas baru' }}</h1>
+    {% if course %}
+      <p class="mt-2"><span class="badge badge--accent">{{ status_labels[course.publication_status] }}</span></p>
+      {% if course.rejection_reason %}
+        <p class="mt-3 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-200">
+          <strong>Catatan admin:</strong> {{ course.rejection_reason }}
+        </p>
+      {% endif %}
+    {% else %}
+      <p class="mt-1 text-muted">Draft kelas tidak tampil untuk publik sebelum disetujui admin.</p>
+    {% endif %}
+  </header>
+
+  {% if errors.get('lessons') %}<p role="alert" class="mb-4 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-200">{{ errors.lessons }}</p>{% endif %}
+  <form method="post" enctype="multipart/form-data"
+        action="{{ url_for('elearning.creator_edit_course', course_id=course.id) if course else url_for('elearning.creator_new_course') }}"
+        class="rounded-xl border border-line bg-surface p-5 shadow-sm sm:p-6">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="course-title" class="block text-sm font-semibold">Judul kelas</label>
+    <input id="course-title" name="title" value="{{ values.title }}" maxlength="150" required
+           class="mt-1 w-full rounded-lg border border-line bg-page px-3 py-2">
+    {% if errors.get('title') %}<p class="mt-1 text-sm text-red-700">{{ errors.title }}</p>{% endif %}
+
+    <label for="course-description" class="mt-4 block text-sm font-semibold">Deskripsi</label>
+    <textarea id="course-description" name="description" rows="5" maxlength="10000" required
+              class="mt-1 w-full rounded-lg border border-line bg-page px-3 py-2">{{ values.description }}</textarea>
+    {% if errors.get('description') %}<p class="mt-1 text-sm text-red-700">{{ errors.description }}</p>{% endif %}
+
+    <div class="mt-4 grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="course-category" class="block text-sm font-semibold">Kategori</label>
+        <select id="course-category" name="category_id" required class="mt-1 w-full rounded-lg border border-line bg-page px-3 py-2">
+          <option value="">Pilih kategori</option>
+          {% for category in categories %}
+            <option value="{{ category.id }}" {% if values.category_id|string == category.id|string %}selected{% endif %}>{{ category.name }}</option>
+          {% endfor %}
+        </select>
+        {% if errors.get('category_id') %}<p class="mt-1 text-sm text-red-700">{{ errors.category_id }}</p>{% endif %}
+      </div>
+      <div>
+        <label for="course-level" class="block text-sm font-semibold">Tingkat</label>
+        <select id="course-level" name="level" class="mt-1 w-full rounded-lg border border-line bg-page px-3 py-2">
+          {% for key, label in levels %}<option value="{{ key }}" {% if values.level == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <label for="course-price" class="mt-4 block text-sm font-semibold">Harga (Rupiah, isi 0 untuk gratis)</label>
+    <input id="course-price" type="number" name="price" min="0" max="1000000000" step="1" value="{{ values.price }}" required
+           class="mt-1 w-full rounded-lg border border-line bg-page px-3 py-2">
+    {% if errors.get('price') %}<p class="mt-1 text-sm text-red-700">{{ errors.price }}</p>{% endif %}
+
+    <label for="course-thumbnail" class="mt-4 block text-sm font-semibold">Thumbnail kelas</label>
+    <input id="course-thumbnail" type="file" name="thumbnail" accept="image/png,image/jpeg,image/gif,image/webp"
+           class="mt-1 block w-full text-sm">
+    <p class="mt-1 text-xs text-muted">Opsional. Format PNG, JPG, GIF, atau WebP.</p>
+    {% if errors.get('thumbnail') %}<p class="mt-1 text-sm text-red-700">{{ errors.thumbnail }}</p>{% endif %}
+    {% if course and course.thumbnail_url %}<img src="{{ course.thumbnail_url }}" alt="Thumbnail saat ini" class="mt-3 max-h-40 rounded-lg">{% endif %}
+
+    <div class="mt-6 flex flex-wrap gap-2">
+      <button type="submit" name="action" value="save" class="btn btn-secondary">Simpan sebagai draft</button>
+      {% if course %}<button type="submit" name="action" value="submit" class="btn btn--primary">Ajukan persetujuan</button>{% endif %}
+      <a href="{{ url_for('elearning.creator_courses') }}" class="btn btn-secondary">Kembali</a>
+    </div>
+  </form>
+
+  {% if course %}
+    <section class="mt-8" aria-labelledby="lessons-heading">
+      <div class="mb-4 flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 id="lessons-heading" class="text-2xl font-bold">Materi pembelajaran ({{ lessons|length }})</h2>
+          <p class="mt-1 text-sm text-muted">Gunakan tombol naik/turun untuk mengatur urutan. Video belum perlu diunggah.</p>
+        </div>
+      </div>
+      <div class="grid gap-4">
+        {% for lesson in lessons %}
+          <article class="rounded-xl border border-line bg-surface p-4">
+            <form method="post" enctype="multipart/form-data" action="{{ url_for('elearning.creator_edit_lesson', course_id=course.id, lesson_id=lesson.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <div class="mb-3 flex items-center justify-between gap-3">
+                <h3 class="font-bold">Materi {{ lesson.order_no }}</h3>
+                <div class="flex gap-1">
+                  {% for direction, label in [('up', 'Naik'), ('down', 'Turun')] %}
+                    <button type="submit" formaction="{{ url_for('elearning.creator_move_lesson', course_id=course.id, lesson_id=lesson.id, direction=direction) }}"
+                            formmethod="post" class="btn btn-secondary">{{ label }}</button>
+                  {% endfor %}
+                </div>
+              </div>
+              <label class="block text-sm font-semibold">Judul materi</label>
+              <input name="title" value="{{ lesson.title }}" maxlength="150" required class="mt-1 w-full rounded-lg border border-line bg-page px-3 py-2">
+              <label class="mt-3 block text-sm font-semibold">Teks materi</label>
+              <textarea name="content_body" rows="5" maxlength="50000" class="mt-1 w-full rounded-lg border border-line bg-page px-3 py-2">{{ lesson.content_body or '' }}</textarea>
+              <label class="mt-3 block text-sm font-semibold">Durasi (menit)</label>
+              <input type="number" name="duration_min" min="0" max="10000" value="{{ lesson.duration_min or 0 }}" class="mt-1 w-32 rounded-lg border border-line bg-page px-3 py-2">
+              <label class="mt-3 block text-sm font-semibold">Gambar materi</label>
+              <input type="file" name="image" accept="image/png,image/jpeg,image/gif,image/webp" class="mt-1 block w-full text-sm">
+              {% if lesson.image_url %}
+                <img src="{{ lesson.image_url }}" alt="" class="mt-3 max-h-40 rounded-lg">
+                <label class="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" name="remove_image" value="1"> Hapus gambar saat ini</label>
+              {% endif %}
+              <button type="submit" class="btn btn-secondary mt-4">Simpan materi</button>
+            </form>
+          </article>
+        {% endfor %}
+      </div>
+
+      <form method="post" enctype="multipart/form-data" action="{{ url_for('elearning.creator_new_lesson', course_id=course.id) }}"
+            class="mt-5 rounded-xl border border-line bg-surface p-5 shadow-sm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <h3 class="text-lg font-bold">Tambah materi</h3>
+        <label class="mt-3 block text-sm font-semibold">Judul materi</label>
+        <input name="title" maxlength="150" required class="mt-1 w-full rounded-lg border border-line bg-page px-3 py-2">
+        <label class="mt-3 block text-sm font-semibold">Teks materi</label>
+        <textarea name="content_body" rows="5" maxlength="50000" class="mt-1 w-full rounded-lg border border-line bg-page px-3 py-2"></textarea>
+        <label class="mt-3 block text-sm font-semibold">Durasi (menit)</label>
+        <input type="number" name="duration_min" min="0" max="10000" value="0" class="mt-1 w-32 rounded-lg border border-line bg-page px-3 py-2">
+        <label class="mt-3 block text-sm font-semibold">Gambar materi</label>
+        <input type="file" name="image" accept="image/png,image/jpeg,image/gif,image/webp" class="mt-1 block w-full text-sm">
+        <button type="submit" class="btn btn--primary mt-4">Tambah materi</button>
+      </form>
+    </section>
+  {% endif %}
+{% endblock %}

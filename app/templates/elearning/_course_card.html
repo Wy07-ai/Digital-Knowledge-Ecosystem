@@ -3,7 +3,7 @@
 {% macro course_card(course, enrolled=False, prog=None, resume_url=None) -%}
 <article class="card card--lift flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-sm">
   <div class="el-cover">
-    {% if course.thumbnail_url and course.thumbnail_url.startswith('https://') %}
+    {% if course.thumbnail_url and (course.thumbnail_url.startswith('https://') or course.thumbnail_url.startswith('/konten/media/')) %}
       <img src="{{ course.thumbnail_url }}" alt="" loading="lazy">
     {% endif %}
     <span class="flex items-center gap-2 text-sm font-semibold">

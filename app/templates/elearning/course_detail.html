@@ -5,7 +5,7 @@
 {% block module_content %}
   <section class="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
     <div class="el-cover !aspect-auto min-h-[9rem] sm:min-h-[11rem]">
-      {% if course.thumbnail_url and course.thumbnail_url.startswith('https://') %}<img src="{{ course.thumbnail_url }}" alt="">{% endif %}
+      {% if course.thumbnail_url and (course.thumbnail_url.startswith('https://') or course.thumbnail_url.startswith('/konten/media/')) %}<img src="{{ course.thumbnail_url }}" alt="">{% endif %}
       <div>
         <span class="badge badge--accent !bg-white/20 !text-white">{{ course.level_label }}</span>
         <h1 class="mt-2 text-3xl font-bold leading-tight">{{ course.title }}</h1>

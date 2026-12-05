@@ -11,6 +11,7 @@ Aturan penting:
   * Ruang Belajar, API progres, dan kuis hanya untuk Member yang punya baris enrollments untuk kelas itu.
   * Kuis dinilai di server (quiz.grade). Halaman pengerjaan tidak pernah memuat kunci jawaban.
 """
+import os
 import re
 import sqlite3
 from urllib.parse import parse_qs, urlsplit
@@ -19,13 +20,16 @@ from flask import (abort, current_app, flash, g, jsonify, make_response, redirec
                    request, session, url_for)
 
 from ..db import get_db
+from ..editor import media
+from ..editor.media import UploadError
 from ..search import related_for
 from ..module_settings import MSG_SAVE_FAILED, get_setting, msg_saved, set_setting
 from ..messages import (
     MSG_ALREADY_ENROLLED, MSG_API_LOGIN_REQUIRED, MSG_DATA_INVALID, MSG_JSON_REQUIRED,
     MSG_NOT_ENROLLED, MSG_REQUEST_REJECTED,
 )
-from ..utils import CSRF_SESSION_KEY, MSG_CSRF, csrf_valid, log_activity, login_required, notify, now_iso
+from ..utils import (CSRF_SESSION_KEY, MSG_CSRF, admin_required, csrf_valid, log_activity,
+                     login_required, notify, now_iso, slugify)
 from . import bp, quiz as quizlib
 
 LEVELS = (("pemula", "Pemula"), ("menengah", "Menengah"), ("lanjut", "Lanjut"))
@@ -82,7 +86,7 @@ def _course_query(extra_select="", extra_join="", order_by=""):
              ORDER BY p.price ASC, p.id ASC LIMIT 1) AS product_slug
       FROM courses c
       LEFT JOIN categories cat ON cat.id = c.category_id{extra_join}
-     WHERE c.is_published = 1 {{where}}
+     WHERE c.is_published = 1 AND c.publication_status = 'approved' {{where}}
      {order_by}
     """
 
@@ -102,7 +106,7 @@ def get_course(course_id):
 
 def get_lessons(course_id):
     return get_db().execute(
-        "SELECT id, order_no, title, content_type, content_body, video_url, duration_min "
+        "SELECT id, order_no, title, content_type, content_body, video_url, duration_min, image_url "
         "FROM lessons WHERE course_id = ? ORDER BY order_no ASC, id ASC",
         (course_id,),
     ).fetchall()
@@ -562,7 +566,8 @@ def api_lesson_complete(lesson_id):
     user_id = g.user["id"]
     row = db.execute(
         "SELECT l.id, l.course_id, l.order_no, l.title FROM lessons l "
-        "JOIN courses c ON c.id = l.course_id WHERE l.id = ? AND c.is_published = 1",
+        "JOIN courses c ON c.id = l.course_id "
+        "WHERE l.id = ? AND c.is_published = 1 AND c.publication_status = 'approved'",
         (lesson_id,),
     ).fetchone()
     if row is None:
@@ -788,3 +793,463 @@ def settings():
         values=values, errors=errors, speeds=SPEED_CHOICES, speed_label=speed_label,
         goal_min=GOAL_MIN, goal_max=GOAL_MAX, goal_step=GOAL_STEP,
     )
+
+
+# --------------------------------------------------------------------------
+# CMS kelas kreator dan persetujuan admin
+# --------------------------------------------------------------------------
+PUBLICATION_LABELS = {
+    "draft": "Draft",
+    "pending": "Menunggu Persetujuan",
+    "approved": "Disetujui",
+    "rejected": "Ditolak",
+}
+MAX_COURSE_PRICE = 1_000_000_000
+
+
+def _creator_course_or_404(course_id):
+    row = get_db().execute(
+        "SELECT c.*, (SELECT p.price FROM products p WHERE p.course_id = c.id "
+        "ORDER BY p.id LIMIT 1) AS price FROM courses c WHERE c.id = ? AND c.creator_id = ?",
+        (course_id, g.user["id"]),
+    ).fetchone()
+    if row is None:
+        abort(404)
+    return dict(row)
+
+
+def _course_form_values(course=None):
+    return {
+        "title": course["title"] if course else "",
+        "description": course["description"] if course else "",
+        "category_id": str(course["category_id"] or "") if course else "",
+        "level": course["level"] if course else "pemula",
+        "price": str(course["price"] or 0) if course else "0",
+    }
+
+
+def _read_course_form():
+    values = {
+        "title": " ".join((request.form.get("title") or "").split()),
+        "description": (request.form.get("description") or "").strip(),
+        "category_id": (request.form.get("category_id") or "").strip(),
+        "level": (request.form.get("level") or "").strip(),
+        "price": (request.form.get("price") or "").strip(),
+    }
+    errors = {}
+    if not values["title"]:
+        errors["title"] = "Judul kelas wajib diisi."
+    elif len(values["title"]) > 150:
+        errors["title"] = "Judul maksimal 150 karakter."
+    if not values["description"]:
+        errors["description"] = "Deskripsi kelas wajib diisi."
+    elif len(values["description"]) > 10_000:
+        errors["description"] = "Deskripsi maksimal 10.000 karakter."
+    categories = get_db().execute(
+        "SELECT id FROM categories WHERE module_key = 'elearning'"
+    ).fetchall()
+    category_ids = {str(row["id"]) for row in categories}
+    if values["category_id"] not in category_ids:
+        errors["category_id"] = "Pilih kategori E-Learning yang tersedia."
+    if values["level"] not in LEVEL_LABEL:
+        errors["level"] = "Pilih tingkat kelas yang tersedia."
+    if (not values["price"].isdigit() or len(values["price"]) > 10
+            or int(values["price"] or 0) > MAX_COURSE_PRICE):
+        errors["price"] = f"Harga harus berupa angka antara 0 dan {MAX_COURSE_PRICE:,}."
+    else:
+        values["price"] = int(values["price"])
+    return values, errors
+
+
+def _cms_image_url(upload):
+    if upload is None or not upload.filename:
+        return None
+    data = media.read_limited(upload.stream, media.limits()["max_bytes"])
+    saved = media.save_image(get_db(), g.user["id"], upload.filename, data)
+    return url_for("editor.media_file", name=saved["name"])
+
+
+def _product_slug(title, course_id):
+    return f"{slugify(title, 55) or 'kelas'}-{course_id}"
+
+
+def _sync_course_product(db, course_id, values, thumbnail_url):
+    price = int(values["price"])
+    product = db.execute(
+        "SELECT id FROM products WHERE course_id = ? ORDER BY id LIMIT 1", (course_id,)
+    ).fetchone()
+    product_values = (
+        values["title"], _product_slug(values["title"], course_id), values["description"],
+        price, thumbnail_url, course_id,
+    )
+    if product:
+        db.execute(
+            "UPDATE products SET name = ?, slug = ?, description = ?, price = ?, image_url = ?, "
+            "is_active = 0 WHERE id = ?",
+            (*product_values[:-1], product["id"]),
+        )
+        db.execute("UPDATE products SET is_active = 0 WHERE course_id = ? AND id != ?",
+                   (course_id, product["id"]))
+    else:
+        db.execute(
+            "INSERT INTO products (course_id, name, slug, description, price, image_url, product_type, is_active) "
+            "VALUES (?, ?, ?, ?, ?, ?, 'course', 0)",
+            (course_id, *product_values[:5]),
+        )
+
+
+def _cms_render(course=None, values=None, errors=None, status=200):
+    db = get_db()
+    categories = db.execute(
+        "SELECT id, name FROM categories WHERE module_key = 'elearning' ORDER BY name COLLATE NOCASE"
+    ).fetchall()
+    lessons = get_lessons(course["id"]) if course else []
+    return render_template(
+        "elearning/creator_edit.html", page_title="Kelola Kelas",
+        course=course, values=values or _course_form_values(course), errors=errors or {},
+        categories=categories, levels=LEVELS, lessons=lessons,
+        status_labels=PUBLICATION_LABELS, format_rupiah=format_rupiah,
+    ), status
+
+
+@bp.route("/kreator/kelas")
+@login_required
+def creator_courses():
+    rows = get_db().execute(
+        "SELECT c.id, c.title, c.publication_status, c.rejection_reason, c.created_at, "
+        "(SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.id) AS lesson_count "
+        "FROM courses c WHERE c.creator_id = ? ORDER BY c.id DESC",
+        (g.user["id"],),
+    ).fetchall()
+    return render_template(
+        "elearning/creator_courses.html", page_title="Kelas Kreator", courses=rows,
+        status_labels=PUBLICATION_LABELS,
+    )
+
+
+@bp.route("/kreator/kelas/baru", methods=["GET", "POST"])
+@login_required
+def creator_new_course():
+    if request.method == "GET":
+        return _cms_render()
+    if not csrf_valid():
+        flash(MSG_CSRF, "error")
+        return redirect(url_for("elearning.creator_new_course"))
+    action = request.form.get("action", "save")
+    if action != "save":
+        abort(400)
+    values, errors = _read_course_form()
+    thumbnail_url = None
+    if not errors:
+        try:
+            thumbnail_url = _cms_image_url(request.files.get("thumbnail"))
+        except UploadError as exc:
+            errors["thumbnail"] = str(exc)
+    if errors:
+        return _cms_render(values=values, errors=errors, status=400)
+
+    db = get_db()
+    try:
+        cursor = db.execute(
+            "INSERT INTO courses (category_id, title, slug, description, level, thumbnail_url, "
+            "instructor_name, is_published, creator_id, publication_status) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, 'draft')",
+            (int(values["category_id"]), values["title"], f"draft-{g.user['id']}-{os.urandom(6).hex()}",
+             values["description"], values["level"], thumbnail_url, g.user["full_name"], g.user["id"]),
+        )
+        course_id = cursor.lastrowid
+        db.execute("UPDATE courses SET slug = ? WHERE id = ?",
+                   (_product_slug(values["title"], course_id), course_id))
+        _sync_course_product(db, course_id, values, thumbnail_url)
+        log_activity("elearning", "creator_course_create", f"Membuat kelas #{course_id}", commit=False)
+        db.commit()
+    except sqlite3.Error:
+        db.rollback()
+        current_app.logger.exception("Gagal membuat kelas untuk creator_id=%s", g.user["id"])
+        flash(MSG_SAVE_FAILED, "error")
+        return _cms_render(values=values, status=500)
+    flash("Draft kelas berhasil dibuat. Tambahkan materi sebelum mengajukan.", "success")
+    return redirect(url_for("elearning.creator_edit_course", course_id=course_id))
+
+
+@bp.route("/kreator/kelas/<int:course_id>/sunting", methods=["GET", "POST"])
+@login_required
+def creator_edit_course(course_id):
+    course = _creator_course_or_404(course_id)
+    if request.method == "GET":
+        return _cms_render(course=course)
+    if not csrf_valid():
+        flash(MSG_CSRF, "error")
+        return redirect(url_for("elearning.creator_edit_course", course_id=course_id))
+    action = request.form.get("action", "save")
+    if action not in ("save", "submit"):
+        abort(400)
+    values, errors = _read_course_form()
+    if action == "submit" and not get_lessons(course_id):
+        errors["lessons"] = "Tambahkan minimal satu materi sebelum mengajukan kelas."
+    thumbnail_url = course["thumbnail_url"]
+    if not errors:
+        try:
+            uploaded = _cms_image_url(request.files.get("thumbnail"))
+            if uploaded:
+                thumbnail_url = uploaded
+        except UploadError as exc:
+            errors["thumbnail"] = str(exc)
+    if errors:
+        return _cms_render(course=course, values=values, errors=errors, status=400)
+
+    db = get_db()
+    status = "pending" if action == "submit" else "draft"
+    try:
+        db.execute(
+            "UPDATE courses SET category_id = ?, title = ?, slug = ?, description = ?, level = ?, "
+            "thumbnail_url = ?, is_published = 0, publication_status = ? WHERE id = ? AND creator_id = ?",
+            (int(values["category_id"]), values["title"], _product_slug(values["title"], course_id),
+             values["description"], values["level"], thumbnail_url, status, course_id, g.user["id"]),
+        )
+        _sync_course_product(db, course_id, values, thumbnail_url)
+        if action == "submit":
+            db.execute("UPDATE courses SET rejection_reason = NULL WHERE id = ?", (course_id,))
+        log_activity("elearning", "creator_course_submit" if action == "submit" else "creator_course_edit",
+                     f"Kelas #{course_id} berstatus {status}", commit=False)
+        db.commit()
+    except sqlite3.Error:
+        db.rollback()
+        current_app.logger.exception("Gagal menyimpan kelas id=%s", course_id)
+        flash(MSG_SAVE_FAILED, "error")
+        return _cms_render(course=course, values=values, status=500)
+    flash("Kelas diajukan untuk persetujuan admin." if action == "submit" else "Draft kelas disimpan.", "success")
+    return redirect(url_for("elearning.creator_courses"))
+
+
+def _mark_course_draft(db, course_id):
+    db.execute(
+        "UPDATE courses SET publication_status = 'draft', is_published = 0 WHERE id = ?",
+        (course_id,),
+    )
+    db.execute("UPDATE products SET is_active = 0 WHERE course_id = ?", (course_id,))
+
+
+@bp.route("/kreator/kelas/<int:course_id>/materi/baru", methods=["POST"])
+@login_required
+def creator_new_lesson(course_id):
+    _creator_course_or_404(course_id)
+    if not csrf_valid():
+        flash(MSG_CSRF, "error")
+        return redirect(url_for("elearning.creator_edit_course", course_id=course_id))
+    title = " ".join((request.form.get("title") or "").split())
+    body = (request.form.get("content_body") or "").strip()
+    duration_raw = (request.form.get("duration_min") or "0").strip()
+    errors = []
+    if not title or len(title) > 150:
+        errors.append("Judul materi wajib diisi (maksimal 150 karakter).")
+    if len(body) > 50_000:
+        errors.append("Isi materi maksimal 50.000 karakter.")
+    if not duration_raw.isdigit() or len(duration_raw) > 5 or int(duration_raw) > 10_000:
+        errors.append("Durasi harus angka antara 0 dan 10.000 menit.")
+    if errors:
+        for error in errors:
+            flash(error, "error")
+        return redirect(url_for("elearning.creator_edit_course", course_id=course_id))
+    try:
+        image_url = _cms_image_url(request.files.get("image"))
+    except UploadError as exc:
+        flash(str(exc), "error")
+        return redirect(url_for("elearning.creator_edit_course", course_id=course_id))
+    db = get_db()
+    try:
+        order_no = db.execute(
+            "SELECT COALESCE(MAX(order_no), 0) + 1 FROM lessons WHERE course_id = ?", (course_id,)
+        ).fetchone()[0]
+        db.execute(
+            "INSERT INTO lessons (course_id, order_no, title, content_type, content_body, duration_min, image_url) "
+            "VALUES (?, ?, ?, 'text', ?, ?, ?)",
+            (course_id, order_no, title, body, int(duration_raw), image_url),
+        )
+        _mark_course_draft(db, course_id)
+        log_activity("elearning", "creator_lesson_create", f"Materi baru di kelas #{course_id}", commit=False)
+        db.commit()
+    except sqlite3.Error:
+        db.rollback()
+        current_app.logger.exception("Gagal membuat materi untuk kelas id=%s", course_id)
+        flash(MSG_SAVE_FAILED, "error")
+        return redirect(url_for("elearning.creator_edit_course", course_id=course_id))
+    flash("Materi ditambahkan.", "success")
+    return redirect(url_for("elearning.creator_edit_course", course_id=course_id))
+
+
+@bp.route("/kreator/kelas/<int:course_id>/materi/<int:lesson_id>/sunting", methods=["POST"])
+@login_required
+def creator_edit_lesson(course_id, lesson_id):
+    _creator_course_or_404(course_id)
+    db = get_db()
+    lesson = db.execute(
+        "SELECT * FROM lessons WHERE id = ? AND course_id = ?", (lesson_id, course_id)
+    ).fetchone()
+    if lesson is None:
+        abort(404)
+    if not csrf_valid():
+        flash(MSG_CSRF, "error")
+        return redirect(url_for("elearning.creator_edit_course", course_id=course_id))
+    title = " ".join((request.form.get("title") or "").split())
+    body = (request.form.get("content_body") or "").strip()
+    duration_raw = (request.form.get("duration_min") or "0").strip()
+    if (not title or len(title) > 150 or len(body) > 50_000 or not duration_raw.isdigit()
+            or len(duration_raw) > 5 or int(duration_raw) > 10_000):
+        flash("Periksa judul, isi, dan durasi materi.", "error")
+        return redirect(url_for("elearning.creator_edit_course", course_id=course_id))
+    image_url = None if request.form.get("remove_image") else lesson["image_url"]
+    try:
+        uploaded = _cms_image_url(request.files.get("image"))
+        if uploaded:
+            image_url = uploaded
+    except UploadError as exc:
+        flash(str(exc), "error")
+        return redirect(url_for("elearning.creator_edit_course", course_id=course_id))
+    try:
+        db.execute(
+            "UPDATE lessons SET title = ?, content_body = ?, duration_min = ?, image_url = ? "
+            "WHERE id = ? AND course_id = ?",
+            (title, body, int(duration_raw), image_url, lesson_id, course_id),
+        )
+        _mark_course_draft(db, course_id)
+        log_activity("elearning", "creator_lesson_edit", f"Mengubah materi #{lesson_id}", commit=False)
+        db.commit()
+    except sqlite3.Error:
+        db.rollback()
+        current_app.logger.exception("Gagal menyimpan materi id=%s", lesson_id)
+        flash(MSG_SAVE_FAILED, "error")
+        return redirect(url_for("elearning.creator_edit_course", course_id=course_id))
+    flash("Materi diperbarui.", "success")
+    return redirect(url_for("elearning.creator_edit_course", course_id=course_id))
+
+
+@bp.route("/kreator/kelas/<int:course_id>/materi/<int:lesson_id>/geser/<direction>", methods=["POST"])
+@login_required
+def creator_move_lesson(course_id, lesson_id, direction):
+    _creator_course_or_404(course_id)
+    if direction not in ("up", "down"):
+        abort(404)
+    if not csrf_valid():
+        flash(MSG_CSRF, "error")
+        return redirect(url_for("elearning.creator_edit_course", course_id=course_id))
+    db = get_db()
+    ordered = db.execute(
+        "SELECT id, order_no FROM lessons WHERE course_id = ? ORDER BY order_no, id", (course_id,)
+    ).fetchall()
+    positions = [index for index, row in enumerate(ordered) if row["id"] == lesson_id]
+    if not positions:
+        abort(404)
+    current = positions[0]
+    target = current - 1 if direction == "up" else current + 1
+    if 0 <= target < len(ordered):
+        try:
+            first, second = ordered[current], ordered[target]
+            temporary = max(row["order_no"] for row in ordered) + 1
+            db.execute("UPDATE lessons SET order_no = ? WHERE id = ?", (temporary, first["id"]))
+            db.execute("UPDATE lessons SET order_no = ? WHERE id = ?", (first["order_no"], second["id"]))
+            db.execute("UPDATE lessons SET order_no = ? WHERE id = ?", (second["order_no"], first["id"]))
+            _mark_course_draft(db, course_id)
+            log_activity("elearning", "creator_lesson_reorder",
+                         f"Mengurutkan materi #{lesson_id} di kelas #{course_id}", commit=False)
+            db.commit()
+        except sqlite3.Error:
+            db.rollback()
+            current_app.logger.exception("Gagal mengurutkan materi kelas id=%s", course_id)
+            flash(MSG_SAVE_FAILED, "error")
+    return redirect(url_for("elearning.creator_edit_course", course_id=course_id))
+
+
+@bp.route("/admin/persetujuan")
+@admin_required
+def admin_course_reviews():
+    db = get_db()
+    rows = db.execute(
+        "SELECT c.id, c.title, c.description, c.level, c.thumbnail_url, c.created_at, cat.name AS category_name, "
+        "u.full_name AS creator_name, "
+        "(SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.id) AS lesson_count, "
+        "(SELECT MIN(p.price) FROM products p WHERE p.course_id = c.id) AS price "
+        "FROM courses c LEFT JOIN users u ON u.id = c.creator_id "
+        "LEFT JOIN categories cat ON cat.id = c.category_id "
+        "WHERE c.publication_status = 'pending' ORDER BY c.id ASC"
+    ).fetchall()
+    course_ids = [row["id"] for row in rows]
+    lessons_by_course = {course_id: [] for course_id in course_ids}
+    if course_ids:
+        marks = ",".join("?" for _ in course_ids)
+        lessons = db.execute(
+            f"SELECT course_id, order_no, title, content_body, image_url FROM lessons "
+            f"WHERE course_id IN ({marks}) ORDER BY course_id, order_no, id",
+            course_ids,
+        ).fetchall()
+        for lesson in lessons:
+            lessons_by_course[lesson["course_id"]].append(lesson)
+    review_courses = []
+    for row in rows:
+        course = dict(row)
+        course["lessons"] = lessons_by_course[course["id"]]
+        review_courses.append(course)
+    return render_template(
+        "elearning/admin_reviews.html", page_title="Persetujuan Kelas", courses=review_courses,
+        format_rupiah=format_rupiah,
+    )
+
+
+@bp.route("/admin/persetujuan/<int:course_id>", methods=["POST"])
+@admin_required
+def admin_review_course(course_id):
+    db = get_db()
+    course = db.execute(
+        "SELECT id, title, creator_id, publication_status FROM courses WHERE id = ?", (course_id,)
+    ).fetchone()
+    if course is None:
+        abort(404)
+    if not csrf_valid():
+        flash(MSG_CSRF, "error")
+        return redirect(url_for("elearning.admin_course_reviews"))
+    action = request.form.get("action")
+    reason = " ".join((request.form.get("rejection_reason") or "").split())[:500]
+    if course["publication_status"] != "pending" or action not in ("approve", "reject"):
+        abort(400)
+    if action == "reject" and not reason:
+        flash("Alasan penolakan wajib diisi agar kreator dapat memperbaiki kelas.", "error")
+        return redirect(url_for("elearning.admin_course_reviews"))
+    if action == "approve" and not get_lessons(course_id):
+        flash("Kelas harus memiliki minimal satu materi sebelum disetujui.", "error")
+        return redirect(url_for("elearning.admin_course_reviews"))
+    try:
+        if action == "approve":
+            db.execute(
+                "UPDATE courses SET publication_status = 'approved', is_published = 1, rejection_reason = NULL "
+                "WHERE id = ?",
+                (course_id,),
+            )
+            db.execute(
+                "UPDATE products SET is_active = CASE WHEN price > 0 THEN 1 ELSE 0 END WHERE course_id = ?",
+                (course_id,),
+            )
+            message = "Kelas disetujui dan dipublikasikan."
+        else:
+            db.execute(
+                "UPDATE courses SET publication_status = 'rejected', is_published = 0, rejection_reason = ? "
+                "WHERE id = ?",
+                (reason, course_id),
+            )
+            db.execute("UPDATE products SET is_active = 0 WHERE course_id = ?", (course_id,))
+            message = "Kelas ditolak. Kreator dapat memperbaiki lalu mengajukan ulang."
+        log_activity("elearning", "admin_course_" + action, f"Kelas #{course_id}: {reason or 'disetujui'}",
+                     commit=False)
+        if course["creator_id"] is not None:
+            notify(
+                course["creator_id"], "Status pengajuan kelas diperbarui",
+                f"{course['title']}: {message}" + (f" Alasan: {reason}" if reason else ""),
+                link=url_for("elearning.creator_courses"), module="elearning", commit=False,
+            )
+        db.commit()
+    except sqlite3.Error:
+        db.rollback()
+        current_app.logger.exception("Gagal meninjau kelas id=%s", course_id)
+        flash(MSG_SAVE_FAILED, "error")
+        return redirect(url_for("elearning.admin_course_reviews"))
+    flash(message, "success")
+    return redirect(url_for("elearning.admin_course_reviews"))
