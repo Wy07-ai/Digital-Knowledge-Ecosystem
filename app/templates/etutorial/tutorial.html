@@ -2,8 +2,7 @@
 {% from "_components/_icons.html" import icon %}
 {% from "_components/empty_state.html" import empty_state %}
 {% from "_components/related_content.html" import related_content %}
-{# Halaman tutorial satu kolom. SEMUA teks dari database (judul, isi, kode, bahasa) dicetak dengan
-   {{ ... }} sehingga di-escape otomatis oleh Jinja. Jangan pernah menonaktifkan escape di halaman ini. #}
+{# Judul dan kode di-escape oleh Jinja; isi langkah dirender setelah dibersihkan sanitizer editor. #}
 {% block title %}{{ tutorial.title }}{% if step %} · Langkah {{ current }}{% endif %}{% endblock %}
 {% block main_class %}max-w-3xl{% endblock %}
 {% block scripts_extra %}
@@ -24,6 +23,10 @@
     </div>
     <h1 class="et-title mt-3 font-bold tracking-tight">{{ tutorial.title }}</h1>
     {% if tutorial.summary %}<p class="et-lead mt-2 text-muted">{{ tutorial.summary }}</p>{% endif %}
+    {% if tutorial.cover_url %}
+      <img class="mt-4 aspect-video w-full rounded-xl object-cover" src="{{ tutorial.cover_url }}"
+           alt="Thumbnail tutorial: {{ tutorial.title }}" loading="lazy" decoding="async">
+    {% endif %}
 
     <div class="mt-4 flex flex-wrap items-center gap-3">
       {% if current_user %}
@@ -76,9 +79,7 @@
       <p class="et-step-label font-semibold et-text">Langkah {{ current }}</p>
       <h2 id="langkah-judul" class="et-step-title mt-1 font-bold leading-snug">{{ step.title }}</h2>
 
-      <div class="et-body mt-3">
-        {% for para in step.paragraphs %}<p>{{ para }}</p>{% endfor %}
-      </div>
+      <div class="et-body ce-content mt-3">{{ content_html(step.body) }}</div>
 
       {% if step.code_snippet %}
         <figure class="et-code mt-5">

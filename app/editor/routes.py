@@ -21,6 +21,7 @@ Aturan keamanan:
   * Semua SQL memakai parameter (?). Nama berkas gambar hanya dari regex ketat, tidak dari input bebas.
 """
 import hmac
+import re
 import sqlite3
 
 from flask import (abort, current_app, flash, g, jsonify, make_response, redirect, render_template, request,
@@ -56,6 +57,9 @@ MSG_CONFLICT = ("Konten ini sudah diubah di tab atau perangkat lain setelah Anda
 @bp.app_template_global("content_html")
 def content_html(html):
     """Isi konten untuk template: dibersihkan ulang lalu ditandai aman (tanpa |safe di template)."""
+    if isinstance(html, str) and not re.search(r"</?[A-Za-z][^>]*>", html):
+        paragraphs = [part.strip() for part in re.split(r"\n\s*\n", html.strip()) if part.strip()]
+        html = "".join(f"<p>{part}</p>" for part in paragraphs)
     return render_safe(html)
 
 

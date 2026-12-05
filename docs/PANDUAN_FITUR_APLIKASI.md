@@ -171,10 +171,11 @@ Uji: `python -m unittest tests.test_quiz`; panduan manual: [`UJI_MANUAL_KUIS.md`
 - **Halaman tutorial** (`/etutorial/tutorial/<slug>/langkah/<n>`): satu kolom, satu langkah per halaman, stepper Step 1..n dengan tombol Sebelumnya/Berikutnya, bar posisi, dan titik indikator.
 - **Blok kode + Salin** (`static/js/copy.js`): toast "Kode disalin"; memakai Clipboard API dan cadangan `execCommand` untuk http:// non-aman.
 - **Bookmark** (UC-ET-04, Member): POST `/etutorial/tutorial/<slug>/simpan` (CSRF, idempoten, dicatat di activity_logs) dan halaman **Tersimpan** (`/etutorial/tersimpan`).
+- **CMS kreator** (`/etutorial/kreator/tutorial`): admin atau Member berizin Editor Konten dapat membuat dan mengedit tutorial miliknya, mengunggah thumbnail, menambah/mengedit langkah memakai Editor Konten Terpadu, serta mengurutkan langkah dengan kontrol Naik/Turun. Draf dapat diajukan ke `/etutorial/admin/tutorial`; admin menyetujui atau menolak dengan alasan. Perubahan tutorial terbit mengembalikannya ke draf. Tutorial yang belum disetujui tersembunyi dari daftar, detail, bookmark, dan pencarian.
 - **Ukuran font** Kecil/Sedang/Besar (14/16/20 px): Member di `module_settings` (`etutorial` / `font_size` = `sm|md|lg`), Guest di cookie `dke_et_font`. Besar punya aturan khusus ponsel (layar sempit dan Mobile View): tombol bawah ditumpuk, kode dibungkus baris, target sentuh >= 48 px.
-- **Keamanan**: semua teks dan kode dari database dicetak lewat autoescape Jinja (tanpa `|safe`/`Markup`); tes memindai template agar tetap begitu.
+- **Keamanan**: judul dan ringkasan lewat autoescape Jinja; isi langkah dibersihkan dengan sanitizer allowlist Editor Konten Terpadu dan gambar hanya dari penyimpanan media DKE.
 
-Uji: `python -m unittest tests.test_etutorial`; panduan manual: [`UJI_MANUAL_ETUTORIAL.md`](UJI_MANUAL_ETUTORIAL.md).
+Uji: `python -m unittest tests.test_etutorial tests.test_content_cms_tutorial_portal`; panduan manual: [`UJI_MANUAL_ETUTORIAL.md`](UJI_MANUAL_ETUTORIAL.md) dan [`UJI_MANUAL_CMS_TUTORIAL_PORTAL.md`](UJI_MANUAL_CMS_TUTORIAL_PORTAL.md).
 
 ## Portal (aksen rose `#E11D48`)
 
@@ -183,12 +184,13 @@ Uji: `python -m unittest tests.test_etutorial`; panduan manual: [`UJI_MANUAL_ETU
 - **Paginasi** (`?halaman=<n>`, 6 kartu per halaman). Artikel featured hanya tampil di halaman 1 dan tidak pernah muncul dobel di kartu. Nomor halaman di luar rentang dijepit.
 - **Empty state**: kategori tanpa artikel ("Belum ada artikel di kategori ...") dan Portal yang sama sekali kosong. Seed sengaja membuat kategori *Kesehatan Digital* tanpa artikel untuk demo.
 - **Detail artikel** (`/portal/artikel/<slug>`): waktu baca (kolom `read_minutes`, bila kosong diperkirakan dari panjang teks), penulis (bila kosong "Redaksi DKE"), tanggal (WIB), jumlah views, dan hingga 3 **artikel terkait** dari kategori yang sama.
+- **CMS kreator** (`/portal/kreator/artikel`): admin atau Member berizin Editor Konten dapat membuat dan mengedit artikelnya, menyunting judul/ringkasan/kategori, mengunggah thumbnail, serta menulis isi dan menyisipkan gambar lewat Editor Konten Terpadu. Draf diajukan ke `/portal/admin/artikel`; admin menyetujui atau menolak dengan alasan. Artikel yang belum disetujui tidak tampil di Portal, detail publik, kategori, atau pencarian.
 - **Views**: bertambah lewat `UPDATE articles SET views = views + 1` (atomik). Bawaan: satu kali per sesi peramban untuk tiap artikel supaya muat ulang tidak menggelembungkan angka; HEAD dan 404 tidak dihitung. Untuk menghitung tiap kunjungan, set `COUNT_ONCE_PER_SESSION = False` di `app/portal/routes.py`.
 - **Preferensi kategori** (`/portal/pengaturan`, Member): disimpan di `module_settings` (`portal` / `preferred_categories` = slug dipisah koma). Pengaruhnya pada beranda tanpa filter: artikel featured dari kategori favorit dipilih lebih dulu, kartu kategori favorit tampil lebih dulu (lalu terbaru), dan chip favorit diberi bintang + teks "(favorit)". Preferensi hanya **mengurutkan**, tidak ada artikel yang disembunyikan. Guest diarahkan ke login (UC-PT-04 khusus Member).
 - **Gambar**: semua `<img>` memakai `loading="lazy"`, `decoding="async"`, `width`/`height` (cegah layout bergeser), dan teks `alt` ("Sampul artikel: <judul>"). Sampul lokal ada di `static/img/portal/` (SVG ringan, satu per artikel + `default.svg`); `cover_url` boleh berisi jalur relatif static atau URL http(s), nilai lain (mis. `javascript:`) diganti sampul bawaan. `static/js/portal.js` mengganti gambar yang gagal dimuat dengan sampul bawaan.
-- **Keamanan**: semua teks dari database lewat autoescape Jinja (tanpa `|safe`/`Markup`; tes memindai template).
+- **Keamanan**: metadata artikel lewat autoescape Jinja; isi HTML dibersihkan saat disimpan dan ditampilkan dengan sanitizer allowlist Editor Konten Terpadu.
 
-Uji: `python -m unittest tests.test_portal`; panduan manual: [`UJI_MANUAL_PORTAL.md`](UJI_MANUAL_PORTAL.md).
+Uji: `python -m unittest tests.test_portal tests.test_content_cms_tutorial_portal`; panduan manual: [`UJI_MANUAL_PORTAL.md`](UJI_MANUAL_PORTAL.md) dan [`UJI_MANUAL_CMS_TUTORIAL_PORTAL.md`](UJI_MANUAL_CMS_TUTORIAL_PORTAL.md).
 
 ## Forum (aksen teal `#0D9488`)
 

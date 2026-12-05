@@ -18,9 +18,7 @@
 
     {{ cover(article, cover_size, 'mt-6 rounded-xl') }}
 
-    <div class="pt-body mt-6">
-      {% for p in article.paragraphs %}<p>{{ p }}</p>{% endfor %}
-    </div>
+    <div class="pt-body ce-content mt-6">{{ content_html(article.body) }}</div>
   </article>
 
   {% if article.category_slug %}

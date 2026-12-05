@@ -1,0 +1,113 @@
+{% extends "etutorial/layout_etutorial.html" %}
+{% block title %}{{ 'Edit Tutorial' if tutorial else 'Tutorial Baru' }}{% endblock %}
+{% block module_content %}
+  <header class="mb-6">
+    <p class="text-sm font-semibold uppercase tracking-wide et-text">CMS E-Tutorial</p>
+    <h1 class="page-title mt-1 font-bold tracking-tight">{{ 'Edit Tutorial' if tutorial else 'Buat Tutorial' }}</h1>
+    {% if tutorial %}
+      <p class="mt-2"><span class="badge badge--muted">{{ status_labels[tutorial.publication_status] }}</span></p>
+    {% endif %}
+  </header>
+  {% if errors %}
+    <div class="mb-4 rounded-lg border border-line bg-surface p-4" role="alert">
+      <p class="font-semibold">Periksa kembali formulir:</p>
+      <ul class="mt-2 list-disc pl-5">{% for message in errors.values() %}<li>{{ message }}</li>{% endfor %}</ul>
+    </div>
+  {% endif %}
+  {% if tutorial and tutorial.rejection_reason %}
+    <p class="mb-4 rounded-lg border border-line bg-surface p-4 text-sm">
+      <strong>Alasan penolakan:</strong> {{ tutorial.rejection_reason }}
+    </p>
+  {% endif %}
+
+  <form method="post" enctype="multipart/form-data"
+        action="{{ url_for('etutorial.creator_edit_tutorial', tutorial_id=tutorial.id) if tutorial else url_for('etutorial.creator_new_tutorial') }}"
+        class="space-y-5 rounded-xl border border-line bg-surface p-5">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div class="sm:col-span-2">
+        <label class="mb-1 block text-sm font-semibold" for="tutorial-title">Judul</label>
+        <input id="tutorial-title" class="form-input w-full" name="title" maxlength="150" required value="{{ values.title }}">
+      </div>
+      <div class="sm:col-span-2">
+        <label class="mb-1 block text-sm font-semibold" for="tutorial-summary">Deskripsi / ringkasan</label>
+        <textarea id="tutorial-summary" class="form-input w-full" name="summary" rows="3" maxlength="500">{{ values.summary }}</textarea>
+      </div>
+      <div>
+        <label class="mb-1 block text-sm font-semibold" for="tutorial-category">Kategori</label>
+        <select id="tutorial-category" class="form-input w-full" name="category_id" required>
+          <option value="">Pilih kategori</option>
+          {% for category in categories %}
+            <option value="{{ category.id }}"{{ ' selected' if values.category_id == category.id|string }}>{{ category.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="mb-1 block text-sm font-semibold" for="tutorial-difficulty">Tingkat kesulitan</label>
+        <select id="tutorial-difficulty" class="form-input w-full" name="difficulty" required>
+          {% for key, label in difficulties %}
+            <option value="{{ key }}"{{ ' selected' if values.difficulty == key }}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="mb-1 block text-sm font-semibold" for="tutorial-duration">Perkiraan waktu (menit)</label>
+        <input id="tutorial-duration" class="form-input w-full" type="number" min="1" max="999" name="est_minutes" value="{{ values.est_minutes }}">
+      </div>
+      <div>
+        <label class="mb-1 block text-sm font-semibold" for="tutorial-thumbnail">Thumbnail</label>
+        <input id="tutorial-thumbnail" class="form-input w-full" type="file" name="thumbnail" accept="{{ image_accept }}">
+        <p class="mt-1 text-xs text-muted">PNG, JPG, GIF, atau WebP, maksimal {{ max_image_label }}.</p>
+      </div>
+    </div>
+    {% if current_cover_url %}
+      <div class="flex items-center gap-3">
+        <img src="{{ current_cover_url }}" alt="Thumbnail tutorial saat ini" class="h-20 w-32 rounded-lg object-cover">
+        <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="remove_thumbnail" value="1"> Hapus thumbnail</label>
+      </div>
+    {% endif %}
+    <div class="flex flex-wrap gap-2">
+      <button class="btn btn-secondary" name="action" value="save">Simpan draf</button>
+      {% if tutorial and steps %}
+        <button class="btn btn--primary" name="action" value="submit">Ajukan persetujuan</button>
+      {% endif %}
+      <a class="btn btn-secondary" href="{{ url_for('etutorial.creator_tutorials') }}">Kembali</a>
+    </div>
+  </form>
+
+  {% if tutorial %}
+    <section class="mt-8" aria-labelledby="tutorial-steps-title">
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 id="tutorial-steps-title" class="text-xl font-bold">Langkah tutorial</h2>
+          <p class="text-sm text-muted">Urutan di sini sama dengan urutan baca publik.</p>
+        </div>
+        <a class="btn btn--primary" href="{{ url_for('etutorial.creator_new_step', tutorial_id=tutorial.id) }}">Tambah langkah</a>
+      </div>
+      {% if steps %}
+        <ol class="space-y-3">
+          {% for step in steps %}
+            <li class="rounded-xl border border-line bg-surface p-4">
+              {% set step_index = loop.index %}
+              {% set step_count = steps|length %}
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div><p class="text-sm text-muted">Langkah {{ loop.index }}</p><h3 class="font-semibold">{{ step.title }}</h3></div>
+                <div class="flex flex-wrap gap-2">
+                  <a class="btn btn-secondary" href="{{ url_for('etutorial.creator_edit_step', tutorial_id=tutorial.id, step_id=step.id) }}">Edit</a>
+                  {% for direction, label in [('naik', 'Naik'), ('turun', 'Turun')] %}
+                    <form method="post" action="{{ url_for('etutorial.creator_move_step', tutorial_id=tutorial.id, step_id=step.id, direction=direction) }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button class="btn btn-secondary" type="submit" {% if (direction == 'naik' and step_index == 1) or (direction == 'turun' and step_index == step_count) %}disabled{% endif %}>{{ label }}</button>
+                    </form>
+                  {% endfor %}
+                </div>
+              </div>
+            </li>
+          {% endfor %}
+        </ol>
+      {% else %}
+        <p class="rounded-lg border border-line bg-surface p-4 text-muted">Belum ada langkah. Tambahkan minimal satu sebelum pengajuan.</p>
+      {% endif %}
+    </section>
+  {% endif %}
+{% endblock %}

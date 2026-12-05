@@ -1318,8 +1318,8 @@ def _search_index_matches(conn):
                                "AND (p.product_type != 'course' OR p.course_id IS NULL OR EXISTS "
                                "(SELECT 1 FROM courses c WHERE c.id = p.course_id "
                                "AND c.is_published = 1 AND c.publication_status = 'approved'))"),
-        "tutorial": scalar(conn, "SELECT COUNT(*) FROM tutorials"),
-        "artikel": scalar(conn, "SELECT COUNT(*) FROM articles"),
+        "tutorial": scalar(conn, "SELECT COUNT(*) FROM tutorials WHERE publication_status = 'approved'"),
+        "artikel": scalar(conn, "SELECT COUNT(*) FROM articles WHERE publication_status = 'approved'"),
         "topik": scalar(conn, "SELECT COUNT(*) FROM threads"),
     }
     actual = dict(conn.execute("SELECT kind, COUNT(*) FROM search_index GROUP BY kind"))

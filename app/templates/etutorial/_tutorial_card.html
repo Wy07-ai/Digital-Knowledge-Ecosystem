@@ -2,6 +2,9 @@
 {% from "_components/_icons.html" import icon %}
 {% macro tutorial_card(t, saved=False, removable=False, next_url=None) -%}
 <article class="card card--accent card--lift flex flex-col rounded-xl border border-line bg-surface p-4 shadow-sm">
+  {% if t.cover_url %}
+    <img src="{{ t.cover_url }}" alt="Sampul tutorial: {{ t.title }}" class="mb-3 aspect-video w-full rounded-lg object-cover" loading="lazy" decoding="async">
+  {% endif %}
   <div class="flex flex-wrap items-center gap-2">
     {% if t.category_name %}<span class="badge badge--accent">{{ t.category_name }}</span>{% endif %}
     <span class="badge badge--outline">{{ t.difficulty_label }}</span>

@@ -1,0 +1,71 @@
+{% extends "portal/layout_portal.html" %}
+{% from "editor/_cms_rich_field.html" import rich_field, image_dialog %}
+{% block title %}{{ 'Edit Artikel' if article else 'Artikel Baru' }}{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ url_for('static', filename='css/editor.css') }}">{% endblock %}
+{% block scripts_extra %}
+  <script defer src="{{ url_for('static', filename='js/portal.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='js/editor.js') }}"></script>
+{% endblock %}
+{% block module_content %}
+  <header class="mb-5">
+    <p class="text-sm font-semibold uppercase tracking-wide pt-text">CMS Portal</p>
+    <h1 class="page-title mt-1 font-bold tracking-tight">{{ 'Edit Artikel' if article else 'Buat Artikel' }}</h1>
+    {% if article %}<p class="mt-2"><span class="badge badge--muted">{{ status_labels[article.publication_status] }}</span></p>{% endif %}
+  </header>
+  {% if errors %}
+    <div class="mb-4 rounded-lg border border-line bg-surface p-4" role="alert">
+      <p class="font-semibold">Periksa kembali formulir:</p>
+      <ul class="mt-2 list-disc pl-5">{% for message in errors.values() %}<li>{{ message }}</li>{% endfor %}</ul>
+    </div>
+  {% endif %}
+  {% if article and article.rejection_reason %}
+    <p class="mb-4 rounded-lg border border-line bg-surface p-4 text-sm">
+      <strong>Alasan penolakan:</strong> {{ article.rejection_reason }}
+    </p>
+  {% endif %}
+
+  <form id="ce-form" method="post" enctype="multipart/form-data"
+        action="{{ url_for('portal.creator_edit_article', article_id=article.id) if article else url_for('portal.creator_new_article') }}"
+        class="space-y-5">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div class="sm:col-span-2 ce-field">
+        <label class="ce-label" for="ce-title">Judul artikel</label>
+        <input id="ce-title" class="ce-input w-full" name="title" maxlength="150" required value="{{ values.title }}">
+      </div>
+      <div class="sm:col-span-2 ce-field">
+        <label class="ce-label" for="article-excerpt">Ringkasan</label>
+        <textarea id="article-excerpt" class="ce-input w-full" name="excerpt" rows="3" maxlength="500" required>{{ values.excerpt }}</textarea>
+      </div>
+      <div class="ce-field">
+        <label class="ce-label" for="article-category">Kategori</label>
+        <select id="article-category" class="ce-input w-full" name="category_id" required>
+          <option value="">Pilih kategori</option>
+          {% for category in categories %}
+            <option value="{{ category.id }}"{{ ' selected' if values.category_id == category.id|string }}>{{ category.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="ce-field">
+        <label class="ce-label" for="article-thumbnail">Thumbnail</label>
+        <input id="article-thumbnail" class="ce-input w-full" type="file" name="thumbnail" accept="{{ image_accept }}">
+        <p class="ce-help">PNG, JPG, GIF, atau WebP, maksimal {{ max_image_label }}.</p>
+      </div>
+    </div>
+    {% if current_cover_url %}
+      <div class="flex items-center gap-3">
+        <img src="{{ current_cover_url }}" alt="Thumbnail artikel saat ini" class="h-20 w-32 rounded-lg object-cover">
+        {% if article and article.cover_url %}
+          <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="remove_thumbnail" value="1"> Hapus thumbnail</label>
+        {% endif %}
+      </div>
+    {% endif %}
+    {{ rich_field(values.body, csrf_token(), fonts, sizes, image_accept, max_image_bytes, max_image_label) }}
+    <div class="flex flex-wrap gap-2">
+      <button class="btn btn-secondary" name="action" value="save">Simpan draf</button>
+      <button class="btn btn--primary" name="action" value="submit">Ajukan persetujuan</button>
+      <a class="btn btn-secondary" href="{{ url_for('portal.creator_articles') }}">Kembali</a>
+    </div>
+  </form>
+  {{ image_dialog(image_accept, max_image_label) }}
+{% endblock %}
