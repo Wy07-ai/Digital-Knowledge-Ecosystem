@@ -144,6 +144,10 @@ node("ecommerce.checkout", "Pembayaran", parent="ecommerce.cart")
 node("ecommerce.orders", "Pesanan Saya", parent="ecommerce.index")
 node("ecommerce.order_detail", lambda args: args["order_code"], parent="ecommerce.orders")
 node("ecommerce.settings", "Pengaturan", parent="ecommerce.index")
+node("ecommerce.product_mine", "Kelola Produk", parent="ecommerce.index")
+node("ecommerce.product_new", "Produk Baru", parent="ecommerce.product_mine")
+node("ecommerce.product_edit", "Edit Produk", parent="ecommerce.product_mine")
+node("ecommerce.product_reviews", "Persetujuan Produk", parent="ecommerce.index")
 
 # E-Learning: E-Learning > <judul kelas> > Materi N: <judul materi>
 #             E-Learning > <judul kelas> > Kuis > Hasil Kuis

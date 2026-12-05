@@ -9,6 +9,16 @@
          {% if request.endpoint in ('ecommerce.orders', 'ecommerce.order_detail') %}aria-current="page"{% endif %}>Pesanan Saya</a>
       <a href="{{ url_for('ecommerce.settings') }}" class="ecommerce-nav-link {% if request.endpoint == 'ecommerce.settings' %}is-active{% endif %}"
          {% if request.endpoint == 'ecommerce.settings' %}aria-current="page"{% endif %}>Pengaturan</a>
+      {% if current_user.role == 'admin' or current_user.can_edit_content %}
+        <a href="{{ url_for('ecommerce.product_mine') }}"
+           class="ecommerce-nav-link {% if request.endpoint in ('ecommerce.product_mine', 'ecommerce.product_new', 'ecommerce.product_edit') %}is-active{% endif %}"
+           {% if request.endpoint in ('ecommerce.product_mine', 'ecommerce.product_new', 'ecommerce.product_edit') %}aria-current="page"{% endif %}>Kelola Produk</a>
+      {% endif %}
+      {% if current_user.role == 'admin' %}
+        <a href="{{ url_for('ecommerce.product_reviews') }}"
+           class="ecommerce-nav-link {% if request.endpoint == 'ecommerce.product_reviews' %}is-active{% endif %}"
+           {% if request.endpoint == 'ecommerce.product_reviews' %}aria-current="page"{% endif %}>Persetujuan</a>
+      {% endif %}
     {% endif %}
   </nav>
   {% block module_content %}{% endblock %}

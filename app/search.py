@@ -21,8 +21,9 @@ di akhir kueri dianggap awalan ("pyth" menemukan "Python"), kata lain harus utuh
 
 Hak akses dan visibilitas (satu tempat: `INDEXED_KINDS`, dan trigger di schema.sql yang harus sejalan):
 
-  * Kelas hanya `is_published = 1`, produk hanya `is_active = 1`. Tutorial, artikel, dan topik tidak punya kolom
-    status, jadi semuanya publik. Aturan ini dipakai DUA kali: trigger hanya mengindeks baris yang boleh tampil,
+  * Kelas harus terbit; produk harus aktif dan disetujui serta, bila bertipe kursus, kelasnya juga harus terbit
+    dan disetujui. Tutorial, artikel, dan topik tidak punya kolom status, jadi semuanya publik.
+    Aturan ini dipakai DUA kali: trigger hanya mengindeks baris yang boleh tampil,
     dan setiap kueri menggabungkan kembali ke tabel aslinya dengan penyaring yang sama (tidak percaya indeks begitu saja,
     mis. bila baris diubah lewat jalur lain).
   * Yang diindeks hanya judul + deskripsi/ringkasan/kutipan (topik: judul + isi). Isi pelajaran, soal kuis dan kunci
@@ -159,9 +160,13 @@ def search_courses(db, q, limit):
 
 
 def search_products(db, q, limit):
-    """E-Commerce: nama dan deskripsi produk yang aktif."""
+    """E-Commerce: nama dan deskripsi produk aktif yang sudah disetujui."""
     return _search(db, table="products", id_col="id", title_col="name", text_col="description",
-                   where="is_active = 1", order_by="created_at DESC, id DESC", q=q, limit=limit,
+                   where=("is_active = 1 AND publication_status = 'approved' AND "
+                          "(product_type != 'course' OR course_id IS NULL OR EXISTS "
+                          "(SELECT 1 FROM courses c WHERE c.id = products.course_id "
+                          "AND c.is_published = 1 AND c.publication_status = 'approved'))"),
+                   order_by="created_at DESC, id DESC", q=q, limit=limit,
                    extra_cols=", slug")
 
 
@@ -216,7 +221,11 @@ def _url(kind, row):
 INDEXED_KINDS = {
     "kelas":    {"code": 1, "table": "courses",   "title": "title", "text": "description", "visible": "t.is_published = 1",
                  "slug": False, "order": "t.created_at DESC, t.id DESC"},
-    "produk":   {"code": 2, "table": "products",  "title": "name",  "text": "description", "visible": "t.is_active = 1",
+    "produk":   {"code": 2, "table": "products",  "title": "name",  "text": "description",
+                 "visible": ("t.is_active = 1 AND t.publication_status = 'approved' AND "
+                             "(t.product_type != 'course' OR t.course_id IS NULL OR EXISTS "
+                             "(SELECT 1 FROM courses c WHERE c.id = t.course_id "
+                             "AND c.is_published = 1 AND c.publication_status = 'approved'))"),
                  "slug": True,  "order": "t.created_at DESC, t.id DESC"},
     "tutorial": {"code": 3, "table": "tutorials", "title": "title", "text": "summary",     "visible": "1 = 1",
                  "slug": True,  "order": "t.created_at DESC, t.id DESC"},

@@ -885,16 +885,19 @@ def _sync_course_product(db, course_id, values, thumbnail_url):
     if product:
         db.execute(
             "UPDATE products SET name = ?, slug = ?, description = ?, price = ?, image_url = ?, "
-            "is_active = 0 WHERE id = ?",
-            (*product_values[:-1], product["id"]),
+            "creator_id = (SELECT creator_id FROM courses WHERE id = ?), "
+            "publication_status = 'draft', is_active = 0 WHERE id = ?",
+            (*product_values[:-1], course_id, product["id"]),
         )
-        db.execute("UPDATE products SET is_active = 0 WHERE course_id = ? AND id != ?",
+        db.execute("UPDATE products SET publication_status = 'draft', is_active = 0 "
+                   "WHERE course_id = ? AND id != ?",
                    (course_id, product["id"]))
     else:
         db.execute(
-            "INSERT INTO products (course_id, name, slug, description, price, image_url, product_type, is_active) "
-            "VALUES (?, ?, ?, ?, ?, ?, 'course', 0)",
-            (course_id, *product_values[:5]),
+            "INSERT INTO products (course_id, name, slug, description, price, image_url, product_type, "
+            "creator_id, publication_status, is_active) "
+            "VALUES (?, ?, ?, ?, ?, ?, 'course', (SELECT creator_id FROM courses WHERE id = ?), 'draft', 0)",
+            (course_id, *product_values[:5], course_id),
         )
 
 
@@ -1027,7 +1030,10 @@ def _mark_course_draft(db, course_id):
         "UPDATE courses SET publication_status = 'draft', is_published = 0 WHERE id = ?",
         (course_id,),
     )
-    db.execute("UPDATE products SET is_active = 0 WHERE course_id = ?", (course_id,))
+    db.execute(
+        "UPDATE products SET publication_status = 'draft', is_active = 0 WHERE course_id = ?",
+        (course_id,),
+    )
 
 
 @bp.route("/kreator/kelas/<int:course_id>/materi/baru", methods=["POST"])
@@ -1225,7 +1231,8 @@ def admin_review_course(course_id):
                 (course_id,),
             )
             db.execute(
-                "UPDATE products SET is_active = CASE WHEN price > 0 THEN 1 ELSE 0 END WHERE course_id = ?",
+                "UPDATE products SET publication_status = 'approved', "
+                "is_active = CASE WHEN price > 0 THEN 1 ELSE 0 END WHERE course_id = ?",
                 (course_id,),
             )
             message = "Kelas disetujui dan dipublikasikan."
@@ -1235,7 +1242,10 @@ def admin_review_course(course_id):
                 "WHERE id = ?",
                 (reason, course_id),
             )
-            db.execute("UPDATE products SET is_active = 0 WHERE course_id = ?", (course_id,))
+            db.execute(
+                "UPDATE products SET publication_status = 'draft', is_active = 0 WHERE course_id = ?",
+                (course_id,),
+            )
             message = "Kelas ditolak. Kreator dapat memperbaiki lalu mengajukan ulang."
         log_activity("elearning", "admin_course_" + action, f"Kelas #{course_id}: {reason or 'disetujui'}",
                      commit=False)

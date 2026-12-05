@@ -132,7 +132,7 @@ class SchemaTest(FtsCase):
     def test_trigger_update_hanya_memantau_kolom_yang_diindeks(self):
         """Penghitung `views` berubah di tiap kunjungan; tidak boleh menulis ulang indeks."""
         for table, cols in (("articles", "title, excerpt"), ("threads", "title, body"), ("tutorials", "title, summary"),
-                            ("courses", "title, description, is_published"), ("products", "name, description, is_active")):
+                            ("courses", "title, description, is_published"), ("products", "name, description, is_active, publication_status, product_type, course_id")):
             sql = self.rows("SELECT sql FROM sqlite_master WHERE name = ?", (f"trg_search_{table}_au",))[0][0]
             self.assertIn(f"AFTER UPDATE OF {cols} ON {table}", " ".join(sql.split()))
 
@@ -143,7 +143,7 @@ class SchemaTest(FtsCase):
             if spec["visible"] == "1 = 1":
                 self.assertNotIn("WHERE", sql, key)
             else:
-                self.assertIn("WHERE NEW." + spec["visible"].replace("t.", ""), sql, key)
+                self.assertIn("WHERE " + spec["visible"].replace("t.", "NEW."), sql, key)
             self.assertIn(f"NEW.id * 8 + {spec['code']}", sql, key)
 
     def test_kode_jenis_unik_dan_sesuai_urutan_halaman(self):
@@ -173,6 +173,18 @@ class IndexMaintenanceTest(FtsCase):
         self.sql("UPDATE courses SET is_published = 1 WHERE id = 1")
         self.sql("UPDATE products SET is_active = 1 WHERE id = 1")
         self.assertEqual(index_counts_of(self), {"kelas": 1, "produk": 1})
+
+    def test_produk_kursus_mengikuti_status_kelas_di_indeks(self):
+        self.course(1, title="Kelas Kursus", published=0)
+        self.sql(
+            "INSERT INTO products (id, name, slug, description, price, product_type, course_id, is_active) "
+            "VALUES (1, 'Produk Kelas', 'produk-kelas', 'Paket kelas', 50000, 'course', 1, 1)"
+        )
+        self.assertEqual(self.index_rows(), [])
+        self.sql("UPDATE courses SET is_published = 1 WHERE id = 1")
+        self.assertEqual(index_counts_of(self), {"kelas": 1, "produk": 1})
+        self.sql("UPDATE courses SET publication_status = 'pending' WHERE id = 1")
+        self.assertEqual(index_counts_of(self), {"kelas": 1, "produk": 0})
         self.sql("UPDATE courses SET is_published = 0 WHERE id = 1")
         self.sql("UPDATE products SET is_active = 0 WHERE id = 1")
         self.assertEqual(self.index_rows(), [])
@@ -319,9 +331,13 @@ class MigrationTest(unittest.TestCase):
             conn.execute("INSERT INTO users (id, full_name, email, password_hash) VALUES (1, 'A', 'a@dke.test', 'x')")
             conn.execute("INSERT INTO courses (id, title, slug, description, is_published) VALUES (1, 'Kelas Lama', 'k1', 'x', 1), (2, 'Draf Lama', 'k2', 'x', 0)")
             conn.execute("INSERT INTO products (id, name, slug, description, price, is_active) VALUES (1, 'Produk Lama', 'p1', 'x', 1, 1), (2, 'Mati Lama', 'p2', 'x', 1, 0)")
+            conn.execute(
+                "INSERT INTO products (id, name, slug, description, price, product_type, course_id, is_active) "
+                "VALUES (3, 'Produk Draf Kelas', 'p3', 'x', 1, 'course', 2, 1)"
+            )
             conn.execute("INSERT INTO threads (id, user_id, title, body) VALUES (1, 1, 'Topik Lama', 'x')")
             conn.commit()
-            self.assertEqual(migrate.migrate(conn), [4, 5, 6])
+            self.assertEqual(migrate.migrate(conn), [4, 5, 6, 7, 8])
             rows = conn.execute("SELECT kind, ref_id FROM search_index ORDER BY rowid").fetchall()
             self.assertEqual(rows, [("kelas", 1), ("produk", 1), ("topik", 1)])
             self.assertEqual(migrate.get_version(conn), migrate.latest_version())
