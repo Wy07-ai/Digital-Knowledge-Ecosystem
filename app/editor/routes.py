@@ -31,9 +31,10 @@ from ..db import get_db
 from ..infosys.panel import paginate
 from ..messages import (MSG_API_LOGIN_REQUIRED, MSG_CHANGE_FAILED, MSG_DATA_INVALID, MSG_JSON_REQUIRED,
                         MSG_REQUEST_REJECTED)
-from ..utils import CSRF_SESSION_KEY, MSG_CSRF, csrf_valid, log_activity, now_iso, slugify
+from ..utils import (CSRF_SESSION_KEY, MSG_CSRF, admin_required, csrf_valid, log_activity, now_iso,
+                     notify, slugify)
 from . import bp, media
-from .access import editor_required, user_can_edit
+from .access import CONTENT_MODULES, editor_required, user_can_edit
 from .sanitizer import (ALIGN_CHOICES, ContentTooLarge, FONT_CHOICES, SIZE_CHOICES, render_safe, sanitize_html,
                         to_text)
 
@@ -41,8 +42,19 @@ MAX_TITLE_CHARS = 150
 MAX_BODY_CHARS = 200_000
 PER_PAGE = 10
 EXCERPT_CHARS = 170
-STATUS_LABELS = {"draft": "Draf", "published": "Terbit"}
-STATUS_FILTER = {"draf": "draft", "terbit": "published"}
+STATUS_LABELS = {
+    "draft": "Draf",
+    "pending": "Menunggu Persetujuan",
+    "approved": "Disetujui",
+    "rejected": "Ditolak",
+}
+STATUS_FILTER = {
+    "draf": "draft",
+    "menunggu": "pending",
+    "disetujui": "approved",
+    "terbit": "approved",
+    "ditolak": "rejected",
+}
 
 MSG_EMPTY_TITLE = "Judul belum diisi. Tulis judul konten."
 MSG_TITLE_LONG = f"Judul konten melebihi {MAX_TITLE_CHARS} karakter. Persingkat judulnya."
@@ -73,14 +85,16 @@ def can_edit_content():
 # Pembantu
 # --------------------------------------------------------------------------
 def module_choices():
-    """[(kunci, nama)] lima aplikasi berkonten (Information System tidak termasuk)."""
-    from .. import MODULES
+    """Applications the current creator may manage."""
+    return [(key, label) for key, label in CONTENT_MODULES if user_can_edit(g.get("user"), key)]
 
-    return [(m["key"], m["name"]) for m in MODULES if m["key"] != "infosys"]
+
+def all_module_choices():
+    return list(CONTENT_MODULES)
 
 
 def module_name(key):
-    return dict(module_choices()).get(key, key)
+    return dict(all_module_choices()).get(key, key)
 
 
 def _image_ok(db):
@@ -113,8 +127,10 @@ def _read_form(db):
     elif len(title) > MAX_TITLE_CHARS:
         errors.append(MSG_TITLE_LONG)
     module_key = (request.form.get("module_key") or "").strip()
-    if module_key not in dict(module_choices()):
+    if module_key not in dict(all_module_choices()):
         errors.append(MSG_BAD_MODULE)
+    elif not user_can_edit(g.user, module_key):
+        abort(403)
     try:
         body = sanitize_html(request.form.get("body_html", ""), image_ok=_image_ok(db))
     except ContentTooLarge:
@@ -135,7 +151,8 @@ def _doc_row(db, doc_id):
 def _owned_or_404(db, doc_id):
     """Konten milik pengguna (atau admin); selain itu 404 supaya keberadaannya tidak bocor."""
     doc = _doc_row(db, doc_id)
-    if doc is None or (g.user["role"] != "admin" and doc["author_id"] != g.user["id"]):
+    if (doc is None or (g.user["role"] != "admin" and doc["author_id"] != g.user["id"])
+            or not user_can_edit(g.user, doc["module_key"])):
         abort(404)
     return doc
 
@@ -196,33 +213,44 @@ def new():
                                                   "module_key": request.form.get("module_key", ""),
                                                   "body_html": request.form.get("body_html", "")[:MAX_BODY_CHARS]})
     action = request.form.get("action", "save")
-    if action not in ("save", "publish"):
+    if action not in ("save", "submit", "publish"):
         abort(400)
+    if action == "publish" and g.user["role"] != "admin":
+        abort(403)
     values, errors = _read_form(db)
-    if action == "publish" and not errors and not _has_content(values["body_html"]):
+    if action in ("submit", "publish") and not errors and not _has_content(values["body_html"]):
         errors.append(MSG_EMPTY_BODY)
     if errors:
         return _render_editor(status=400, values=values, errors=errors)
     now = now_iso()
+    publication_status = {"save": "draft", "submit": "pending", "publish": "approved"}[action]
+    legacy_status = "published" if publication_status == "approved" else "draft"
     try:
         cur = db.execute(
-            "INSERT INTO content_documents (author_id, module_key, title, body_html, status, created_at, updated_at) "
-            "VALUES (?, ?, ?, ?, 'draft', ?, ?)",
-            (g.user["id"], values["module_key"], values["title"], values["body_html"], now, now))
+            "INSERT INTO content_documents "
+            "(author_id, module_key, title, body_html, status, publication_status, created_at, updated_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (g.user["id"], values["module_key"], values["title"], values["body_html"],
+             legacy_status, publication_status, now, now))
         doc_id = cur.lastrowid
-        if action == "publish":
+        if publication_status == "approved":
             db.execute("UPDATE content_documents SET status = 'published', slug = ?, published_at = ? WHERE id = ?",
                        (_make_slug(values["title"], doc_id), now, doc_id))
-        log_activity(values["module_key"], "content_publish" if action == "publish" else "content_create",
-                     values["title"], commit=False)
+        log_activity(
+            values["module_key"],
+            {"save": "content_create", "submit": "content_submit", "publish": "content_approve"}[action],
+            f"{values['title']} (status: {publication_status})", commit=False)
         db.commit()
     except sqlite3.Error:
         db.rollback()
         return _save_failed(None, values)
-    if action == "publish":
+    if publication_status == "approved":
         flash(MSG_PUBLISHED, "success")
         return redirect(url_for("editor.view", slug=_doc_row(db, doc_id)["slug"]))
-    flash("Draf tersimpan. Anda bisa membukanya lagi kapan saja dari Konten Saya.", "success")
+    if publication_status == "pending":
+        flash("Konten diajukan dan menunggu persetujuan admin.", "success")
+    else:
+        flash("Draf tersimpan. Anda bisa membukanya lagi kapan saja dari Konten Saya.", "success")
     return redirect(url_for("editor.edit", doc_id=doc_id))
 
 
@@ -236,36 +264,45 @@ def edit(doc_id):
     if not _csrf_ok():
         return redirect(url_for("editor.edit", doc_id=doc_id))
     action = request.form.get("action", "save")
-    if action not in ("save", "publish"):
+    if action not in ("save", "submit", "publish"):
         abort(400)
+    if action == "publish" and g.user["role"] != "admin":
+        abort(403)
     values, errors = _read_form(db)
-    if action == "publish" and not errors and not _has_content(values["body_html"]):
+    if action in ("submit", "publish") and not errors and not _has_content(values["body_html"]):
         errors.append(MSG_EMPTY_BODY)
     if not errors and request.form.get("loaded_at", "") != doc["updated_at"]:
         return _render_editor(status=409, doc=doc, values=values, errors=[MSG_CONFLICT])
     if errors:
         return _render_editor(status=400, doc=doc, values=values, errors=errors)
     now = now_iso()
-    publishing = action == "publish" and doc["status"] != "published"
+    publication_status = {"save": "draft", "submit": "pending", "publish": "approved"}[action]
+    legacy_status = "published" if publication_status == "approved" else "draft"
     try:
-        db.execute("UPDATE content_documents SET title = ?, module_key = ?, body_html = ?, updated_at = ? WHERE id = ?",
-                   (values["title"], values["module_key"], values["body_html"], now, doc_id))
-        if publishing:
-            db.execute("UPDATE content_documents SET status = 'published', slug = COALESCE(slug, ?), published_at = ? "
-                       "WHERE id = ?", (_make_slug(values["title"], doc_id), now, doc_id))
-        log_activity(values["module_key"], "content_publish" if publishing else "content_update",
-                     values["title"], commit=False)
+        db.execute(
+            "UPDATE content_documents SET title = ?, module_key = ?, body_html = ?, status = ?, "
+            "publication_status = ?, rejection_reason = CASE WHEN ? = 1 THEN NULL ELSE rejection_reason END, "
+            "slug = CASE WHEN ? = 'approved' THEN COALESCE(slug, ?) ELSE slug END, "
+            "published_at = CASE WHEN ? = 'approved' THEN ? ELSE published_at END, updated_at = ? WHERE id = ?",
+            (values["title"], values["module_key"], values["body_html"], legacy_status, publication_status,
+             1 if action != "save" else 0, publication_status, _make_slug(values["title"], doc_id),
+             publication_status, now, now, doc_id),
+        )
+        log_activity(
+            values["module_key"],
+            {"save": "content_update", "submit": "content_submit", "publish": "content_approve"}[action],
+            f"{values['title']} (status: {publication_status})", commit=False)
         db.commit()
     except sqlite3.Error:
         db.rollback()
         return _save_failed(doc, values)
-    if publishing:
+    if publication_status == "approved":
         flash(MSG_PUBLISHED, "success")
         return redirect(url_for("editor.view", slug=_doc_row(db, doc_id)["slug"]))
-    if doc["status"] == "published":
-        flash("Perubahan tersimpan dan sudah tampil di halaman terbit.", "success")
+    if publication_status == "pending":
+        flash("Perubahan diajukan dan menunggu persetujuan admin.", "success")
     else:
-        flash("Draf tersimpan.", "success")
+        flash("Perubahan disimpan sebagai draf. Ajukan kembali setelah siap.", "success")
     return redirect(url_for("editor.edit", doc_id=doc_id))
 
 
@@ -277,8 +314,10 @@ def unpublish(doc_id):
     if not _csrf_ok():
         return redirect(url_for("editor.edit", doc_id=doc_id))
     try:
-        db.execute("UPDATE content_documents SET status = 'draft', updated_at = ? WHERE id = ?", (now_iso(), doc_id))
-        log_activity(doc["module_key"], "content_unpublish", doc["title"], commit=False)
+        db.execute(
+            "UPDATE content_documents SET status = 'draft', publication_status = 'draft', updated_at = ? "
+            "WHERE id = ?", (now_iso(), doc_id))
+        log_activity(doc["module_key"], "content_unpublish", f"{doc['title']} (status: draft)", commit=False)
         db.commit()
     except sqlite3.Error:
         db.rollback()
@@ -308,7 +347,8 @@ def delete(doc_id):
             return redirect(url_for("editor.delete", doc_id=doc_id))
         flash("Konten dihapus.", "success")
         return redirect(url_for("editor.mine"))
-    return render_template("editor/delete.html", page_title="Hapus konten", doc=doc)
+    return render_template("editor/delete.html", page_title="Hapus konten", doc=doc,
+                           status_labels=STATUS_LABELS)
 
 
 # --------------------------------------------------------------------------
@@ -349,8 +389,13 @@ def mine():
     if not is_admin:
         clauses.append("d.author_id = ?")
         params.append(g.user["id"])
+    if not is_admin:
+        allowed_modules = [key for key, _label in module_choices()]
+        marks = ",".join("?" for _ in allowed_modules)
+        clauses.append(f"d.module_key IN ({marks})")
+        params.extend(allowed_modules)
     if status:
-        clauses.append("d.status = ?")
+        clauses.append("d.publication_status = ?")
         params.append(status)
     if module_key:
         clauses.append("d.module_key = ?")
@@ -359,14 +404,22 @@ def mine():
     total = db.execute(f"SELECT COUNT(*) FROM content_documents d {where}", params).fetchone()[0]
     info = paginate(total, _page(request.args.get("halaman")), PER_PAGE)
     rows = [dict(r) for r in db.execute(
-        "SELECT d.id, d.title, d.slug, d.module_key, d.status, d.updated_at, d.published_at, u.full_name AS author_name "
+        "SELECT d.id, d.title, d.slug, d.module_key, d.status, d.publication_status, d.rejection_reason, "
+        "d.updated_at, d.published_at, u.full_name AS author_name "
         f"FROM content_documents d JOIN users u ON u.id = d.author_id {where} "
         "ORDER BY datetime(d.updated_at) DESC, d.id DESC LIMIT ? OFFSET ?",
         params + [info["per_page"], info["offset"]]).fetchall()] if total else []
-    own_only = "" if is_admin else "WHERE author_id = ? "
+    if is_admin:
+        counts_where, counts_params = "", []
+    else:
+        allowed_modules = [key for key, _label in module_choices()]
+        marks = ",".join("?" for _ in allowed_modules)
+        counts_where = f"WHERE author_id = ? AND module_key IN ({marks}) "
+        counts_params = [g.user["id"], *allowed_modules]
     counts = {r["status"]: r["n"] for r in db.execute(
-        f"SELECT status, COUNT(*) AS n FROM content_documents {own_only}GROUP BY status",
-        [] if is_admin else [g.user["id"]])}
+        f"SELECT publication_status AS status, COUNT(*) AS n FROM content_documents "
+        f"{counts_where}GROUP BY publication_status",
+        counts_params)}
     return render_template(
         "editor/mine.html", page_title="Konten Saya" if not is_admin else "Kelola Konten", rows=rows, is_admin=is_admin,
         status_key=status_key if status else "", module_key=module_key, modules=module_choices(),
@@ -374,13 +427,82 @@ def mine():
         pager=_pager("editor.mine", info, status=status_key if status else "", aplikasi=module_key))
 
 
+@bp.route("/admin")
+@admin_required
+def admin_reviews():
+    rows = get_db().execute(
+        "SELECT d.id, d.title, d.module_key, d.updated_at, u.full_name AS author_name "
+        "FROM content_documents d JOIN users u ON u.id = d.author_id "
+        "WHERE d.publication_status = 'pending' ORDER BY datetime(d.updated_at), d.id"
+    ).fetchall()
+    return render_template(
+        "editor/reviews.html", page_title="Persetujuan Konten", rows=rows,
+        module_name=module_name,
+    )
+
+
+@bp.route("/admin/<int:doc_id>/review", methods=["POST"])
+@admin_required
+def admin_review(doc_id):
+    db = get_db()
+    doc = db.execute(
+        "SELECT id, author_id, module_key, title, publication_status FROM content_documents WHERE id = ?",
+        (doc_id,),
+    ).fetchone()
+    if doc is None:
+        abort(404)
+    if not _csrf_ok():
+        return redirect(url_for("editor.admin_reviews"))
+    action = request.form.get("action")
+    if action not in ("approve", "reject") or doc["publication_status"] != "pending":
+        abort(400)
+    reason = " ".join((request.form.get("rejection_reason") or "").split())[:500]
+    if action == "reject" and not reason:
+        flash("Alasan penolakan wajib diisi.", "error")
+        return redirect(url_for("editor.admin_reviews"))
+
+    now = now_iso()
+    approved = action == "approve"
+    status = "approved" if approved else "rejected"
+    try:
+        cursor = db.execute(
+            "UPDATE content_documents SET status = ?, publication_status = ?, rejection_reason = ?, "
+            "slug = CASE WHEN ? = 1 THEN COALESCE(slug, ?) ELSE slug END, "
+            "published_at = CASE WHEN ? = 1 THEN ? ELSE published_at END, updated_at = ? "
+            "WHERE id = ? AND publication_status = 'pending'",
+            ("published" if approved else "draft", status, None if approved else reason,
+             1 if approved else 0, _make_slug(doc["title"], doc_id),
+             1 if approved else 0, now, now, doc_id),
+        )
+        if cursor.rowcount != 1:
+            abort(409)
+        log_activity(
+            doc["module_key"], f"content_{action}",
+            f"Konten #{doc_id} {doc['title']} (status: {status})"
+            + (f"; alasan: {reason}" if reason else ""), commit=False)
+        notify(
+            doc["author_id"], "Status pengajuan konten diperbarui",
+            f"{doc['title']}: {'disetujui' if approved else 'ditolak'}."
+            + (f" Alasan: {reason}" if reason else ""),
+            link=url_for("editor.mine"), module=doc["module_key"], commit=False,
+        )
+        db.commit()
+    except sqlite3.Error:
+        db.rollback()
+        current_app.logger.exception("Admin gagal meninjau konten id=%s", doc_id)
+        flash(MSG_CHANGE_FAILED, "error")
+        return redirect(url_for("editor.admin_reviews"))
+    flash("Konten disetujui." if approved else "Konten ditolak.", "success")
+    return redirect(url_for("editor.admin_reviews"))
+
+
 @bp.route("/")
 def index():
     db = get_db()
     module_key = (request.args.get("aplikasi") or "").strip().lower()
-    if module_key not in dict(module_choices()):
+    if module_key not in dict(all_module_choices()):
         module_key = ""
-    where, params = "WHERE d.status = 'published'", []
+    where, params = "WHERE d.publication_status = 'approved'", []
     if module_key:
         where += " AND d.module_key = ?"
         params.append(module_key)
@@ -397,7 +519,7 @@ def index():
             item["excerpt"] = to_text(item.pop("body_html"), EXCERPT_CHARS)
             rows.append(item)
     return render_template("editor/index.html", page_title="Konten", rows=rows, module_key=module_key,
-                           modules=module_choices(), module_name=module_name,
+                           modules=all_module_choices(), module_name=module_name,
                            pager=_pager("editor.index", info, aplikasi=module_key))
 
 
@@ -406,7 +528,7 @@ def view(slug):
     db = get_db()
     row = db.execute(
         "SELECT d.*, u.full_name AS author_name FROM content_documents d JOIN users u ON u.id = d.author_id "
-        "WHERE d.slug = ? AND d.status = 'published'", (slug,)).fetchone()
+        "WHERE d.slug = ? AND d.publication_status = 'approved'", (slug,)).fetchone()
     if row is None:
         abort(404)
     return render_template("editor/view.html", page_title=row["title"], doc=dict(row), preview=False,
@@ -418,7 +540,7 @@ def view(slug):
 def preview(doc_id):
     doc = _owned_or_404(get_db(), doc_id)
     return render_template("editor/view.html", page_title=f"Pratinjau: {doc['title']}", doc=doc, preview=True,
-                           module_name=module_name)
+                           module_name=module_name, status_labels=STATUS_LABELS)
 
 
 # --------------------------------------------------------------------------

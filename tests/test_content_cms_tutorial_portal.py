@@ -47,6 +47,10 @@ class ContentCmsTests(unittest.TestCase):
             ),
         )
         conn.executemany(
+            "INSERT INTO creator_permissions (user_id, module_key) VALUES (?, ?)",
+            ((user_id, module_key) for user_id in (1, 2) for module_key in ("etutorial", "portal")),
+        )
+        conn.executemany(
             "INSERT INTO categories (id, module_key, name, slug) VALUES (?, ?, ?, ?)",
             (
                 (1, "etutorial", "Python", "python"),

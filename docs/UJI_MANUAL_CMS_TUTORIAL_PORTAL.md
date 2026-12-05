@@ -3,7 +3,7 @@
 ## Persiapan
 
 1. Migrasikan database lama dengan `python seed.py --migrate`; database kosong memakai skema terbaru.
-2. Siapkan akun Member dengan izin **Editor Konten** (`users.can_edit_content = 1`) dan akun admin.
+2. Siapkan akun Kreator dengan izin **E-Tutorial** dan **Portal** yang diberikan Admin > Akun; siapkan satu Member tanpa izin dan satu akun admin.
 3. Login menggunakan akun kreator. Tautan CMS tersedia pada menu E-Tutorial dan Portal.
 
 ## E-Tutorial

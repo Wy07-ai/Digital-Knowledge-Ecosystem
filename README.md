@@ -39,7 +39,7 @@ mengubah kode**. Bukan aplikasi ke-7 (tidak masuk `MODULES`), melainkan blueprin
 
 - Editor teks berbasis web: font, ukuran teks, tebal/miring/garis bawah, heading dan paragraf, daftar bernomor/berpoin,
   perataan teks, unggah gambar dari perangkat, pratinjau sebelum terbit, simpan draf, dan buka lagi draf untuk diubah.
-- **Izin**: admin, atau Member yang diberi izin oleh admin (Admin > Akun > "Beri izin editor"). Tab "Konten Saya" muncul di Akun Saya.
+- **Izin**: admin, atau Kreator yang diberi izin per aplikasi oleh admin (Admin > Akun). Tab "Konten Saya" muncul bagi Kreator yang memiliki izin untuk aplikasi terkait.
 - **Gambar** disimpan sebagai berkas di `instance/uploads/` (metadata di tabel `media_files`, bukan blob di SQLite).
   Hanya PNG, JPG, GIF, WebP yang divalidasi dari isi berkas; batas 5 MB per gambar, 50 MB per pengguna.
 - **Keamanan**: isi disanitasi dengan daftar putih (`app/editor/sanitizer.py`, pustaka standar saja) saat disimpan dan

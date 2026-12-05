@@ -120,6 +120,11 @@ class EditorBase(unittest.TestCase):
             "INSERT INTO users (id, full_name, email, password_hash, role, can_edit_content) VALUES (?, ?, ?, ?, ?, ?)",
             [(1, "Penulis Satu", "p1@x.test", pw, "member", 1), (2, "Penulis Dua", "p2@x.test", pw, "member", 1),
              (3, "Member Biasa", "biasa@x.test", pw, "member", 0), (4, "Admin", "admin@x.test", pw, "admin", 0)])
+        conn.executemany(
+            "INSERT INTO creator_permissions (user_id, module_key) VALUES (?, ?)",
+            ((user_id, module_key) for user_id in (1, 2)
+             for module_key in ("ecommerce", "elearning", "etutorial", "portal", "forum")),
+        )
         conn.commit()
         conn.close()
         self.app = create_app({"TESTING": True, "DATABASE": self.db_path, "SECRET_KEY": "test",
@@ -160,6 +165,22 @@ class EditorBase(unittest.TestCase):
         return cl.post("/konten/api/unggah", data={"file": (BytesIO(data), name)}, headers=hdr,
                        content_type="multipart/form-data")
 
+    def approve_content(self, doc_id, action="approve", reason=""):
+        admin = self.client("admin@x.test")
+        path = "/konten/admin"
+        token = self.token(admin.get(path).get_data(as_text=True))
+        return admin.post(
+            f"/konten/admin/{doc_id}/review",
+            data={"csrf_token": token, "action": action, "rejection_reason": reason},
+        )
+
+    def submit_and_approve(self, cl, **values):
+        response = self.create(cl, action="submit", **values)
+        doc_id = self.db().execute("SELECT id FROM content_documents ORDER BY id DESC LIMIT 1").fetchone()["id"]
+        review = self.approve_content(doc_id)
+        self.assertEqual(review.status_code, 302)
+        return response, doc_id
+
 
 class PermissionTests(EditorBase):
     def test_guest_diarahkan_ke_login(self):
@@ -178,6 +199,7 @@ class PermissionTests(EditorBase):
     def test_member_berizin_dan_admin_boleh(self):
         for email in ("p1@x.test", "admin@x.test"):
             self.assertEqual(self.client(email).get("/konten/baru").status_code, 200, email)
+        self.assertEqual(self.client("p1@x.test").get("/ecommerce/kreator/produk").status_code, 200)
 
     def test_tab_konten_tampil_untuk_berizin(self):
         self.assertIn("Konten Saya", self.client("p1@x.test").get("/infosys/").get_data(as_text=True))
@@ -201,22 +223,68 @@ class PermissionTests(EditorBase):
     def test_admin_memberi_dan_mencabut_izin(self):
         admin = self.client("admin@x.test")
         page = admin.get("/infosys/admin?tab=akun").get_data(as_text=True)
-        self.assertIn("Beri izin editor", page)
-        resp = admin.post("/infosys/admin/akun/3/izin-editor", data={"csrf_token": self.token(page), "izin": "beri"})
+        self.assertIn("Beri akses", page)
+        form = {"csrf_token": self.token(page), "module_key": "portal", "izin": "beri"}
+        resp = admin.post("/infosys/admin/akun/3/izin-editor", data=form)
         self.assertEqual(resp.status_code, 302)
         self.assertEqual(self.client("biasa@x.test").get("/konten/baru").status_code, 200)
-        admin.post("/infosys/admin/akun/3/izin-editor", data={"csrf_token": self.token(page), "izin": "cabut"})
+        self.assertEqual(self.client("biasa@x.test").get("/etutorial/kreator/tutorial").status_code, 403)
+        admin.post("/infosys/admin/akun/3/izin-editor", data={**form, "izin": "cabut"})
         self.assertEqual(self.client("biasa@x.test").get("/konten/baru").status_code, 403)
 
     def test_toggle_izin_butuh_admin_dan_csrf(self):
         member = self.client("p1@x.test")
         self.assertEqual(member.post("/infosys/admin/akun/3/izin-editor", data={"izin": "beri"}).status_code, 403)
         admin = self.client("admin@x.test")
-        admin.post("/infosys/admin/akun/3/izin-editor", data={"izin": "beri", "csrf_token": "salah"})
+        admin.post("/infosys/admin/akun/3/izin-editor", data={
+            "izin": "beri", "module_key": "portal", "csrf_token": "salah",
+        })
         self.assertEqual(self.client("biasa@x.test").get("/konten/baru").status_code, 403)
+
+    def test_member_dengan_izin_satu_aplikasi_tidak_bisa_mengelola_aplikasi_lain(self):
+        admin = self.client("admin@x.test")
+        page = admin.get("/infosys/admin?tab=akun").get_data(as_text=True)
+        admin.post("/infosys/admin/akun/3/izin-editor", data={
+            "csrf_token": self.token(page), "module_key": "portal", "izin": "beri",
+        })
+        member = self.client("biasa@x.test")
+        self.assertEqual(member.get("/portal/kreator/artikel").status_code, 200)
+        self.assertEqual(member.get("/ecommerce/kreator/produk").status_code, 403)
+        self.assertEqual(member.get("/etutorial/kreator/tutorial").status_code, 403)
 
 
 class DraftFlowTests(EditorBase):
+    def test_kreator_harus_mengajukan_dan_alasan_penolakan_bisa_diperbaiki(self):
+        creator = self.client("p1@x.test")
+        self.create(creator, title="Konten Diajukan", action="submit")
+        self.assertEqual(self.db().execute(
+            "SELECT publication_status FROM content_documents WHERE id = 1").fetchone()[0], "pending")
+        rejected = self.approve_content(1, action="reject", reason="Tambahkan sumber.")
+        self.assertEqual(rejected.status_code, 302)
+        edit_path = "/konten/1/sunting"
+        page = creator.get(edit_path).get_data(as_text=True)
+        self.assertIn("Tambahkan sumber.", page)
+        loaded = re.search(r'name="loaded_at" value="([^"]*)"', page).group(1)
+        submitted = creator.post(edit_path, data={
+            "csrf_token": self.token(page), "loaded_at": loaded, "title": "Konten Diajukan",
+            "module_key": "portal", "body_html": "<p>Sumber sudah ditambahkan.</p>", "action": "submit",
+        })
+        self.assertEqual(submitted.status_code, 302)
+        self.assertEqual(self.db().execute(
+            "SELECT publication_status, rejection_reason FROM content_documents WHERE id = 1").fetchone(),
+            ("pending", None))
+        self.assertEqual(self.approve_content(1).status_code, 302)
+        self.assertEqual(creator.get("/konten/baca/konten-diajukan-1").status_code, 200)
+
+    def test_kreator_tidak_bisa_menerbitkan_langsung(self):
+        creator = self.client("p1@x.test")
+        response = creator.post("/konten/baru", data={
+            "csrf_token": self.csrf(creator), "title": "Tidak langsung terbit",
+            "module_key": "portal", "body_html": "<p>Isi.</p>", "action": "publish",
+        })
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(self.db().execute("SELECT COUNT(*) FROM content_documents").fetchone()[0], 0)
+
     def test_buat_draf_simpan_buka_dan_ubah(self):
         cl = self.client("p1@x.test")
         resp = self.create(cl, body="<p>Satu</p>")
@@ -245,8 +313,7 @@ class DraftFlowTests(EditorBase):
         cl = self.client("p1@x.test")
         body = ('<h2>Bagian</h2><p class="ce-align-center"><span class="ce-font-serif ce-size-lg">Besar</span> '
                 '<strong>tebal</strong></p><ul><li>satu</li></ul>')
-        resp = self.create(cl, title="Panduan Flask", body=body, action="publish")
-        self.assertEqual(resp.headers["Location"], "/konten/baca/panduan-flask-1")
+        self.submit_and_approve(cl, title="Panduan Flask", body=body)
         html = self.client().get("/konten/baca/panduan-flask-1").get_data(as_text=True)
         for fragment in ('<h2>Bagian</h2>', 'class="ce-align-center"', 'class="ce-font-serif ce-size-lg"',
                          "<strong>tebal</strong>", "<ul><li>satu</li></ul>", "Panduan Flask"):
@@ -258,7 +325,7 @@ class DraftFlowTests(EditorBase):
     def test_terbit_butuh_isi(self):
         cl = self.client("p1@x.test")
         resp = cl.post("/konten/baru", data={"csrf_token": self.csrf(cl), "title": "Kosong", "module_key": "portal",
-                                             "body_html": "<p><br></p>", "action": "publish"})
+                                             "body_html": "<p><br></p>", "action": "submit"})
         self.assertEqual(resp.status_code, 400)
         self.assertIn("masih kosong", resp.get_data(as_text=True))
         self.assertEqual(self.db().execute("SELECT COUNT(*) FROM content_documents").fetchone()[0], 0)
@@ -276,15 +343,20 @@ class DraftFlowTests(EditorBase):
                                                    "body_html": "<p>a</p>"})
         self.assertEqual(long_title.status_code, 400)
 
-    def test_edit_konten_terbit_langsung_tampil_dan_bisa_ditarik(self):
+    def test_perubahan_konten_terbit_kembali_menunggu_persetujuan(self):
         cl = self.client("p1@x.test")
-        self.create(cl, title="Terbit", body="<p>Lama</p>", action="publish")
+        self.submit_and_approve(cl, title="Terbit", body="<p>Lama</p>")
         page = cl.get("/konten/1/sunting").get_data(as_text=True)
         self.assertIn("Kembalikan ke draf", page)
         loaded = re.search(r'name="loaded_at" value="([^"]*)"', page).group(1)
         cl.post("/konten/1/sunting", data={"csrf_token": self.token(page), "loaded_at": loaded, "title": "Terbit",
-                                           "module_key": "portal", "body_html": "<p>Baru</p>", "action": "save"})
+                                           "module_key": "portal", "body_html": "<p>Baru</p>", "action": "submit"})
+        self.assertEqual(self.db().execute(
+            "SELECT publication_status FROM content_documents WHERE id = 1").fetchone()[0], "pending")
+        self.assertEqual(self.client().get("/konten/baca/terbit-1").status_code, 404)
+        self.approve_content(1)
         self.assertIn("Baru", self.client().get("/konten/baca/terbit-1").get_data(as_text=True))
+        page = cl.get("/konten/1/sunting").get_data(as_text=True)
         cl.post("/konten/1/tarik", data={"csrf_token": self.token(page)})
         self.assertEqual(self.client().get("/konten/baca/terbit-1").status_code, 404)
 
@@ -308,20 +380,21 @@ class DraftFlowTests(EditorBase):
     def test_daftar_konten_saya_dan_filter(self):
         cl = self.client("p1@x.test")
         self.create(cl, title="Draf A")
-        self.create(cl, title="Terbit B", action="publish")
+        self.submit_and_approve(cl, title="Terbit B")
         self.client("p2@x.test")
         page = cl.get("/konten/saya").get_data(as_text=True)
         self.assertIn("Draf A", page)
         self.assertIn("Terbit B", page)
         self.assertNotIn("Terbit B", cl.get("/konten/saya?status=draf").get_data(as_text=True))
-        self.assertNotIn("Draf A", cl.get("/konten/saya?status=terbit").get_data(as_text=True))
+        self.assertNotIn("Draf A", cl.get("/konten/saya?status=disetujui").get_data(as_text=True))
         self.assertNotIn("Draf A", self.client("p2@x.test").get("/konten/saya").get_data(as_text=True))
         self.assertEqual(cl.get("/konten/saya?status=ngawur&aplikasi=ngawur&halaman=abc").status_code, 200)
 
     def test_xss_di_judul_dan_isi_tidak_lolos_ke_halaman_baca(self):
         cl = self.client("p1@x.test")
         self.create(cl, title='<img src=x onerror=alert(1)>', body='<p>a</p><script>alert(2)</script><img src=x onerror=alert(3)>',
-                    action="publish")
+                    action="submit")
+        self.approve_content(1)
         slug = self.db().execute("SELECT slug FROM content_documents").fetchone()["slug"]
         for url in (f"/konten/baca/{slug}", "/konten/", "/konten/saya", "/konten/1/sunting", "/konten/1/pratinjau"):
             html = cl.get(url).get_data(as_text=True)
@@ -330,7 +403,8 @@ class DraftFlowTests(EditorBase):
             self.assertNotIn("<img src=x onerror", html, url)
 
     def test_isi_database_yang_dirusak_tetap_dibersihkan_saat_tampil(self):
-        self.create(self.client("p1@x.test"), action="publish", title="Rusak")
+        self.create(self.client("p1@x.test"), action="submit", title="Rusak")
+        self.approve_content(1)
         conn = self.db()
         conn.execute("UPDATE content_documents SET body_html = '<p>ok</p><script>alert(9)</script><img src=x onerror=alert(8)>'")
         conn.commit()
@@ -414,12 +488,14 @@ class UploadTests(EditorBase):
     def test_gambar_masuk_ke_konten_terbit(self):
         cl = self.client("p1@x.test")
         name = self.upload(cl, png_bytes()).get_json()["name"]
-        self.create(cl, title="Bergambar", body=f'<p><img src="/konten/media/{name}" alt="Contoh"></p>', action="publish")
+        self.create(cl, title="Bergambar", body=f'<p><img src="/konten/media/{name}" alt="Contoh"></p>', action="submit")
+        self.approve_content(1)
         html = self.client().get("/konten/baca/bergambar-1").get_data(as_text=True)
         self.assertIn(f'src="/konten/media/{name}"', html)
         self.assertIn('alt="Contoh"', html)
         # gambar yang tidak pernah diunggah dibuang
-        self.create(cl, title="Palsu", body=f'<p>x</p><img src="/konten/media/{NAME}.png">', action="publish")
+        self.create(cl, title="Palsu", body=f'<p>x</p><img src="/konten/media/{NAME}.png">', action="submit")
+        self.approve_content(2)
         self.assertNotIn(NAME, self.client().get("/konten/baca/palsu-2").get_data(as_text=True))
 
     def test_penolakan_format_dan_isi(self):
@@ -535,15 +611,16 @@ class CspAndTemplateTests(EditorBase):
         for needle in ('data-ce-select="font"', 'data-ce-select="size"', 'data-ce-select="block"', 'data-cmd="bold"',
                        'data-cmd="italic"', 'data-cmd="underline"', 'data-cmd="insertUnorderedList"',
                        'data-cmd="insertOrderedList"', 'data-cmd="justifyCenter"', "data-ce-image", 'accept="image/png,image/jpeg,image/gif,image/webp"',
-                       'value="serif"', 'value="mono"', 'value="xxl"', "Pratinjau", "Simpan draf", "Terbitkan"):
+                       'value="serif"', 'value="mono"', 'value="xxl"', "Pratinjau", "Simpan draf",
+                       "Ajukan persetujuan"):
             self.assertIn(needle, html, needle)
 
     def test_log_aktivitas_dan_navigasi(self):
         cl = self.client("p1@x.test")
-        self.create(cl, action="publish")
+        self.create(cl, action="submit")
         actions = [r[0] for r in self.db().execute("SELECT action FROM activity_logs WHERE user_id = 1")]
-        self.assertIn("content_publish", actions)
-        self.assertIn("Terbitkan konten", cl.get("/infosys/log").get_data(as_text=True))
+        self.assertIn("content_submit", actions)
+        self.assertIn("Ajukan konten untuk persetujuan", cl.get("/infosys/log").get_data(as_text=True))
         crumbs = cl.get("/konten/1/sunting").get_data(as_text=True)
         self.assertIn("Konten Saya", crumbs)
 

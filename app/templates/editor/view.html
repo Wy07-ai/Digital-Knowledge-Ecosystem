@@ -4,7 +4,7 @@
 {% block editor_content %}
   {% if preview %}
     <div class="ce-banner" role="note">
-      <p><strong>Pratinjau.</strong> Hanya Anda yang bisa melihat halaman ini{% if doc.status == 'published' %}; konten ini sudah terbit{% else %}; konten ini masih draf{% endif %}.</p>
+      <p><strong>Pratinjau.</strong> Hanya Anda yang bisa melihat halaman ini; status konten: {{ status_labels[doc.publication_status] }}.</p>
       <a class="btn btn-secondary" href="{{ url_for('editor.edit', doc_id=doc.id) }}">Kembali ke editor</a>
     </div>
   {% endif %}

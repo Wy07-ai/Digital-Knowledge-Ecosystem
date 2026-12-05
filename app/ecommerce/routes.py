@@ -842,7 +842,7 @@ def _product_mine_rows(db, user):
 
 
 @bp.route("/kreator/produk")
-@editor_required
+@editor_required("ecommerce")
 def product_mine():
     return render_template(
         "ecommerce/product_mine.html",
@@ -853,7 +853,7 @@ def product_mine():
 
 
 @bp.route("/kreator/produk/baru", methods=["GET", "POST"])
-@editor_required
+@editor_required("ecommerce")
 def product_new():
     if request.method == "GET":
         return _product_form_render()
@@ -901,7 +901,8 @@ def product_new():
             "INSERT INTO product_images (product_id, image_url, sort_order) VALUES (?, ?, ?)",
             ((product_id, image_url, index) for index, image_url in enumerate(gallery_urls)),
         )
-        log_activity("ecommerce", "product_create", f"Membuat produk #{product_id}", commit=False)
+        log_activity("ecommerce", "product_create",
+                     f"Produk #{product_id} berstatus {publication_status}", commit=False)
         db.commit()
     except sqlite3.Error:
         db.rollback()
@@ -914,7 +915,7 @@ def product_new():
 
 
 @bp.route("/kreator/produk/<int:product_id>/sunting", methods=["GET", "POST"])
-@editor_required
+@editor_required("ecommerce")
 def product_edit(product_id):
     product = _creator_product_or_404(product_id)
     if request.method == "GET":

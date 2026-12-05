@@ -40,6 +40,10 @@ class ElearningCmsTests(unittest.TestCase):
              (3, "Admin", "admin@dke.test", generate_password_hash("Admin12345"), "admin"),
              (4, "Pembeli", "beli@dke.test", generate_password_hash("Beli12345"), "member")),
         )
+        conn.executemany(
+            "INSERT INTO creator_permissions (user_id, module_key) VALUES (?, 'elearning')",
+            ((user_id,) for user_id in (1, 2)),
+        )
         conn.execute(
             "INSERT INTO categories (id, module_key, name, slug) VALUES (1, 'elearning', 'Pemrograman', 'pemrograman')"
         )
@@ -93,6 +97,27 @@ class ElearningCmsTests(unittest.TestCase):
         if image:
             data["image"] = (io.BytesIO(_png()), "materi.png")
         return self.client.post(f"/elearning/kreator/kelas/{course_id}/materi/baru", data=data)
+
+    def test_member_tanpa_izin_tidak_bisa_membuka_rute_kreator(self):
+        self.login(4)
+        for path in ("/elearning/kreator/kelas", "/elearning/kreator/kelas/baru"):
+            self.assertEqual(self.client.get(path).status_code, 403, path)
+        response = self.client.post("/elearning/kreator/kelas/baru", data={"action": "save"})
+        self.assertEqual(response.status_code, 403)
+
+    def test_admin_bisa_mengelola_kelas_milik_kreator_lain(self):
+        course_id = self.create_course()
+        self.login(3)
+        page = self.client.get(f"/elearning/kreator/kelas/{course_id}/sunting")
+        self.assertEqual(page.status_code, 200)
+        token = re.search(r'name="csrf_token" value="([^"]+)"', page.get_data(as_text=True)).group(1)
+        response = self.client.post(f"/elearning/kreator/kelas/{course_id}/sunting", data={
+            "csrf_token": token, "title": "Kelas Dikelola Admin", "description": "Materi yang lengkap.",
+            "category_id": "1", "level": "pemula", "price": "250000", "action": "save",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.sql("SELECT title, creator_id FROM courses WHERE id = ?", (course_id,)),
+                         [("Kelas Dikelola Admin", 1)])
 
     def submit_course(self, course_id):
         token = self.token(f"/elearning/kreator/kelas/{course_id}/sunting")
