@@ -1,0 +1,59 @@
+{% extends "elearning/layout_elearning.html" %}
+{% from "_components/empty_state.html" import empty_state %}
+{% block title %}Persetujuan Kelas{% endblock %}
+{% block module_content %}
+  <header class="mb-6">
+    <p class="text-sm font-semibold uppercase tracking-wide el-text">Moderasi E-Learning</p>
+    <h1 class="mt-1 text-3xl font-bold tracking-tight">Persetujuan Kelas</h1>
+    <p class="mt-1 text-muted">Kelas baru dipublikasikan dan produk E-Commerce diaktifkan hanya setelah disetujui.</p>
+  </header>
+  {% if courses %}
+    <div class="grid gap-5">
+      {% for course in courses %}
+        <article class="rounded-xl border border-line bg-surface p-5 shadow-sm">
+          <div class="flex flex-wrap justify-between gap-4">
+            <div class="min-w-0 flex-1">
+              <h2 class="text-xl font-bold">{{ course.title }}</h2>
+              <p class="mt-1 text-sm text-muted">Kreator: {{ course.creator_name or 'Akun dihapus' }} · {{ course.lesson_count }} materi</p>
+              <p class="mt-1 text-sm text-muted">{{ course.category_name or 'Tanpa kategori' }} · {{ 'Gratis' if not course.price else format_rupiah(course.price) }}</p>
+              {% if course.thumbnail_url and (course.thumbnail_url.startswith('https://') or course.thumbnail_url.startswith('/konten/media/')) %}
+                <img src="{{ course.thumbnail_url }}" alt="Thumbnail {{ course.title }}" class="mt-3 max-h-40 rounded-lg">
+              {% endif %}
+              <p class="mt-3 whitespace-pre-line">{{ course.description }}</p>
+              <h3 class="mt-4 font-semibold">Materi yang diajukan</h3>
+              {% if course.lessons %}
+                <ol class="mt-2 list-decimal space-y-3 pl-5">
+                  {% for lesson in course.lessons %}
+                    <li>
+                      <strong>{{ lesson.title }}</strong>
+                      {% if lesson.content_body %}<p class="mt-1 whitespace-pre-line text-sm text-muted">{{ lesson.content_body }}</p>{% endif %}
+                      {% if lesson.image_url %}<img src="{{ lesson.image_url }}" alt="" class="mt-2 max-h-48 rounded-lg">{% endif %}
+                    </li>
+                  {% endfor %}
+                </ol>
+              {% else %}
+                <p class="mt-2 text-sm text-muted">Belum ada materi.</p>
+              {% endif %}
+            </div>
+          </div>
+          <div class="mt-5 grid gap-3 sm:grid-cols-2">
+            <form method="post" action="{{ url_for('elearning.admin_review_course', course_id=course.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="approve">
+              <button type="submit" class="btn btn--primary">Setujui dan publikasikan</button>
+            </form>
+            <form method="post" action="{{ url_for('elearning.admin_review_course', course_id=course.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="action" value="reject">
+              <label class="block text-sm font-semibold">Alasan penolakan</label>
+              <textarea name="rejection_reason" rows="2" maxlength="500" required class="mt-1 w-full rounded-lg border border-line bg-page px-3 py-2"></textarea>
+              <button type="submit" class="btn btn-secondary mt-2">Tolak dan kirim catatan</button>
+            </form>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    {{ empty_state('Tidak ada pengajuan kelas', 'Pengajuan baru dari kreator akan muncul di sini.', 'Kembali ke daftar kelas', url_for('elearning.index'), 'check') }}
+  {% endif %}
+{% endblock %}

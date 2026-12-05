@@ -1,0 +1,37 @@
+{% extends "elearning/layout_elearning.html" %}
+{% from "_components/empty_state.html" import empty_state %}
+{% block title %}Kelas Kreator{% endblock %}
+{% block module_content %}
+  <header class="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <p class="text-sm font-semibold uppercase tracking-wide el-text">CMS E-Learning</p>
+      <h1 class="mt-1 text-3xl font-bold tracking-tight">Kelas Kreator</h1>
+      <p class="mt-1 text-muted">Buat kelas, susun materi, lalu ajukan ke admin untuk dipublikasikan.</p>
+    </div>
+    <a href="{{ url_for('elearning.creator_new_course') }}" class="btn btn--primary">Buat kelas baru</a>
+  </header>
+
+  {% if courses %}
+    <div class="grid gap-4">
+      {% for course in courses %}
+        <article class="rounded-xl border border-line bg-surface p-5 shadow-sm">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="min-w-0">
+              <h2 class="text-lg font-bold">{{ course.title }}</h2>
+              <p class="mt-1 text-sm text-muted">{{ course.lesson_count }} materi</p>
+              <p class="mt-2"><span class="badge badge--accent">{{ status_labels[course.publication_status] }}</span></p>
+              {% if course.rejection_reason %}
+                <p class="mt-3 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-200">
+                  <strong>Catatan admin:</strong> {{ course.rejection_reason }}
+                </p>
+              {% endif %}
+            </div>
+            <a href="{{ url_for('elearning.creator_edit_course', course_id=course.id) }}" class="btn btn-secondary">Kelola kelas</a>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    {{ empty_state('Belum ada kelas buatan Anda', 'Mulai dengan membuat kelas dan menambahkan materi pembelajaran.', 'Buat kelas baru', url_for('elearning.creator_new_course'), 'elearning') }}
+  {% endif %}
+{% endblock %}

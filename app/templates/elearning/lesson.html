@@ -49,6 +49,10 @@
         {% endif %}
       {% endif %}
 
+      {% if current.image_url %}
+        <img src="{{ current.image_url }}" alt="" class="mb-6 max-h-[32rem] w-full rounded-xl object-contain">
+      {% endif %}
+
       {% if blocks %}
         <div class="el-prose {{ 'mt-6' if current.content_type == 'video' }}">
           {% if current.content_type == 'video' %}<h2 class="mb-3 text-lg font-bold">Catatan materi</h2>{% endif %}
