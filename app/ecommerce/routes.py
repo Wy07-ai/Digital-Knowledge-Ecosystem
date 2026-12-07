@@ -686,18 +686,20 @@ def order_detail(order_code):
 PRODUCT_STATUS_LABELS = {
     "draft": "Draft",
     "pending": "Menunggu Persetujuan",
-    "approved": "Disetujui",
+    "approved": "Terbit",
     "rejected": "Ditolak",
 }
 
 
 def _creator_product_or_404(product_id):
     row = get_db().execute(
-        "SELECT * FROM products WHERE id = ?", (product_id,)
+        "SELECT p.* FROM products p WHERE p.id = ? AND "
+        "(? = 'admin' OR (p.creator_id = ? AND "
+        "(p.course_id IS NULL OR EXISTS "
+        "(SELECT 1 FROM courses c WHERE c.id = p.course_id AND c.creator_id = ?))))",
+        (product_id, g.user["role"], g.user["id"], g.user["id"]),
     ).fetchone()
-    if row is None or (
-        g.user["role"] != "admin" and row["creator_id"] != g.user["id"]
-    ):
+    if row is None:
         abort(404)
     return dict(row)
 
@@ -756,12 +758,14 @@ def _read_product_form(product=None):
                 course_id = int(raw_course_id)
                 if course_id <= 9_223_372_036_854_775_807:
                     course = db.execute(
-                        "SELECT id FROM courses WHERE id = ?", (course_id,)
+                        "SELECT id FROM courses WHERE id = ? "
+                        "AND (creator_id = ? OR ? = 'admin')",
+                        (course_id, g.user["id"], g.user["role"]),
                     ).fetchone()
             except ValueError:
                 course = None
         if course is None:
-            errors["course_id"] = "Pilih kelas E-Learning untuk produk kursus."
+            errors["course_id"] = "Pilih kelas E-Learning milik Anda."
         else:
             values["course_id"] = course["id"]
     return values, errors
@@ -803,12 +807,15 @@ def _product_form_render(product=None, values=None, errors=None, status=200):
     categories = db.execute(
         "SELECT id, name FROM categories WHERE module_key = 'ecommerce' ORDER BY name COLLATE NOCASE"
     ).fetchall()
-    current_course_id = product["course_id"] if product else None
-    courses = db.execute(
-        "SELECT id, title FROM courses WHERE (is_published = 1 AND publication_status = 'approved') "
-        "OR id = ? ORDER BY title COLLATE NOCASE",
-        (current_course_id,),
-    ).fetchall()
+    if g.user["role"] == "admin":
+        courses = db.execute(
+            "SELECT id, title FROM courses ORDER BY title COLLATE NOCASE"
+        ).fetchall()
+    else:
+        courses = db.execute(
+            "SELECT id, title FROM courses WHERE creator_id = ? ORDER BY title COLLATE NOCASE",
+            (g.user["id"],),
+        ).fetchall()
     images = db.execute(
         "SELECT id, image_url FROM product_images WHERE product_id = ? ORDER BY sort_order, id",
         (product["id"],),
@@ -861,7 +868,7 @@ def product_new():
         flash(MSG_CSRF, "error")
         return redirect(url_for("ecommerce.product_new"))
     action = request.form.get("action", "save")
-    if action not in ("save", "submit"):
+    if action not in ("save", "submit", "publish"):
         abort(400)
     values, errors = _read_product_form()
     thumbnail_url = None
@@ -884,15 +891,22 @@ def product_new():
     except UploadError as exc:
         return _product_form_render(values=values, errors={"images": str(exc)}, status=400)
     db = get_db()
-    publication_status = "pending" if action == "submit" else "draft"
+    publish = action in ("submit", "publish")
+    publication_status = "approved" if publish else "draft"
     try:
         cursor = db.execute(
             "INSERT INTO products (category_id, course_id, name, slug, description, price, image_url, "
             "product_type, is_active, creator_id, publication_status) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)",
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (int(values["category_id"]), values["course_id"], values["name"],
              f"draft-{g.user['id']}-{secrets.token_hex(6)}", values["description"], values["price"],
-             thumbnail_url, values["product_type"], g.user["id"], publication_status),
+             thumbnail_url, values["product_type"],
+             int(publish and (values["product_type"] != "course" or values["course_id"] is None
+                              or get_db().execute(
+                                  "SELECT is_published FROM courses WHERE id = ?",
+                                  (values["course_id"],),
+                              ).fetchone()["is_published"])),
+             g.user["id"], publication_status),
         )
         product_id = cursor.lastrowid
         db.execute("UPDATE products SET slug = ? WHERE id = ?",
@@ -909,8 +923,7 @@ def product_new():
         current_app.logger.exception("Gagal membuat produk creator_id=%s", g.user["id"])
         flash(MSG_SAVE_FAILED, "error")
         return _product_form_render(values=values, status=500)
-    flash("Produk diajukan untuk persetujuan admin." if action == "submit" else "Draft produk disimpan.",
-          "success")
+    flash("Produk berhasil diterbitkan." if publish else "Draft produk disimpan.", "success")
     return redirect(url_for("ecommerce.product_mine"))
 
 
@@ -924,7 +937,7 @@ def product_edit(product_id):
         flash(MSG_CSRF, "error")
         return redirect(url_for("ecommerce.product_edit", product_id=product_id))
     action = request.form.get("action", "save")
-    if action not in ("save", "submit"):
+    if action not in ("save", "submit", "publish"):
         abort(400)
     values, errors = _read_product_form(product)
     existing_images = get_db().execute(
@@ -961,16 +974,26 @@ def product_edit(product_id):
         return _product_form_render(product=product, values=values, errors={"images": str(exc)}, status=400)
 
     db = get_db()
-    publication_status = "pending" if action == "submit" else "draft"
+    publish = action in ("submit", "publish")
+    publication_status = "approved" if publish else "draft"
+    is_active = int(
+        publish and (
+            values["product_type"] != "course"
+            or values["course_id"] is None
+            or get_db().execute(
+                "SELECT is_published FROM courses WHERE id = ?", (values["course_id"],)
+            ).fetchone()["is_published"]
+        )
+    )
     try:
         db.execute(
             "UPDATE products SET category_id = ?, course_id = ?, name = ?, slug = ?, description = ?, "
-            "price = ?, image_url = ?, product_type = ?, is_active = 0, publication_status = ?, "
-            "rejection_reason = CASE WHEN ? = 'submit' THEN NULL ELSE rejection_reason END "
+            "price = ?, image_url = ?, product_type = ?, is_active = ?, publication_status = ?, "
+            "rejection_reason = CASE WHEN ? = 1 THEN NULL ELSE rejection_reason END "
             "WHERE id = ? AND (creator_id = ? OR ? = 'admin')",
             (int(values["category_id"]), values["course_id"], values["name"],
              _product_slug(values["name"], product_id), values["description"], values["price"],
-             thumbnail_url, values["product_type"], publication_status, action, product_id,
+             thumbnail_url, values["product_type"], is_active, publication_status, int(publish), product_id,
              g.user["id"], g.user["role"]),
         )
         if remove_ids:
@@ -987,7 +1010,7 @@ def product_edit(product_id):
             "INSERT INTO product_images (product_id, image_url, sort_order) VALUES (?, ?, ?)",
             ((product_id, image_url, next_order + index) for index, image_url in enumerate(gallery_urls)),
         )
-        log_activity("ecommerce", "product_submit" if action == "submit" else "product_edit",
+        log_activity("ecommerce", "product_publish" if publish else "product_edit",
                      f"Produk #{product_id} berstatus {publication_status}", commit=False)
         db.commit()
     except sqlite3.Error:
@@ -995,8 +1018,7 @@ def product_edit(product_id):
         current_app.logger.exception("Gagal menyimpan produk id=%s", product_id)
         flash(MSG_SAVE_FAILED, "error")
         return _product_form_render(product=product, values=values, status=500)
-    flash("Produk diajukan untuk persetujuan admin." if action == "submit" else "Perubahan produk disimpan sebagai draft.",
-          "success")
+    flash("Produk berhasil diterbitkan." if publish else "Perubahan produk disimpan sebagai draft.", "success")
     return redirect(url_for("ecommerce.product_mine"))
 
 

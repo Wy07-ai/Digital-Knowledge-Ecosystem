@@ -175,10 +175,8 @@ class EditorBase(unittest.TestCase):
         )
 
     def submit_and_approve(self, cl, **values):
-        response = self.create(cl, action="submit", **values)
+        response = self.create(cl, action="publish", **values)
         doc_id = self.db().execute("SELECT id FROM content_documents ORDER BY id DESC LIMIT 1").fetchone()["id"]
-        review = self.approve_content(doc_id)
-        self.assertEqual(review.status_code, 302)
         return response, doc_id
 
 
@@ -243,26 +241,11 @@ class PermissionTests(EditorBase):
 
 
 class DraftFlowTests(EditorBase):
-    def test_pengajuan_tinjauan_admin_tetap_dapat_dipakai(self):
+    def test_terbitkan_langsung_tanpa_tinjauan_admin(self):
         creator = self.client("biasa@x.test")
-        self.create(creator, title="Konten Diajukan", action="submit")
+        self.create(creator, title="Konten Diajukan", action="publish")
         self.assertEqual(self.db().execute(
-            "SELECT publication_status FROM content_documents WHERE id = 1").fetchone()[0], "pending")
-        rejected = self.approve_content(1, action="reject", reason="Tambahkan sumber.")
-        self.assertEqual(rejected.status_code, 302)
-        edit_path = "/konten/1/sunting"
-        page = creator.get(edit_path).get_data(as_text=True)
-        self.assertIn("Tambahkan sumber.", page)
-        loaded = re.search(r'name="loaded_at" value="([^"]*)"', page).group(1)
-        submitted = creator.post(edit_path, data={
-            "csrf_token": self.token(page), "loaded_at": loaded, "title": "Konten Diajukan",
-            "module_key": "portal", "body_html": "<p>Sumber sudah ditambahkan.</p>", "action": "submit",
-        })
-        self.assertEqual(submitted.status_code, 302)
-        row = self.db().execute(
-            "SELECT publication_status, rejection_reason FROM content_documents WHERE id = 1").fetchone()
-        self.assertEqual((row["publication_status"], row["rejection_reason"]), ("pending", None))
-        self.assertEqual(self.approve_content(1).status_code, 302)
+            "SELECT publication_status FROM content_documents WHERE id = 1").fetchone()[0], "approved")
         self.assertEqual(creator.get("/konten/baca/konten-diajukan-1").status_code, 200)
 
     def test_member_tanpa_izin_dapat_menerbitkan_langsung_di_lima_aplikasi(self):
@@ -342,18 +325,16 @@ class DraftFlowTests(EditorBase):
                                                    "body_html": "<p>a</p>"})
         self.assertEqual(long_title.status_code, 400)
 
-    def test_perubahan_konten_terbit_kembali_menunggu_persetujuan(self):
+    def test_perubahan_konten_terbit_tayang_langsung(self):
         cl = self.client("p1@x.test")
         self.submit_and_approve(cl, title="Terbit", body="<p>Lama</p>")
         page = cl.get("/konten/1/sunting").get_data(as_text=True)
         self.assertIn("Kembalikan ke draf", page)
         loaded = re.search(r'name="loaded_at" value="([^"]*)"', page).group(1)
         cl.post("/konten/1/sunting", data={"csrf_token": self.token(page), "loaded_at": loaded, "title": "Terbit",
-                                           "module_key": "portal", "body_html": "<p>Baru</p>", "action": "submit"})
+                                           "module_key": "portal", "body_html": "<p>Baru</p>", "action": "publish"})
         self.assertEqual(self.db().execute(
-            "SELECT publication_status FROM content_documents WHERE id = 1").fetchone()[0], "pending")
-        self.assertEqual(self.client().get("/konten/baca/terbit-1").status_code, 404)
-        self.approve_content(1)
+            "SELECT publication_status FROM content_documents WHERE id = 1").fetchone()[0], "approved")
         self.assertIn("Baru", self.client().get("/konten/baca/terbit-1").get_data(as_text=True))
         page = cl.get("/konten/1/sunting").get_data(as_text=True)
         cl.post("/konten/1/tarik", data={"csrf_token": self.token(page)})
@@ -394,8 +375,7 @@ class DraftFlowTests(EditorBase):
     def test_xss_di_judul_dan_isi_tidak_lolos_ke_halaman_baca(self):
         cl = self.client("p1@x.test")
         self.create(cl, title='<img src=x onerror=alert(1)>', body='<p>a</p><script>alert(2)</script><img src=x onerror=alert(3)>',
-                    action="submit")
-        self.approve_content(1)
+                    action="publish")
         slug = self.db().execute("SELECT slug FROM content_documents").fetchone()["slug"]
         for url in (f"/konten/baca/{slug}", "/konten/", "/konten/saya", "/konten/1/sunting", "/konten/1/pratinjau"):
             html = cl.get(url).get_data(as_text=True)
@@ -404,8 +384,7 @@ class DraftFlowTests(EditorBase):
             self.assertNotIn("<img src=x onerror", html, url)
 
     def test_isi_database_yang_dirusak_tetap_dibersihkan_saat_tampil(self):
-        self.create(self.client("p1@x.test"), action="submit", title="Rusak")
-        self.approve_content(1)
+        self.create(self.client("p1@x.test"), action="publish", title="Rusak")
         conn = self.db()
         conn.execute("UPDATE content_documents SET body_html = '<p>ok</p><script>alert(9)</script><img src=x onerror=alert(8)>'")
         conn.commit()
@@ -491,14 +470,12 @@ class UploadTests(EditorBase):
     def test_gambar_masuk_ke_konten_terbit(self):
         cl = self.client("p1@x.test")
         name = self.upload(cl, png_bytes()).get_json()["name"]
-        self.create(cl, title="Bergambar", body=f'<p><img src="/konten/media/{name}" alt="Contoh"></p>', action="submit")
-        self.approve_content(1)
+        self.create(cl, title="Bergambar", body=f'<p><img src="/konten/media/{name}" alt="Contoh"></p>', action="publish")
         html = self.client().get("/konten/baca/bergambar-1").get_data(as_text=True)
         self.assertIn(f'src="/konten/media/{name}"', html)
         self.assertIn('alt="Contoh"', html)
         # gambar yang tidak pernah diunggah dibuang
-        self.create(cl, title="Palsu", body=f'<p>x</p><img src="/konten/media/{NAME}.png">', action="submit")
-        self.approve_content(2)
+        self.create(cl, title="Palsu", body=f'<p>x</p><img src="/konten/media/{NAME}.png">', action="publish")
         self.assertNotIn(NAME, self.client().get("/konten/baca/palsu-2").get_data(as_text=True))
 
     def test_penolakan_format_dan_isi(self):
@@ -617,15 +594,16 @@ class CspAndTemplateTests(EditorBase):
                        'data-cmd="italic"', 'data-cmd="underline"', 'data-cmd="insertUnorderedList"',
                        'data-cmd="insertOrderedList"', 'data-cmd="justifyCenter"', "data-ce-image", 'accept="image/png,image/jpeg,image/gif,image/webp"',
                        'value="serif"', 'value="mono"', 'value="xxl"', "Pratinjau", "Simpan draf",
-                       "Terbitkan langsung", "Ajukan tinjauan admin"):
+                       "Terbitkan"):
             self.assertIn(needle, html, needle)
+        self.assertNotIn("Ajukan tinjauan admin", html)
 
     def test_log_aktivitas_dan_navigasi(self):
         cl = self.client("p1@x.test")
-        self.create(cl, action="submit")
+        self.create(cl, action="publish")
         actions = [r[0] for r in self.db().execute("SELECT action FROM activity_logs WHERE user_id = 1")]
-        self.assertIn("content_submit", actions)
-        self.assertIn("Ajukan konten untuk persetujuan", cl.get("/infosys/log").get_data(as_text=True))
+        self.assertIn("content_publish", actions)
+        self.assertIn("Terbitkan konten", cl.get("/infosys/log").get_data(as_text=True))
         crumbs = cl.get("/konten/1/sunting").get_data(as_text=True)
         self.assertIn("Konten Saya", crumbs)
 

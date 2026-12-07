@@ -45,7 +45,7 @@ EXCERPT_CHARS = 170
 STATUS_LABELS = {
     "draft": "Draf",
     "pending": "Menunggu Persetujuan",
-    "approved": "Disetujui",
+    "approved": "Terbit",
     "rejected": "Ditolak",
 }
 STATUS_FILTER = {
@@ -213,15 +213,17 @@ def new():
                                                   "module_key": request.form.get("module_key", ""),
                                                   "body_html": request.form.get("body_html", "")[:MAX_BODY_CHARS]})
     action = request.form.get("action", "save")
-    if action not in ("save", "submit", "publish"):
+    if action == "submit":
+        action = "publish"
+    if action not in ("save", "publish"):
         abort(400)
     values, errors = _read_form(db)
-    if action in ("submit", "publish") and not errors and not _has_content(values["body_html"]):
+    if action == "publish" and not errors and not _has_content(values["body_html"]):
         errors.append(MSG_EMPTY_BODY)
     if errors:
         return _render_editor(status=400, values=values, errors=errors)
     now = now_iso()
-    publication_status = {"save": "draft", "submit": "pending", "publish": "approved"}[action]
+    publication_status = {"save": "draft", "publish": "approved"}[action]
     legacy_status = "published" if publication_status == "approved" else "draft"
     try:
         cur = db.execute(
@@ -236,7 +238,7 @@ def new():
                        (_make_slug(values["title"], doc_id), now, doc_id))
         log_activity(
             values["module_key"],
-            {"save": "content_create", "submit": "content_submit", "publish": "content_publish"}[action],
+            {"save": "content_create", "publish": "content_publish"}[action],
             f"{values['title']} (status: {publication_status})", commit=False)
         db.commit()
     except sqlite3.Error:
@@ -245,10 +247,7 @@ def new():
     if publication_status == "approved":
         flash(MSG_PUBLISHED, "success")
         return redirect(url_for("editor.view", slug=_doc_row(db, doc_id)["slug"]))
-    if publication_status == "pending":
-        flash("Konten diajukan dan menunggu persetujuan admin.", "success")
-    else:
-        flash("Draf tersimpan. Anda bisa membukanya lagi kapan saja dari Konten Saya.", "success")
+    flash("Draf tersimpan. Anda bisa membukanya lagi kapan saja dari Konten Saya.", "success")
     return redirect(url_for("editor.edit", doc_id=doc_id))
 
 
@@ -262,17 +261,19 @@ def edit(doc_id):
     if not _csrf_ok():
         return redirect(url_for("editor.edit", doc_id=doc_id))
     action = request.form.get("action", "save")
-    if action not in ("save", "submit", "publish"):
+    if action == "submit":
+        action = "publish"
+    if action not in ("save", "publish"):
         abort(400)
     values, errors = _read_form(db)
-    if action in ("submit", "publish") and not errors and not _has_content(values["body_html"]):
+    if action == "publish" and not errors and not _has_content(values["body_html"]):
         errors.append(MSG_EMPTY_BODY)
     if not errors and request.form.get("loaded_at", "") != doc["updated_at"]:
         return _render_editor(status=409, doc=doc, values=values, errors=[MSG_CONFLICT])
     if errors:
         return _render_editor(status=400, doc=doc, values=values, errors=errors)
     now = now_iso()
-    publication_status = {"save": "draft", "submit": "pending", "publish": "approved"}[action]
+    publication_status = {"save": "draft", "publish": "approved"}[action]
     legacy_status = "published" if publication_status == "approved" else "draft"
     try:
         db.execute(
@@ -286,7 +287,7 @@ def edit(doc_id):
         )
         log_activity(
             values["module_key"],
-            {"save": "content_update", "submit": "content_submit", "publish": "content_publish"}[action],
+            {"save": "content_update", "publish": "content_publish"}[action],
             f"{values['title']} (status: {publication_status})", commit=False)
         db.commit()
     except sqlite3.Error:
@@ -295,10 +296,7 @@ def edit(doc_id):
     if publication_status == "approved":
         flash(MSG_PUBLISHED, "success")
         return redirect(url_for("editor.view", slug=_doc_row(db, doc_id)["slug"]))
-    if publication_status == "pending":
-        flash("Perubahan diajukan dan menunggu persetujuan admin.", "success")
-    else:
-        flash("Perubahan disimpan sebagai draf. Ajukan kembali setelah siap.", "success")
+    flash("Perubahan disimpan sebagai draf. Terbitkan kembali bila sudah siap.", "success")
     return redirect(url_for("editor.edit", doc_id=doc_id))
 
 

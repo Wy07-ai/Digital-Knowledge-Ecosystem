@@ -15,10 +15,6 @@
       <a href="{{ url_for('portal.creator_articles') }}"
          class="pt-nav-link {% if ep in ('portal.creator_articles', 'portal.creator_new_article', 'portal.creator_edit_article') %}is-active{% endif %}">Kelola Artikel</a>
       <a href="{{ url_for('portal.creator_new_article') }}" class="pt-nav-link">+ Artikel</a>
-      {% if current_user and current_user['role'] == 'admin' %}
-        <a href="{{ url_for('portal.admin_article_reviews') }}"
-           class="pt-nav-link {% if ep in ('portal.admin_article_reviews', 'portal.admin_review_article') %}is-active{% endif %}">Persetujuan</a>
-      {% endif %}
     {% endif %}
   </nav>
   {% block module_content %}{% endblock %}

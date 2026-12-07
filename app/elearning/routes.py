@@ -82,9 +82,13 @@ def _course_query(extra_select="", extra_join="", order_by=""):
     SELECT c.*, cat.name AS category_name{extra_select},
            (SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.id) AS lesson_count,
            (SELECT COALESCE(SUM(l.duration_min), 0) FROM lessons l WHERE l.course_id = c.id) AS total_minutes,
-           (SELECT MIN(p.price) FROM products p WHERE p.course_id = c.id) AS price,
-           (SELECT p.slug FROM products p WHERE p.course_id = c.id AND p.is_active = 1
-             ORDER BY p.price ASC, p.id ASC LIMIT 1) AS product_slug
+           (SELECT p.price FROM products p
+             WHERE p.course_id = c.id AND p.product_type = 'course' AND p.creator_id IS c.creator_id
+             ORDER BY p.id LIMIT 1) AS price,
+           (SELECT p.slug FROM products p
+             WHERE p.course_id = c.id AND p.product_type = 'course'
+               AND p.creator_id IS c.creator_id AND p.is_active = 1
+             ORDER BY p.id LIMIT 1) AS product_slug
       FROM courses c
       LEFT JOIN categories cat ON cat.id = c.category_id{extra_join}
      WHERE c.is_published = 1 AND c.publication_status = 'approved' {{where}}
@@ -802,7 +806,7 @@ def settings():
 PUBLICATION_LABELS = {
     "draft": "Draft",
     "pending": "Menunggu Persetujuan",
-    "approved": "Disetujui",
+    "approved": "Terbit",
     "rejected": "Ditolak",
 }
 MAX_COURSE_PRICE = 1_000_000_000
@@ -813,6 +817,8 @@ def _creator_course_or_404(course_id):
         "c.id = ? AND c.creator_id = ?", (course_id, g.user["id"]))
     row = get_db().execute(
         "SELECT c.*, (SELECT p.price FROM products p WHERE p.course_id = c.id "
+        "AND p.product_type = 'course' "
+        "AND p.creator_id IS c.creator_id "
         f"ORDER BY p.id LIMIT 1) AS price FROM courses c WHERE {where}",
         params,
     ).fetchone()
@@ -876,10 +882,12 @@ def _product_slug(title, course_id):
     return f"{slugify(title, 55) or 'kelas'}-{course_id}"
 
 
-def _sync_course_product(db, course_id, values, thumbnail_url):
+def _sync_course_product(db, course_id, values, thumbnail_url, publication_status="draft"):
     price = int(values["price"])
     product = db.execute(
-        "SELECT id FROM products WHERE course_id = ? ORDER BY id LIMIT 1", (course_id,)
+        "SELECT id FROM products WHERE course_id = ? AND product_type = 'course' AND creator_id IS "
+        "(SELECT creator_id FROM courses WHERE id = ?) ORDER BY id LIMIT 1",
+        (course_id, course_id),
     ).fetchone()
     product_values = (
         values["title"], _product_slug(values["title"], course_id), values["description"],
@@ -888,9 +896,9 @@ def _sync_course_product(db, course_id, values, thumbnail_url):
     if product:
         db.execute(
             "UPDATE products SET name = ?, slug = ?, description = ?, price = ?, image_url = ?, "
-            "creator_id = (SELECT creator_id FROM courses WHERE id = ?), "
-            "publication_status = 'draft', is_active = 0 WHERE id = ?",
-            (*product_values[:-1], course_id, product["id"]),
+            "publication_status = ?, is_active = CASE WHEN ? = 'approved' AND ? > 0 THEN 1 ELSE 0 END "
+            "WHERE id = ?",
+            (*product_values[:-1], publication_status, publication_status, price, product["id"]),
         )
         db.execute("UPDATE products SET publication_status = 'draft', is_active = 0 "
                    "WHERE course_id = ? AND id != ?",
@@ -899,8 +907,9 @@ def _sync_course_product(db, course_id, values, thumbnail_url):
         db.execute(
             "INSERT INTO products (course_id, name, slug, description, price, image_url, product_type, "
             "creator_id, publication_status, is_active) "
-            "VALUES (?, ?, ?, ?, ?, ?, 'course', (SELECT creator_id FROM courses WHERE id = ?), 'draft', 0)",
-            (course_id, *product_values[:5], course_id),
+            "VALUES (?, ?, ?, ?, ?, ?, 'course', (SELECT creator_id FROM courses WHERE id = ?), ?, ?)",
+            (course_id, *product_values[:5], course_id, publication_status,
+             int(publication_status == "approved" and price > 0)),
         )
 
 
@@ -977,7 +986,7 @@ def creator_new_course():
         current_app.logger.exception("Gagal membuat kelas untuk creator_id=%s", g.user["id"])
         flash(MSG_SAVE_FAILED, "error")
         return _cms_render(values=values, status=500)
-    flash("Draft kelas berhasil dibuat. Tambahkan materi sebelum mengajukan.", "success")
+    flash("Draft kelas berhasil dibuat. Tambahkan materi sebelum menerbitkan.", "success")
     return redirect(url_for("elearning.creator_edit_course", course_id=course_id))
 
 
@@ -991,11 +1000,12 @@ def creator_edit_course(course_id):
         flash(MSG_CSRF, "error")
         return redirect(url_for("elearning.creator_edit_course", course_id=course_id))
     action = request.form.get("action", "save")
-    if action not in ("save", "submit"):
+    if action not in ("save", "submit", "publish"):
         abort(400)
     values, errors = _read_course_form()
-    if action == "submit" and not get_lessons(course_id):
-        errors["lessons"] = "Tambahkan minimal satu materi sebelum mengajukan kelas."
+    publish = action in ("submit", "publish")
+    if publish and not get_lessons(course_id):
+        errors["lessons"] = "Tambahkan minimal satu materi sebelum menerbitkan kelas."
     thumbnail_url = course["thumbnail_url"]
     if not errors:
         try:
@@ -1008,20 +1018,20 @@ def creator_edit_course(course_id):
         return _cms_render(course=course, values=values, errors=errors, status=400)
 
     db = get_db()
-    status = "pending" if action == "submit" else "draft"
+    status = "approved" if publish else "draft"
     try:
         db.execute(
             "UPDATE courses SET category_id = ?, title = ?, slug = ?, description = ?, level = ?, "
-            "thumbnail_url = ?, is_published = 0, publication_status = ? "
+            "thumbnail_url = ?, is_published = ?, publication_status = ? "
             "WHERE id = ? AND (creator_id = ? OR ? = 'admin')",
             (int(values["category_id"]), values["title"], _product_slug(values["title"], course_id),
-             values["description"], values["level"], thumbnail_url, status, course_id, g.user["id"],
+             values["description"], values["level"], thumbnail_url, int(publish), status, course_id, g.user["id"],
              g.user["role"]),
         )
-        _sync_course_product(db, course_id, values, thumbnail_url)
-        if action == "submit":
+        _sync_course_product(db, course_id, values, thumbnail_url, status)
+        if publish:
             db.execute("UPDATE courses SET rejection_reason = NULL WHERE id = ?", (course_id,))
-        log_activity("elearning", "creator_course_submit" if action == "submit" else "creator_course_edit",
+        log_activity("elearning", "creator_course_publish" if publish else "creator_course_edit",
                      f"Kelas #{course_id} berstatus {status}", commit=False)
         db.commit()
     except sqlite3.Error:
@@ -1029,7 +1039,7 @@ def creator_edit_course(course_id):
         current_app.logger.exception("Gagal menyimpan kelas id=%s", course_id)
         flash(MSG_SAVE_FAILED, "error")
         return _cms_render(course=course, values=values, status=500)
-    flash("Kelas diajukan untuk persetujuan admin." if action == "submit" else "Draft kelas disimpan.", "success")
+    flash("Kelas berhasil diterbitkan." if publish else "Draft kelas disimpan.", "success")
     return redirect(url_for("elearning.creator_courses"))
 
 
@@ -1189,7 +1199,8 @@ def admin_course_reviews():
         "SELECT c.id, c.title, c.description, c.level, c.thumbnail_url, c.created_at, cat.name AS category_name, "
         "u.full_name AS creator_name, "
         "(SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.id) AS lesson_count, "
-        "(SELECT MIN(p.price) FROM products p WHERE p.course_id = c.id) AS price "
+        "(SELECT p.price FROM products p WHERE p.course_id = c.id AND p.product_type = 'course' "
+        "AND p.creator_id IS c.creator_id ORDER BY p.id LIMIT 1) AS price "
         "FROM courses c LEFT JOIN users u ON u.id = c.creator_id "
         "LEFT JOIN categories cat ON cat.id = c.category_id "
         "WHERE c.publication_status = 'pending' ORDER BY c.id ASC"

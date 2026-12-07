@@ -122,7 +122,7 @@ class VersionOnFreshDbTests(TmpCase):
     def test_migrasi_izin_kreator_mempertahankan_data_lama_dan_mengubah_publikasi(self):
         source = os.path.join(ROOT, "migrations")
         for name in os.listdir(source):
-            if name.startswith("011_"):
+            if name.startswith(("011_", "012_")):
                 continue
             shutil.copy(os.path.join(source, name), self.mdir)
         conn = sqlite3.connect(self.db)
@@ -137,7 +137,7 @@ class VersionOnFreshDbTests(TmpCase):
             "VALUES (1, 'portal', 'Artikel Lama', 'artikel-lama', '<p>Isi</p>', 'published', '2026-01-01')"
         )
         conn.commit()
-        self.assertEqual(migrate.migrate(conn), [11])
+        self.assertEqual(migrate.migrate(conn), [11, 12])
         self.assertEqual(
             conn.execute("SELECT module_key FROM creator_permissions WHERE user_id = 1 ORDER BY module_key")
             .fetchall(),
@@ -147,6 +147,74 @@ class VersionOnFreshDbTests(TmpCase):
         self.assertEqual(
             conn.execute("SELECT status, publication_status FROM content_documents WHERE id = 1").fetchone(),
             ("published", "approved"),
+        )
+        conn.close()
+
+    def test_migrasi_12_menerbitkan_pending_dan_mengarantina_produk_kelas_lintas_pemilik(self):
+        conn = schema_db()
+        conn.execute("PRAGMA user_version = 11")
+        conn.executemany(
+            "INSERT INTO users (id, full_name, email, password_hash, role) VALUES (?, ?, ?, ?, ?)",
+            ((1, "Pemilik", "owner@test", "hash", "member"),
+             (2, "Anggota", "member@test", "hash", "member"),
+             (3, "Admin", "admin@test", "hash", "admin")),
+        )
+        conn.executemany(
+            "INSERT INTO courses (id, title, slug, creator_id, publication_status, is_published) "
+            "VALUES (?, ?, ?, ?, 'pending', 0)",
+            ((1, "Kelas terisi", "kelas-terisi", 1),
+             (2, "Kelas kosong", "kelas-kosong", 1)),
+        )
+        conn.execute("INSERT INTO lessons (course_id, order_no, title) VALUES (1, 1, 'Materi')")
+        conn.executemany(
+            "INSERT INTO products (id, course_id, name, slug, price, product_type, creator_id, "
+            "publication_status, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            ((1, 1, "Produk resmi", "resmi", 25000, "course", 1, "pending", 0),
+             (2, 1, "Produk asing", "asing", 0, "course", 2, "approved", 1),
+             (3, None, "Produk umum", "umum", 5000, "ebook", 2, "pending", 0)),
+        )
+        conn.executemany(
+            "INSERT INTO tutorials (id, title, slug, creator_id, publication_status) "
+            "VALUES (?, ?, ?, 1, 'pending')",
+            ((1, "Tutorial ada langkah", "tutorial-ada"),
+             (2, "Tutorial kosong", "tutorial-kosong")),
+        )
+        conn.execute("INSERT INTO tutorial_steps (tutorial_id, step_no, title) VALUES (1, 1, 'Langkah')")
+        conn.execute(
+            "INSERT INTO articles (id, title, slug, body, creator_id, publication_status) "
+            "VALUES (1, 'Artikel', 'artikel', '<p>Isi</p>', 1, 'pending')"
+        )
+        conn.execute(
+            "INSERT INTO content_documents "
+            "(id, author_id, module_key, title, body_html, status, publication_status) "
+            "VALUES (1, 1, 'portal', 'Dokumen', '<p>Isi</p>', 'draft', 'pending')"
+        )
+        conn.commit()
+
+        self.assertEqual(migrate.migrate(conn), [12])
+        self.assertEqual(
+            conn.execute("SELECT publication_status, is_published FROM courses ORDER BY id").fetchall(),
+            [("approved", 1), ("draft", 0)],
+        )
+        self.assertEqual(
+            conn.execute(
+                "SELECT publication_status, is_active FROM products ORDER BY id"
+            ).fetchall(),
+            [("approved", 1), ("draft", 0), ("approved", 1)],
+        )
+        self.assertEqual(
+            conn.execute("SELECT publication_status FROM tutorials ORDER BY id").fetchall(),
+            [("approved",), ("draft",)],
+        )
+        self.assertEqual(
+            conn.execute("SELECT publication_status FROM articles").fetchone(),
+            ("approved",),
+        )
+        self.assertEqual(
+            conn.execute(
+                "SELECT status, publication_status, slug FROM content_documents"
+            ).fetchone(),
+            ("published", "approved", "konten-1"),
         )
         conn.close()
 

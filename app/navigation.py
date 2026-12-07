@@ -176,7 +176,6 @@ node("ecommerce.settings", "Pengaturan", parent="ecommerce.index")
 node("ecommerce.product_mine", "Kelola Produk", parent="ecommerce.index")
 node("ecommerce.product_new", "Produk Baru", parent="ecommerce.product_mine")
 node("ecommerce.product_edit", "Edit Produk", parent="ecommerce.product_mine")
-node("ecommerce.product_reviews", "Persetujuan Produk", parent="ecommerce.index")
 
 # E-Learning: E-Learning > <judul kelas> > Materi N: <judul materi>
 #             E-Learning > <judul kelas> > Kuis > Hasil Kuis
@@ -189,7 +188,6 @@ node("elearning.settings", "Pengaturan", parent="elearning.index")
 node("elearning.creator_courses", "Kelola Kelas", parent="elearning.index")
 node("elearning.creator_new_course", "Buat Kelas", parent="elearning.creator_courses")
 node("elearning.creator_edit_course", "Edit Kelas", parent="elearning.creator_courses")
-node("elearning.admin_course_reviews", "Persetujuan Kelas", parent="elearning.index")
 
 # E-Tutorial: E-Tutorial > <judul tutorial> (satu halaman per langkah; indikator Step ada di halaman)
 node("etutorial.tutorial", _tutorial_title, parent="etutorial.index")
@@ -201,8 +199,6 @@ node("etutorial.creator_edit_tutorial", _own_tutorial_title, parent="etutorial.c
 node("etutorial.creator_new_step", "Tambah Langkah", parent="etutorial.creator_edit_tutorial")
 node("etutorial.creator_edit_step", "Edit Langkah", parent="etutorial.creator_edit_tutorial")
 node("etutorial.creator_move_step", "Urutkan Langkah", parent="etutorial.creator_edit_tutorial")
-node("etutorial.admin_tutorial_reviews", "Persetujuan Tutorial", parent="etutorial.index")
-node("etutorial.admin_review_tutorial", "Tinjau Tutorial", parent="etutorial.admin_tutorial_reviews")
 
 # Portal: Portal > <judul artikel>; Portal > Pengaturan
 node("portal.article", _article_title, parent="portal.index")
@@ -210,8 +206,6 @@ node("portal.settings", "Pengaturan", parent="portal.index")
 node("portal.creator_articles", "Kelola Artikel", parent="portal.index")
 node("portal.creator_new_article", "Artikel Baru", parent="portal.creator_articles")
 node("portal.creator_edit_article", _own_article_title, parent="portal.creator_articles")
-node("portal.admin_article_reviews", "Persetujuan Artikel", parent="portal.index")
-node("portal.admin_review_article", "Tinjau Artikel", parent="portal.admin_article_reviews")
 
 # Forum: Forum > <judul thread>; Forum > <judul thread> > Ubah/Hapus Balasan; Forum > Buat Thread, dst.
 node("forum.thread", _thread_title, parent="forum.index")

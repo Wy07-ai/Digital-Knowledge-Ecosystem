@@ -47,7 +47,7 @@ ACTION_LABELS = {
     "content_create": "Simpan draf konten",
     "content_update": "Ubah konten",
     "content_publish": "Terbitkan konten",
-    "content_submit": "Ajukan konten untuk persetujuan",
+    "content_submit": "Terbitkan konten",
     "content_approve": "Setujui dan terbitkan konten",
     "content_reject": "Tolak pengajuan konten",
     "content_unpublish": "Tarik konten ke draf",

@@ -53,7 +53,7 @@ MAX_STEP_CODE = 30_000
 PUBLICATION_LABELS = {
     "draft": "Draf",
     "pending": "Menunggu Persetujuan",
-    "approved": "Disetujui",
+    "approved": "Terbit",
     "rejected": "Ditolak",
 }
 
@@ -510,11 +510,12 @@ def creator_edit_tutorial(tutorial_id):
         flash(MSG_CSRF, "error")
         return redirect(url_for("etutorial.creator_edit_tutorial", tutorial_id=tutorial_id))
     action = request.form.get("action", "save")
-    if action not in ("save", "submit"):
+    if action not in ("save", "submit", "publish"):
         abort(400)
     values, errors = _read_tutorial_form()
-    if action == "submit" and not get_steps(tutorial_id):
-        errors["steps"] = "Tambahkan minimal satu langkah sebelum mengajukan tutorial."
+    publish = action in ("submit", "publish")
+    if publish and not get_steps(tutorial_id):
+        errors["steps"] = "Tambahkan minimal satu langkah sebelum menerbitkan tutorial."
     cover_url = tutorial["cover_url"]
     if not errors:
         try:
@@ -528,7 +529,7 @@ def creator_edit_tutorial(tutorial_id):
         return _tutorial_cms_render(tutorial=tutorial, values=values, errors=errors, status=400)
 
     db = get_db()
-    publication_status = "pending" if action == "submit" else "draft"
+    publication_status = "approved" if publish else "draft"
     try:
         db.execute(
             "UPDATE tutorials SET category_id = ?, title = ?, summary = ?, difficulty = ?, est_minutes = ?, "
@@ -537,7 +538,7 @@ def creator_edit_tutorial(tutorial_id):
             (int(values["category_id"]), values["title"], values["summary"], values["difficulty"],
              values["est_minutes"], cover_url, publication_status, tutorial_id, g.user["id"], g.user["role"]),
         )
-        log_activity(MODULE_KEY, "creator_tutorial_submit" if action == "submit" else "creator_tutorial_edit",
+        log_activity(MODULE_KEY, "creator_tutorial_publish" if publish else "creator_tutorial_edit",
                      f"Tutorial #{tutorial_id} berstatus {publication_status}", commit=False)
         db.commit()
     except sqlite3.Error:
@@ -545,7 +546,7 @@ def creator_edit_tutorial(tutorial_id):
         current_app.logger.exception("Gagal menyimpan tutorial id=%s", tutorial_id)
         flash(MSG_SAVE_FAILED, "error")
         return _tutorial_cms_render(tutorial=tutorial, values=values, status=500)
-    flash("Tutorial diajukan kepada admin." if action == "submit" else "Draft tutorial disimpan.", "success")
+    flash("Tutorial berhasil diterbitkan." if publish else "Draft tutorial disimpan.", "success")
     return redirect(url_for("etutorial.creator_tutorials"))
 
 

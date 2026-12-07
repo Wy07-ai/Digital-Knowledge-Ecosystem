@@ -30,9 +30,10 @@ Akun: `demo@dke.test` / `Demo12345` (sudah terdaftar di kelas gratis "Prinsip De
 |---|---------|-----------------------|
 | 19 | Masuk sebagai Member, buka `/elearning/kreator/kelas`, buat kelas dengan judul, deskripsi, kategori, harga, dan thumbnail | Kelas tersimpan sebagai Draft; tidak muncul pada Daftar Kelas atau katalog E-Commerce |
 | 20 | Tambahkan beberapa materi teks, unggah gambar, lalu gunakan tombol Naik/Turun | Materi dan gambar tersimpan; urutan materi berubah dan tampil di Ruang Belajar setelah kelas terbit |
-| 21 | Ajukan kelas tanpa materi | Pengajuan ditolak dengan petunjuk menambahkan materi |
-| 22 | Ajukan kelas dengan materi | Status Menunggu Persetujuan; kelas dan produk berbayar belum bisa dilihat/dibeli publik |
-| 23 | Sebagai admin buka `/elearning/admin/persetujuan`, tolak kelas dengan alasan | Kreator melihat status Ditolak dan catatan admin, lalu dapat mengedit dan mengajukan ulang |
-| 24 | Setujui pengajuan kelas | Kelas muncul di Daftar Kelas; produk berbayar aktif untuk checkout dan enrollment tetap dibuat saat checkout |
-| 25 | Ubah kelas yang disetujui dan simpan perubahan | Kelas kembali menjadi Draft dan tidak tampil saat ditinjau ulang; enrollment yang sudah tercatat tetap ada setelah kelas disetujui kembali |
+| 21 | Terbitkan kelas tanpa materi | Publikasi ditolak dengan petunjuk menambahkan materi |
+| 22 | Tambahkan minimal satu materi dan klik Terbitkan | Kelas langsung muncul di Daftar Kelas tanpa antrean admin |
+| 23 | Terbitkan kelas berbayar dan buka E-Commerce | Produk resmi kelas otomatis aktif; checkout tetap membuat enrollment |
+| 24 | Buat dan terbitkan kelas gratis dengan harga 0 | Detail kelas menawarkan enrollment gratis dan produk tidak muncul sebagai barang berbayar |
+| 25 | Ubah kelas terbit dan simpan sebagai draft | Kelas dan produk terkait ditarik dari katalog; enrollment yang sudah tercatat tetap ada |
 | 26 | Coba mengedit kelas dari akun kreator lain | Halaman edit mengembalikan 404; kreator hanya dapat mengelola kelas miliknya |
+| 27 | Buat produk Kursus Digital di E-Commerce dengan kelas milik kreator lain | Ditolak; harga kelas tidak berubah |

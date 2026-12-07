@@ -12,7 +12,7 @@
         </p>
       {% endif %}
     {% else %}
-      <p class="mt-1 text-muted">Draft kelas tidak tampil untuk publik sebelum disetujui admin.</p>
+      <p class="mt-1 text-muted">Tambahkan minimal satu materi, lalu terbitkan kelas agar dapat diakses.</p>
     {% endif %}
   </header>
 
@@ -64,7 +64,7 @@
 
     <div class="mt-6 flex flex-wrap gap-2">
       <button type="submit" name="action" value="save" class="btn btn-secondary">Simpan sebagai draft</button>
-      {% if course %}<button type="submit" name="action" value="submit" class="btn btn--primary">Ajukan persetujuan</button>{% endif %}
+      {% if course %}<button type="submit" name="action" value="publish" class="btn btn--primary">Terbitkan</button>{% endif %}
       <a href="{{ url_for('elearning.creator_courses') }}" class="btn btn-secondary">Kembali</a>
     </div>
   </form>

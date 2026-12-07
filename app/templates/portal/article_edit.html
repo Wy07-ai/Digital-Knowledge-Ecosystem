@@ -63,7 +63,7 @@
     {{ rich_field(values.body, csrf_token(), fonts, sizes, image_accept, max_image_bytes, max_image_label) }}
     <div class="flex flex-wrap gap-2">
       <button class="btn btn-secondary" name="action" value="save">Simpan draf</button>
-      <button class="btn btn--primary" name="action" value="submit">Ajukan persetujuan</button>
+      <button class="btn btn--primary" name="action" value="publish">Terbitkan</button>
       <a class="btn btn-secondary" href="{{ url_for('portal.creator_articles') }}">Kembali</a>
     </div>
   </form>

@@ -104,7 +104,7 @@ class ContentCmsTests(unittest.TestCase):
         self.assertEqual(response.status_code, 201, response.get_data(as_text=True))
         return response.json["url"]
 
-    def test_tutorial_draft_step_editor_reorder_approval_bookmark_and_owner_access(self):
+    def test_tutorial_draft_step_editor_reorder_publish_bookmark_and_owner_access(self):
         self.assertEqual(self.clients[3].get("/etutorial/kreator/tutorial").status_code, 200)
         form_path = "/etutorial/kreator/tutorial/baru"
         response = self.creator.post(
@@ -171,21 +171,13 @@ class ContentCmsTests(unittest.TestCase):
             "category_id": "1",
             "difficulty": "mudah",
             "est_minutes": "10",
-            "action": "submit",
+            "action": "publish",
         }
         response = self.creator.post(edit_path, data=edit_data)
         self.assertEqual(response.status_code, 302)
         self.assertEqual(self.sql("SELECT publication_status FROM tutorials WHERE id = ?", (tutorial_id,)),
-                         [("pending",)])
-        review_path = "/etutorial/admin/tutorial"
-        review_token = self.token(self.admin, review_path)
-        response = self.admin.post(
-            f"/etutorial/admin/tutorial/{tutorial_id}",
-            data={"csrf_token": review_token, "action": "approve"},
-        )
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(self.sql("SELECT publication_status FROM tutorials WHERE id = ?", (tutorial_id,)),
                          [("approved",)])
+        self.assertEqual(self.creator.get(f"/etutorial/tutorial/{slug}").status_code, 200)
         public = self.creator.get(f"/etutorial/tutorial/{slug}").get_data(as_text=True)
         self.assertLess(public.index("Langkah Dua"), public.index("Langkah Satu"))
         self.assertIn(second_image, public)
@@ -208,7 +200,7 @@ class ContentCmsTests(unittest.TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(self.creator.get(f"/etutorial/tutorial/{slug}").status_code, 404)
 
-    def test_article_submission_rejection_resubmission_approval_and_public_filter(self):
+    def test_article_publishes_immediately_and_is_owner_only(self):
         self.assertEqual(self.clients[3].get("/portal/kreator/artikel").status_code, 200)
         form_path = "/portal/kreator/artikel/baru"
         image_url = self.upload(self.creator, form_path, "article.png")
@@ -220,7 +212,7 @@ class ContentCmsTests(unittest.TestCase):
                 "excerpt": "Ringkasan artikel CMS.",
                 "category_id": "2",
                 "body_html": f'<h2>Isi artikel</h2><p>Konten portal.</p><img src="{image_url}" alt="Ilustrasi">',
-                "action": "submit",
+                "action": "publish",
                 "thumbnail": (BytesIO(png_bytes()), "article-cover.png"),
             },
             content_type="multipart/form-data",
@@ -229,50 +221,12 @@ class ContentCmsTests(unittest.TestCase):
         article_id = self.sql("SELECT id FROM articles WHERE title = 'Artikel CMS Unik'")[0][0]
         slug = self.sql("SELECT slug FROM articles WHERE id = ?", (article_id,))[0][0]
         self.assertEqual(self.sql("SELECT publication_status, creator_id FROM articles WHERE id = ?",
-                                  (article_id,)), [("pending", 1)])
-        self.assertEqual(self.creator.get(f"/portal/artikel/{slug}").status_code, 404)
-        self.assertNotIn("Artikel CMS Unik", self.creator.get("/portal/").get_data(as_text=True))
-        self.assertNotIn(f"/portal/artikel/{slug}",
-                         self.creator.get("/cari?q=Artikel+CMS+Unik").get_data(as_text=True))
+                                  (article_id,)), [("approved", 1)])
+        self.assertEqual(self.creator.get(f"/portal/artikel/{slug}").status_code, 200)
+        self.assertIn("Artikel CMS Unik", self.creator.get("/portal/").get_data(as_text=True))
         self.assertEqual(
             self.other.get(f"/portal/kreator/artikel/{article_id}/sunting").status_code, 404
         )
-
-        review_path = "/portal/admin/artikel"
-        response = self.admin.post(
-            f"/portal/admin/artikel/{article_id}",
-            data={
-                "csrf_token": self.token(self.admin, review_path),
-                "action": "reject",
-                "rejection_reason": "Perjelas sumber informasi",
-            },
-        )
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(
-            self.sql("SELECT publication_status, rejection_reason FROM articles WHERE id = ?", (article_id,)),
-            [("rejected", "Perjelas sumber informasi")],
-        )
-        self.assertIn("Perjelas sumber informasi",
-                      self.creator.get("/portal/kreator/artikel").get_data(as_text=True))
-
-        edit_path = f"/portal/kreator/artikel/{article_id}/sunting"
-        edit_data = {
-            "csrf_token": self.token(self.creator, edit_path),
-            "title": "Artikel CMS Unik",
-            "excerpt": "Ringkasan artikel CMS.",
-            "category_id": "2",
-            "body_html": f'<h2>Isi artikel</h2><p>Konten portal.</p><img src="{image_url}" alt="Ilustrasi">',
-            "action": "submit",
-        }
-        self.assertEqual(self.creator.post(edit_path, data=edit_data).status_code, 302)
-        self.assertEqual(self.sql("SELECT publication_status, rejection_reason FROM articles WHERE id = ?",
-                                  (article_id,)), [("pending", None)])
-        response = self.admin.post(
-            f"/portal/admin/artikel/{article_id}",
-            data={"csrf_token": self.token(self.admin, review_path), "action": "approve"},
-        )
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(self.creator.get(f"/portal/artikel/{slug}").status_code, 200)
         public = self.creator.get(f"/portal/artikel/{slug}").get_data(as_text=True)
         self.assertIn("<h2>Isi artikel</h2>", public)
         self.assertIn(image_url, public)

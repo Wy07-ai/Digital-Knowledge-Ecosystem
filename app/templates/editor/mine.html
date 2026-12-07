@@ -6,17 +6,16 @@
   <header class="ce-head">
     <h1 class="ce-title">{{ page_title }}</h1>
     <a class="btn btn-primary" href="{{ url_for('editor.new', aplikasi=module_key or None) }}">+ Konten baru</a>
-    {% if is_admin %}<a class="btn btn-secondary" href="{{ url_for('editor.admin_reviews') }}">Pengajuan menunggu</a>{% endif %}
   </header>
   <p class="ce-lead">{% if is_admin %}Semua konten dari semua penulis.{% else %}Konten yang Anda buat pada lima aplikasi Editor Konten.{% endif %}
     ({{ counts.get('draft', 0) }} draf, {{ counts.get('pending', 0) }} menunggu,
-    {{ counts.get('approved', 0) }} disetujui, {{ counts.get('rejected', 0) }} ditolak)</p>
+    {{ counts.get('approved', 0) }} terbit, {{ counts.get('rejected', 0) }} ditolak)</p>
 
   <nav class="ce-chips" aria-label="Saring status">
     <a href="{{ url_for('editor.mine', aplikasi=module_key or None) }}" class="ce-chip{{ ' is-active' if not status_key }}">Semua status</a>
     <a href="{{ url_for('editor.mine', status='draf', aplikasi=module_key or None) }}" class="ce-chip{{ ' is-active' if status_key == 'draf' }}">Draf</a>
     <a href="{{ url_for('editor.mine', status='menunggu', aplikasi=module_key or None) }}" class="ce-chip{{ ' is-active' if status_key == 'menunggu' }}">Menunggu</a>
-    <a href="{{ url_for('editor.mine', status='disetujui', aplikasi=module_key or None) }}" class="ce-chip{{ ' is-active' if status_key in ('disetujui', 'terbit') }}">Disetujui</a>
+    <a href="{{ url_for('editor.mine', status='disetujui', aplikasi=module_key or None) }}" class="ce-chip{{ ' is-active' if status_key in ('disetujui', 'terbit') }}">Terbit</a>
     <a href="{{ url_for('editor.mine', status='ditolak', aplikasi=module_key or None) }}" class="ce-chip{{ ' is-active' if status_key == 'ditolak' }}">Ditolak</a>
   </nav>
   <nav class="ce-chips" aria-label="Saring aplikasi">

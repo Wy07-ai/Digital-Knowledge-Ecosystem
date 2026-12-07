@@ -11,7 +11,7 @@
     {% if editing %}<span class="badge {{ 'badge--success' if is_published else 'badge--muted' }}">{{ status_labels[publication_status] }}</span>{% endif %}
   </header>
   <p class="ce-lead">Tulis dan atur tampilan konten langsung di sini, tanpa mengubah kode.
-    {% if is_published %}Perubahan dapat disimpan sebagai draf, diajukan untuk ditinjau, atau diterbitkan langsung.{% elif publication_status == 'pending' %}Konten sedang menunggu tinjauan; Anda tetap dapat menerbitkannya langsung.{% else %}Simpan sebagai draf, ajukan untuk tinjauan, atau terbitkan langsung.{% endif %}</p>
+    {% if is_published %}Perubahan dapat disimpan sebagai draf atau diterbitkan langsung.{% else %}Simpan sebagai draf atau terbitkan langsung.{% endif %}</p>
 
   {% if editing and doc.rejection_reason %}
     <div class="ce-alert" role="status">
@@ -81,8 +81,7 @@
 
     <div class="ce-actions">
       <button type="submit" name="action" value="save" class="btn btn-secondary">Simpan draf</button>
-      <button type="submit" name="action" value="publish" class="btn btn-primary">Terbitkan langsung</button>
-      <button type="submit" name="action" value="submit" class="btn btn-secondary">Ajukan tinjauan admin</button>
+      <button type="submit" name="action" value="publish" class="btn btn-primary">Terbitkan</button>
       <p class="ce-status" data-ce-status role="status" aria-live="polite"></p>
     </div>
   </form>

@@ -145,12 +145,26 @@ class EcommerceCmsTests(unittest.TestCase):
             self.clients[2].get(f"/ecommerce/kreator/produk/{product_id}/sunting").status_code,
             404,
         )
+        member_publish = self.create_product(self.clients[3], action="publish")
+        self.assertEqual(member_publish.status_code, 302)
+        member_product_id = self.product_id()
+        self.assertEqual(
+            self.sql(
+                "SELECT publication_status, is_active FROM products WHERE id = ?",
+                (member_product_id,),
+            ),
+            [("approved", 1)],
+        )
+        member_slug = self.sql("SELECT slug FROM products WHERE id = ?", (member_product_id,))[0][0]
+        self.assertEqual(
+            self.clients[3].get(f"/ecommerce/produk/{member_slug}").status_code, 200
+        )
         self.assertEqual(
             self.admin.get(f"/ecommerce/kreator/produk/{product_id}/sunting").status_code,
             200,
         )
 
-    def test_draft_rejection_resubmission_and_approval_control_public_visibility(self):
+    def test_draft_then_publish_controls_public_visibility(self):
         self.assertEqual(self.create_product().status_code, 302)
         product_id = self.product_id()
         slug = self.sql("SELECT slug FROM products WHERE id = ?", (product_id,))[0][0]
@@ -162,22 +176,39 @@ class EcommerceCmsTests(unittest.TestCase):
 
         self.assertEqual(self.submit_existing(product_id).status_code, 302)
         self.assertEqual(self.sql("SELECT publication_status, is_active FROM products WHERE id = ?",
-                                  (product_id,)), [("pending", 0)])
-        self.assertEqual(self.review(product_id, "reject", "Perbaiki deskripsi").status_code, 302)
-        self.assertEqual(self.sql("SELECT publication_status, rejection_reason FROM products WHERE id = ?",
-                                  (product_id,)), [("rejected", "Perbaiki deskripsi")])
-        self.assertIn("Perbaiki deskripsi",
-                      self.creator.get("/ecommerce/kreator/produk").get_data(as_text=True))
-
-        self.assertEqual(self.submit_existing(product_id).status_code, 302)
-        self.assertEqual(self.sql("SELECT publication_status, rejection_reason FROM products WHERE id = ?",
-                                  (product_id,)), [("pending", None)])
-        self.assertEqual(self.review(product_id, "approve").status_code, 302)
-        self.assertEqual(self.sql("SELECT publication_status, is_active FROM products WHERE id = ?",
                                   (product_id,)), [("approved", 1)])
         self.assertEqual(self.creator.get(f"/ecommerce/produk/{slug}").status_code, 200)
         self.assertIn("Produk Buatan Kreator",
                       self.creator.get("/ecommerce/?q=Produk+Buatan").get_data(as_text=True))
+
+    def test_all_members_see_product_management_and_cannot_attach_product_to_foreign_course(self):
+        response = self.clients[3].get("/ecommerce/")
+        self.assertIn("Kelola Produk", response.get_data(as_text=True))
+        self.sql(
+            "INSERT INTO courses (id, title, slug, creator_id, publication_status, is_published) "
+            "VALUES (1, 'Kelas pemilik lain', 'kelas-pemilik-lain', 1, 'approved', 1)"
+        )
+        response = self.create_product(
+            self.clients[2], action="publish",
+            extra=dict(PRODUCT_FORM, product_type="course", course_id="1"),
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM products"), [(0,)])
+
+        owner_product = self.create_product(
+            self.clients[1], action="publish",
+            extra=dict(PRODUCT_FORM, product_type="course", course_id="1"),
+        )
+        self.assertEqual(owner_product.status_code, 302)
+        product_id = self.product_id()
+        self.assertEqual(
+            self.sql("SELECT publication_status, is_active FROM products WHERE id = ?", (product_id,)),
+            [("approved", 1)],
+        )
+        self.assertEqual(
+            self.clients[2].get(f"/ecommerce/kreator/produk/{product_id}/sunting").status_code,
+            404,
+        )
 
     def test_thumbnail_and_gallery_upload_validation(self):
         bad = self.create_product(extra={
@@ -208,23 +239,18 @@ class EcommerceCmsTests(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(self.sql("SELECT COUNT(*) FROM products")[0][0], 0)
 
-    def test_course_product_requires_approved_course_and_checkout_still_enrolls(self):
+    def test_published_course_product_checkout_still_enrolls(self):
         self.sql(
             "INSERT INTO courses (id, title, slug, creator_id, publication_status) "
-            "VALUES (1, 'Kursus Uji', 'kursus-uji', 1, 'pending')"
+            "VALUES (1, 'Kursus Uji', 'kursus-uji', 1, 'approved')"
         )
+        self.sql("UPDATE courses SET is_published = 1 WHERE id = 1")
         course_form = dict(PRODUCT_FORM, product_type="course", course_id="1")
-        submitted = self.create_product(action="submit", extra=course_form)
+        submitted = self.create_product(action="publish", extra=course_form)
         self.assertEqual(submitted.status_code, 302)
         product_id = self.product_id()
-        self.assertEqual(self.review(product_id, "approve").status_code, 302)
         self.assertEqual(self.sql("SELECT publication_status, is_active FROM products WHERE id = ?",
-                                  (product_id,)), [("pending", 0)])
-
-        self.sql(
-            "UPDATE courses SET is_published = 1, publication_status = 'approved' WHERE id = 1"
-        )
-        self.assertEqual(self.review(product_id, "approve").status_code, 302)
+                                  (product_id,)), [("approved", 1)])
         slug = self.sql("SELECT slug FROM products WHERE id = ?", (product_id,))[0][0]
         product_page = self.creator.get(f"/ecommerce/produk/{slug}").get_data(as_text=True)
         token = re.search(r'name="csrf_token" value="([^"]+)"', product_page).group(1)

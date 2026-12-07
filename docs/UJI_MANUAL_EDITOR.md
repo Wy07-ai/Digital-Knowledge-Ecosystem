@@ -1,6 +1,6 @@
 # Uji manual: Editor Konten
 
-Prasyarat: `python seed.py --migrate` (versi skema 11), login `admin@dke.test`, dan akun Member uji.
+Prasyarat: `python seed.py --migrate` (versi skema terbaru), login `admin@dke.test`, dan akun Member uji.
 
 | # | Langkah | Hasil yang diharapkan |
 |---|---------|-----------------------|
@@ -14,8 +14,6 @@ Prasyarat: `python seed.py --migrate` (versi skema 11), login `admin@dke.test`, 
 | 8 | Coba unggah `.svg`, berkas teks diberi nama `.png`, dan gambar > 5 MB | Ditolak dengan pesan jelas |
 | 9 | Tempel (Ctrl+V) teks dari halaman web berformat | Masuk sebagai teks polos |
 | 10 | Klik "Simpan draf", lalu buka lewat Konten Saya | Isi dan format kembali utuh; tidak tampil publik |
-| 11 | Terbitkan konten langsung | Status Disetujui; konten segera tampil di `/konten/` sebagai Guest |
-| 12 | Buat konten lain, pilih "Ajukan tinjauan admin", lalu tolak melalui `/konten/admin` | Alur tinjauan tetap opsional; penulis melihat status Ditolak dan alasan, konten tidak tampil publik |
-| 13 | Perbaiki konten ditolak dan ajukan ulang; setujui sebagai Admin | Status Disetujui dan konten tampil publik |
-| 14 | Coba sunting konten Member lain dan akses URL langsung | 404; Admin tetap dapat mengelola semua konten |
-| 15 | Buka dua tab untuk konten yang sama, simpan di keduanya | Tab kedua mendapat pesan konflik tanpa kehilangan isi |
+| 11 | Klik **Terbitkan** | Konten langsung tampil di `/konten/` sebagai Guest |
+| 12 | Coba sunting konten Member lain dan akses URL langsung | 404; Admin tetap dapat mengelola semua konten |
+| 13 | Buka dua tab untuk konten yang sama, simpan di keduanya | Tab kedua mendapat pesan konflik tanpa kehilangan isi |

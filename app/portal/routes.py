@@ -63,7 +63,7 @@ MAX_ARTICLE_BODY = 200_000
 PUBLICATION_LABELS = {
     "draft": "Draf",
     "pending": "Menunggu Persetujuan",
-    "approved": "Disetujui",
+    "approved": "Terbit",
     "rejected": "Ditolak",
 }
 
@@ -560,7 +560,7 @@ def creator_new_article():
         flash(MSG_CSRF, "error")
         return redirect(url_for("portal.creator_new_article"))
     action = request.form.get("action", "save")
-    if action not in ("save", "submit"):
+    if action not in ("save", "submit", "publish"):
         abort(400)
     values, errors = _read_article_form(get_db())
     cover_url = None
@@ -573,7 +573,8 @@ def creator_new_article():
         return _article_cms_render(values=values, errors=errors, status=400)
 
     db = get_db()
-    publication_status = "pending" if action == "submit" else "draft"
+    publish = action in ("submit", "publish")
+    publication_status = "approved" if publish else "draft"
     now = now_iso()
     try:
         cursor = db.execute(
@@ -596,7 +597,7 @@ def creator_new_article():
         current_app.logger.exception("Gagal membuat artikel creator_id=%s", g.user["id"])
         flash(MSG_SAVE_FAILED, "error")
         return _article_cms_render(values=values, status=500)
-    flash("Artikel diajukan kepada admin." if action == "submit" else "Draft artikel disimpan.", "success")
+    flash("Artikel berhasil diterbitkan." if publish else "Draft artikel disimpan.", "success")
     return redirect(url_for("portal.creator_articles"))
 
 
@@ -610,7 +611,7 @@ def creator_edit_article(article_id):
         flash(MSG_CSRF, "error")
         return redirect(url_for("portal.creator_edit_article", article_id=article_id))
     action = request.form.get("action", "save")
-    if action not in ("save", "submit"):
+    if action not in ("save", "submit", "publish"):
         abort(400)
     values, errors = _read_article_form(get_db())
     cover_url = article_row["cover_url"]
@@ -626,17 +627,19 @@ def creator_edit_article(article_id):
         return _article_cms_render(article=article_row, values=values, errors=errors, status=400)
 
     db = get_db()
-    publication_status = "pending" if action == "submit" else "draft"
+    publish = action in ("submit", "publish")
+    publication_status = "approved" if publish else "draft"
     try:
         db.execute(
             "UPDATE articles SET category_id = ?, title = ?, excerpt = ?, body = ?, cover_url = ?, "
-            "read_minutes = ?, publication_status = ?, rejection_reason = NULL "
+            "read_minutes = ?, publication_status = ?, rejection_reason = NULL, "
+            "published_at = CASE WHEN ? = 1 THEN COALESCE(published_at, ?) ELSE published_at END "
             "WHERE id = ? AND (creator_id = ? OR ? = 'admin')",
             (int(values["category_id"]), values["title"], values["excerpt"], values["body"], cover_url,
-             estimate_minutes(len(to_text(values["body"]))), publication_status, article_id,
+             estimate_minutes(len(to_text(values["body"]))), publication_status, int(publish), now_iso(), article_id,
              g.user["id"], g.user["role"]),
         )
-        log_activity(MODULE_KEY, "creator_article_submit" if action == "submit" else "creator_article_edit",
+        log_activity(MODULE_KEY, "creator_article_publish" if publish else "creator_article_edit",
                      f"Artikel #{article_id} berstatus {publication_status}", commit=False)
         db.commit()
     except sqlite3.Error:
@@ -644,7 +647,7 @@ def creator_edit_article(article_id):
         current_app.logger.exception("Gagal menyimpan artikel id=%s", article_id)
         flash(MSG_SAVE_FAILED, "error")
         return _article_cms_render(article=article_row, values=values, status=500)
-    flash("Artikel diajukan kepada admin." if action == "submit" else "Draft artikel disimpan.", "success")
+    flash("Artikel berhasil diterbitkan." if publish else "Draft artikel disimpan.", "success")
     return redirect(url_for("portal.creator_articles"))
 
 

@@ -12,7 +12,7 @@
         </p>
       {% endif %}
     {% else %}
-      <p class="mt-1 text-muted">Produk baru tidak tampil di katalog sampai disetujui admin.</p>
+      <p class="mt-1 text-muted">Terbitkan produk agar langsung tampil di katalog.</p>
     {% endif %}
   </header>
 
@@ -96,7 +96,7 @@
 
     <div class="mt-6 flex flex-wrap gap-2">
       <button type="submit" name="action" value="save" class="btn btn-secondary">Simpan sebagai draft</button>
-      <button type="submit" name="action" value="submit" class="btn btn--primary">Ajukan persetujuan</button>
+      <button type="submit" name="action" value="publish" class="btn btn--primary">Terbitkan</button>
       <a href="{{ url_for('ecommerce.product_mine') }}" class="btn btn-secondary">Kembali</a>
     </div>
   </form>

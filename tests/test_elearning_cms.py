@@ -136,7 +136,7 @@ class ElearningCmsTests(unittest.TestCase):
                 "csrf_token": token, "title": "Kelas CMS Uji", "description": "Materi yang lengkap.",
                 "category_id": "1", "level": "pemula", "price": str(
                     self.sql("SELECT price FROM products WHERE course_id = ?", (course_id,))[0][0]
-                ), "action": "submit",
+                ), "action": "publish",
             },
         )
 
@@ -173,7 +173,7 @@ class ElearningCmsTests(unittest.TestCase):
         self.login(2)
         self.assertEqual(self.client.get(f"/elearning/kreator/kelas/{course_id}/sunting").status_code, 404)
 
-    def test_rejection_resubmission_approval_and_checkout(self):
+    def test_publish_requires_a_lesson_and_activates_paid_product(self):
         course_id = self.create_course()
         self.login(1)
         no_lessons = self.submit_course(course_id)
@@ -182,30 +182,6 @@ class ElearningCmsTests(unittest.TestCase):
                          [("draft",)])
         self.add_lesson(course_id, "Materi Satu")
         self.assertEqual(self.submit_course(course_id).status_code, 302)
-        self.assertEqual(
-            self.sql("SELECT publication_status, is_published FROM courses WHERE id = ?", (course_id,)),
-            [("pending", 0)],
-        )
-        self.login(3)
-        review_page = self.client.get("/elearning/admin/persetujuan").get_data(as_text=True)
-        self.assertIn("Kelas CMS Uji", review_page)
-        self.assertIn("Materi Satu", review_page)
-        token = self.token("/elearning/admin/persetujuan")
-        self.client.post(f"/elearning/admin/persetujuan/{course_id}", data={
-            "csrf_token": token, "action": "reject", "rejection_reason": "Lengkapi contoh materi.",
-        })
-        self.assertEqual(self.sql("SELECT publication_status FROM courses WHERE id = ?", (course_id,)),
-                         [("rejected",)])
-
-        self.login(1)
-        self.assertIn("Lengkapi contoh materi.", self.client.get("/elearning/kreator/kelas").get_data(as_text=True))
-        self.assertEqual(self.submit_course(course_id).status_code, 302)
-        self.login(3)
-        token = self.token("/elearning/admin/persetujuan")
-        approved = self.client.post(f"/elearning/admin/persetujuan/{course_id}", data={
-            "csrf_token": token, "action": "approve",
-        })
-        self.assertEqual(approved.status_code, 302)
         self.assertEqual(
             self.sql("SELECT publication_status, is_published FROM courses WHERE id = ?", (course_id,)),
             [("approved", 1)],
@@ -229,10 +205,6 @@ class ElearningCmsTests(unittest.TestCase):
         course_id = self.create_course(price=0)
         self.add_lesson(course_id, "Bacaan Gratis")
         self.submit_course(course_id)
-        self.login(3)
-        self.client.post(f"/elearning/admin/persetujuan/{course_id}", data={
-            "csrf_token": self.token("/elearning/admin/persetujuan"), "action": "approve",
-        })
         self.login(1)
         detail = self.client.get(f"/elearning/kelas/{course_id}").get_data(as_text=True)
         self.assertIn("Ikuti kelas gratis", detail)
@@ -243,6 +215,20 @@ class ElearningCmsTests(unittest.TestCase):
         self.assertEqual(self.sql("SELECT source FROM enrollments WHERE user_id = 1 AND course_id = ?",
                                   (course_id,)), [("free",)])
         self.assertEqual(self.sql("SELECT is_active FROM products WHERE course_id = ?", (course_id,)), [(0,)])
+
+    def test_kelas_mengabaikan_harga_produk_tidak_resmi(self):
+        course_id = self.create_course(price=250000)
+        self.add_lesson(course_id, "Materi Harga")
+        self.assertEqual(self.submit_course(course_id).status_code, 302)
+        self.sql(
+            "INSERT INTO products (course_id, name, slug, price, product_type, creator_id, "
+            "publication_status, is_active) VALUES (?, 'Produk asing', 'produk-asing', 0, "
+            "'course', 2, 'approved', 1)",
+            (course_id,),
+        )
+        with self.app.app_context():
+            from app.elearning.routes import get_course
+            self.assertEqual(get_course(course_id)["price"], 250000)
 
 
 if __name__ == "__main__":

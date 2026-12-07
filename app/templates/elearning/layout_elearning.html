@@ -18,11 +18,6 @@
       <a href="{{ url_for('elearning.creator_courses') }}"
          class="el-nav-link {% if ep in ('elearning.creator_courses', 'elearning.creator_new_course', 'elearning.creator_edit_course') %}is-active{% endif %}"
          {% if ep in ('elearning.creator_courses', 'elearning.creator_new_course', 'elearning.creator_edit_course') %}aria-current="page"{% endif %}>Kelola Kelas</a>
-      {% if current_user.role == 'admin' %}
-        <a href="{{ url_for('elearning.admin_course_reviews') }}"
-           class="el-nav-link {% if ep == 'elearning.admin_course_reviews' %}is-active{% endif %}"
-           {% if ep == 'elearning.admin_course_reviews' %}aria-current="page"{% endif %}>Persetujuan</a>
-      {% endif %}
     {% endif %}
   </nav>
   {% block module_content %}{% endblock %}
