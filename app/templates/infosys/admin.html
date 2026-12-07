@@ -16,6 +16,7 @@
          class="btn {{ 'btn-primary' if key == admin_tab else 'btn-secondary' }}" data-admin-tab="{{ key }}"
          {% if key == admin_tab %}aria-current="page"{% endif %}>{{ label }}</a>
     {% endfor %}
+    <a href="{{ url_for('infosys.admin_moderation') }}" class="btn btn-secondary">Moderasi Konten</a>
   </nav>
 
   {% if not rows %}
@@ -48,7 +49,7 @@
                 <td class="px-4 py-3">{{ r.author_name }}</td>
                 <td class="px-4 py-3 tabular-nums">{{ r.reply_count }}</td>
                 <td class="whitespace-nowrap px-4 py-3 text-muted">{{ r.created_at|waktu }}</td>
-                <td class="px-4 py-3 text-right"><a href="{{ url_for('infosys.admin_delete_thread', thread_id=r.id) }}" class="btn btn-secondary" data-admin-delete>{{ icon('trash', 'h-4 w-4') }}<span>Hapus<span class="sr-only"> topik {{ r.title }}</span></span></a></td>
+                <td class="px-4 py-3 text-right"><a href="{{ url_for('infosys.moderate_content', content_type='thread', content_id=r.id, action='delete') }}" class="btn btn-secondary">{{ icon('trash', 'h-4 w-4') }}<span>Hapus<span class="sr-only"> topik {{ r.title }}</span></span></a></td>
               </tr>
             {% elif admin_tab == 'balasan' %}
               <tr>
@@ -56,7 +57,7 @@
                 <td class="px-4 py-3">{{ r.author_name }}</td>
                 <td class="max-w-[12rem] break-words px-4 py-3"><a href="{{ url_for('forum.thread', thread_id=r.thread_id) }}#balasan-{{ r.id }}" class="underline underline-offset-2">{{ r.thread_title }}</a></td>
                 <td class="whitespace-nowrap px-4 py-3 text-muted">{{ r.created_at|waktu }}</td>
-                <td class="px-4 py-3 text-right"><a href="{{ url_for('infosys.admin_delete_post', post_id=r.id) }}" class="btn btn-secondary" data-admin-delete>{{ icon('trash', 'h-4 w-4') }}<span>Hapus<span class="sr-only"> balasan #{{ r.id }}</span></span></a></td>
+                <td class="px-4 py-3 text-right"><a href="{{ url_for('infosys.moderate_content', content_type='reply', content_id=r.id, action='delete') }}" class="btn btn-secondary">{{ icon('trash', 'h-4 w-4') }}<span>Hapus<span class="sr-only"> balasan #{{ r.id }}</span></span></a></td>
               </tr>
             {% else %}
               <tr>

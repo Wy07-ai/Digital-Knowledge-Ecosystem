@@ -6,6 +6,10 @@
     <h1 class="mt-1 text-3xl font-bold tracking-tight">{{ 'Edit produk' if product else 'Buat produk baru' }}</h1>
     {% if product %}
       <p class="mt-2"><span class="badge badge--accent">{{ status_labels[product.publication_status] }}</span></p>
+      {% if product.moderation_status != 'visible' %}
+        <p class="mt-2"><span class="badge badge--muted">{{ 'Disembunyikan admin' if product.moderation_status == 'hidden' else 'Dihapus admin' }}</span></p>
+        <p class="mt-2 text-sm text-muted">{{ product.moderation_reason or 'Produk ini tidak dapat diterbitkan ulang sendiri.' }}</p>
+      {% endif %}
       {% if product.rejection_reason %}
         <p class="mt-3 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-200">
           <strong>Catatan admin:</strong> {{ product.rejection_reason }}
@@ -96,7 +100,9 @@
 
     <div class="mt-6 flex flex-wrap gap-2">
       <button type="submit" name="action" value="save" class="btn btn-secondary">Simpan sebagai draft</button>
-      <button type="submit" name="action" value="publish" class="btn btn--primary">Terbitkan</button>
+      {% if not product or product.moderation_status == 'visible' %}
+        <button type="submit" name="action" value="publish" class="btn btn--primary">Terbitkan</button>
+      {% endif %}
       <a href="{{ url_for('ecommerce.product_mine') }}" class="btn btn-secondary">Kembali</a>
     </div>
   </form>

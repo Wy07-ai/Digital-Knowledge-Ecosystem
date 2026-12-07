@@ -1,0 +1,42 @@
+{% extends "infosys/_panel.html" %}
+{% block title %}{{ action_label }}{% endblock %}
+{% block panel %}
+  <h1 class="text-3xl font-bold tracking-tight">{{ action_label }} {{ type_label|lower }}</h1>
+  <p class="mt-2 text-muted">Konten milik {{ item.owner_name or 'pemilik yang tidak diketahui' }}.</p>
+  <div class="mt-4 rounded-xl border border-line bg-surface p-4">
+    <p class="font-semibold">{{ item.title }}</p>
+    <p class="mt-1 text-sm text-muted">Status saat ini: {{ item.moderation_status }}</p>
+    {% if item.moderation_reason %}
+      <p class="mt-2 text-sm text-muted">Alasan terakhir: {{ item.moderation_reason }}</p>
+    {% endif %}
+  </div>
+
+  {% if action == 'delete' %}
+    <p class="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
+      Penghapusan ini bersifat lunak: konten disembunyikan dan ditandai dihapus, tetapi datanya tidak dihapus dari basis data. Riwayat pesanan, peserta, dan balasan tetap aman.
+    </p>
+  {% elif action == 'hide' %}
+    <p class="mt-4 text-sm text-muted">Konten tidak lagi tampil di katalog, pencarian, rekomendasi, atau tautan publik. Pemilik tetap dapat melihatnya di area kelola.</p>
+  {% else %}
+    <p class="mt-4 text-sm text-muted">Konten akan kembali tersedia untuk publik. Pemilik tidak dapat memulihkannya sendiri.</p>
+  {% endif %}
+
+  <form method="post" class="mt-5 max-w-xl space-y-4">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if action in ('hide', 'delete') %}
+      <label for="moderation-reason" class="block text-sm font-semibold">Alasan</label>
+      <textarea id="moderation-reason" name="reason" class="field mt-1 block w-full" rows="4" maxlength="500" required></textarea>
+      <p class="text-xs text-muted">Alasan ini akan dicatat di log dan dikirim kepada pemilik konten.</p>
+    {% endif %}
+    {% if action == 'delete' %}
+      <label class="flex items-start gap-2 text-sm">
+        <input type="checkbox" name="confirm_delete" value="1" required class="mt-1">
+        <span>Saya memahami bahwa konten akan dihapus lunak dan tidak lagi ditampilkan.</span>
+      </label>
+    {% endif %}
+    <div class="flex flex-wrap gap-3">
+      <button type="submit" class="btn {{ 'btn-danger' if action == 'delete' else 'btn-primary' }}">{{ action_label }}</button>
+      <a href="{{ cancel_url }}" class="btn btn-secondary">Batal</a>
+    </div>
+  </form>
+{% endblock %}

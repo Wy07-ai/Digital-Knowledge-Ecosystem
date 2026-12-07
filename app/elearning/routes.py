@@ -80,18 +80,21 @@ def _course_query(extra_select="", extra_join="", order_by=""):
     """
     return f"""
     SELECT c.*, cat.name AS category_name{extra_select},
-           (SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.id) AS lesson_count,
-           (SELECT COALESCE(SUM(l.duration_min), 0) FROM lessons l WHERE l.course_id = c.id) AS total_minutes,
+           (SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.id
+             AND l.moderation_status = 'visible') AS lesson_count,
+           (SELECT COALESCE(SUM(l.duration_min), 0) FROM lessons l WHERE l.course_id = c.id
+             AND l.moderation_status = 'visible') AS total_minutes,
            (SELECT p.price FROM products p
              WHERE p.course_id = c.id AND p.product_type = 'course' AND p.creator_id IS c.creator_id
              ORDER BY p.id LIMIT 1) AS price,
            (SELECT p.slug FROM products p
              WHERE p.course_id = c.id AND p.product_type = 'course'
-               AND p.creator_id IS c.creator_id AND p.is_active = 1
+               AND p.creator_id IS c.creator_id AND p.is_active = 1 AND p.moderation_status = 'visible'
              ORDER BY p.id LIMIT 1) AS product_slug
       FROM courses c
       LEFT JOIN categories cat ON cat.id = c.category_id{extra_join}
-     WHERE c.is_published = 1 AND c.publication_status = 'approved' {{where}}
+     WHERE c.is_published = 1 AND c.publication_status = 'approved'
+       AND c.moderation_status = 'visible' {{where}}
      {order_by}
     """
 
@@ -109,10 +112,12 @@ def get_course(course_id):
     return _course_view(row) if row else None
 
 
-def get_lessons(course_id):
+def get_lessons(course_id, include_moderated=False):
+    moderation_filter = "" if include_moderated else "AND moderation_status = 'visible'"
     return get_db().execute(
-        "SELECT id, order_no, title, content_type, content_body, video_url, duration_min, image_url "
-        "FROM lessons WHERE course_id = ? ORDER BY order_no ASC, id ASC",
+        "SELECT id, order_no, title, content_type, content_body, video_url, duration_min, image_url, "
+        "moderation_status, moderation_reason "
+        "FROM lessons WHERE course_id = ? " + moderation_filter + " ORDER BY order_no ASC, id ASC",
         (course_id,),
     ).fetchall()
 
@@ -120,7 +125,7 @@ def get_lessons(course_id):
 def completed_lesson_ids(user_id, course_id):
     rows = get_db().execute(
         "SELECT lp.lesson_id FROM lesson_progress lp JOIN lessons l ON l.id = lp.lesson_id "
-        "WHERE lp.user_id = ? AND l.course_id = ?",
+        "WHERE lp.user_id = ? AND l.course_id = ? AND l.moderation_status = 'visible'",
         (user_id, course_id),
     ).fetchall()
     return {r["lesson_id"] for r in rows}
@@ -145,7 +150,7 @@ def course_progress(user_id, course_ids):
                SUM(CASE WHEN lp.id IS NOT NULL THEN 1 ELSE 0 END) AS done
           FROM lessons l
           LEFT JOIN lesson_progress lp ON lp.lesson_id = l.id AND lp.user_id = ?
-         WHERE l.course_id IN ({marks})
+         WHERE l.course_id IN ({marks}) AND l.moderation_status = 'visible'
          GROUP BY l.course_id
         """,
         (user_id, *ids),
@@ -183,7 +188,7 @@ def resume_lessons(user_id, course_ids):
                MAX(CASE WHEN lp.id IS NOT NULL THEN 1 ELSE 0 END) AS done
           FROM lessons l
           LEFT JOIN lesson_progress lp ON lp.lesson_id = l.id AND lp.user_id = ?
-         WHERE l.course_id IN ({marks})
+         WHERE l.course_id IN ({marks}) AND l.moderation_status = 'visible'
          GROUP BY l.id
          ORDER BY l.course_id ASC, l.order_no ASC, l.id ASC
         """,
@@ -572,7 +577,8 @@ def api_lesson_complete(lesson_id):
     row = db.execute(
         "SELECT l.id, l.course_id, l.order_no, l.title FROM lessons l "
         "JOIN courses c ON c.id = l.course_id "
-        "WHERE l.id = ? AND c.is_published = 1 AND c.publication_status = 'approved'",
+        "WHERE l.id = ? AND l.moderation_status = 'visible' AND c.is_published = 1 "
+        "AND c.publication_status = 'approved' AND c.moderation_status = 'visible'",
         (lesson_id,),
     ).fetchone()
     if row is None:
@@ -918,7 +924,7 @@ def _cms_render(course=None, values=None, errors=None, status=200):
     categories = db.execute(
         "SELECT id, name FROM categories WHERE module_key = 'elearning' ORDER BY name COLLATE NOCASE"
     ).fetchall()
-    lessons = get_lessons(course["id"]) if course else []
+    lessons = get_lessons(course["id"], include_moderated=True) if course else []
     return render_template(
         "elearning/creator_edit.html", page_title="Kelola Kelas",
         course=course, values=values or _course_form_values(course), errors=errors or {},
@@ -933,7 +939,8 @@ def creator_courses():
     where, params = ("", ()) if g.user["role"] == "admin" else (
         "WHERE c.creator_id = ?", (g.user["id"],))
     rows = get_db().execute(
-        "SELECT c.id, c.title, c.publication_status, c.rejection_reason, c.created_at, "
+        "SELECT c.id, c.title, c.publication_status, c.rejection_reason, "
+        "c.moderation_status, c.moderation_reason, c.created_at, "
         "(SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.id) AS lesson_count "
         f"FROM courses c {where} ORDER BY c.id DESC",
         params,
@@ -1004,6 +1011,9 @@ def creator_edit_course(course_id):
         abort(400)
     values, errors = _read_course_form()
     publish = action in ("submit", "publish")
+    if publish and course["moderation_status"] != "visible":
+        flash("Kelas yang dimoderasi admin hanya dapat ditampilkan kembali oleh admin.", "error")
+        return redirect(url_for("elearning.creator_courses"))
     if publish and not get_lessons(course_id):
         errors["lessons"] = "Tambahkan minimal satu materi sebelum menerbitkan kelas."
     thumbnail_url = course["thumbnail_url"]

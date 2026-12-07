@@ -13,7 +13,13 @@
         <a href="{{ url_for('forum.index', kategori=thread.category_slug) }}" class="badge badge--accent hover:underline">{{ thread.category_name }}</a>
       {% endif %}
       {% if thread.is_solved %}{{ solved_badge() }}{% endif %}
+      {% if thread.moderation_status != 'visible' %}
+        <span class="badge badge--muted">{{ 'Disembunyikan admin' if thread.moderation_status == 'hidden' else 'Dihapus admin' }}</span>
+      {% endif %}
     </div>
+    {% if thread.moderation_status != 'visible' and thread.moderation_reason %}
+      <p class="mt-2 text-sm text-muted"><strong>Alasan moderasi:</strong> {{ thread.moderation_reason }}</p>
+    {% endif %}
     <h1 id="fm-title" class="mt-3 text-3xl font-bold leading-tight tracking-tight">{{ thread.title }}</h1>
 
     <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted">
@@ -65,11 +71,17 @@
                 <a href="{{ url_for('forum.profile', user_id=p.user_id) }}" class="fm-author font-semibold">{{ p.author_name }}</a>
                 {% if p.user_id == thread.user_id %}<span class="badge badge--accent">Penulis topik</span>{% endif %}
                 {% if p.is_solution %}<span class="fm-solved">{{ icon('success', 'h-3.5 w-3.5') }}Solusi</span>{% endif %}
+                {% if p.moderation_status != 'visible' %}
+                  <span class="badge badge--muted">{{ 'Disembunyikan admin' if p.moderation_status == 'hidden' else 'Dihapus admin' }}</span>
+                {% endif %}
                 <time class="text-sm text-muted" datetime="{{ p.created_at }}" title="{{ p.datetime_label }}">{{ p.time_label }}</time>
                 {% if p.updated_at and p.updated_at != p.created_at %}
                   <span class="text-sm text-muted">Diperbarui <time datetime="{{ p.updated_at }}" title="{{ p.updated_datetime_label }}">{{ p.updated_label }}</time></span>
                 {% endif %}
               </header>
+              {% if p.moderation_status != 'visible' and p.moderation_reason %}
+                <p class="mt-2 text-sm text-muted"><strong>Alasan moderasi:</strong> {{ p.moderation_reason }}</p>
+              {% endif %}
               {% if p.parent_author %}
                 <p class="mt-1 text-sm text-muted">
                   <span class="sr-only">Balasan tingkat {{ p.level }}. </span>{{ icon('reply', 'inline h-3.5 w-3.5 align-[-2px]') }}

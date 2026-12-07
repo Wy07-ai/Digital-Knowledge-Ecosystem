@@ -6,6 +6,10 @@
     <h1 class="mt-1 text-3xl font-bold tracking-tight">{{ 'Edit kelas' if course else 'Buat kelas baru' }}</h1>
     {% if course %}
       <p class="mt-2"><span class="badge badge--accent">{{ status_labels[course.publication_status] }}</span></p>
+      {% if course.moderation_status != 'visible' %}
+        <p class="mt-2"><span class="badge badge--muted">{{ 'Disembunyikan admin' if course.moderation_status == 'hidden' else 'Dihapus admin' }}</span></p>
+        <p class="mt-2 text-sm text-muted">{{ course.moderation_reason or 'Kelas ini tidak dapat diterbitkan ulang sendiri.' }}</p>
+      {% endif %}
       {% if course.rejection_reason %}
         <p class="mt-3 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-200">
           <strong>Catatan admin:</strong> {{ course.rejection_reason }}
@@ -64,7 +68,7 @@
 
     <div class="mt-6 flex flex-wrap gap-2">
       <button type="submit" name="action" value="save" class="btn btn-secondary">Simpan sebagai draft</button>
-      {% if course %}<button type="submit" name="action" value="publish" class="btn btn--primary">Terbitkan</button>{% endif %}
+      {% if course and course.moderation_status == 'visible' %}<button type="submit" name="action" value="publish" class="btn btn--primary">Terbitkan</button>{% endif %}
       <a href="{{ url_for('elearning.creator_courses') }}" class="btn btn-secondary">Kembali</a>
     </div>
   </form>
@@ -84,6 +88,10 @@
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <div class="mb-3 flex items-center justify-between gap-3">
                 <h3 class="font-bold">Materi {{ lesson.order_no }}</h3>
+                {% if lesson.moderation_status != 'visible' %}
+                  <span class="badge badge--muted">{{ 'Disembunyikan admin' if lesson.moderation_status == 'hidden' else 'Dihapus admin' }}</span>
+                  {% if lesson.moderation_reason %}<p class="basis-full text-sm text-muted"><strong>Alasan moderasi:</strong> {{ lesson.moderation_reason }}</p>{% endif %}
+                {% endif %}
                 <div class="flex gap-1">
                   {% for direction, label in [('up', 'Naik'), ('down', 'Turun')] %}
                     <button type="submit" formaction="{{ url_for('elearning.creator_move_lesson', course_id=course.id, lesson_id=lesson.id, direction=direction) }}"

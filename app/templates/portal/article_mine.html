@@ -22,7 +22,13 @@
             <span class="badge {{ 'badge--success' if article.publication_status == 'approved' else 'badge--muted' }}">
               {{ status_labels[article.publication_status] }}
             </span>
+            {% if article.moderation_status != 'visible' %}
+              <span class="badge badge--muted">{{ 'Disembunyikan admin' if article.moderation_status == 'hidden' else 'Dihapus admin' }}</span>
+            {% endif %}
           </div>
+          {% if article.moderation_status != 'visible' and article.moderation_reason %}
+            <p class="mt-3 rounded-lg border border-line p-3 text-sm" role="status"><strong>Alasan moderasi:</strong> {{ article.moderation_reason }}</p>
+          {% endif %}
           {% if article.rejection_reason %}
             <p class="mt-3 rounded-lg border border-line p-3 text-sm" role="status">
               <strong>Alasan penolakan:</strong> {{ article.rejection_reason }}
@@ -30,7 +36,7 @@
           {% endif %}
           <div class="mt-3 flex flex-wrap gap-2">
             <a class="btn btn-secondary" href="{{ url_for('portal.creator_edit_article', article_id=article.id) }}">Edit artikel</a>
-            {% if article.publication_status == 'approved' %}
+            {% if article.publication_status == 'approved' and article.moderation_status == 'visible' %}
               <a class="btn btn-secondary" href="{{ url_for('portal.article', slug=article.slug) }}">Lihat publik</a>
             {% endif %}
           </div>

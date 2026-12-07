@@ -42,9 +42,17 @@
             <tr>
               <td class="ce-cell-title"><a href="{{ url_for('editor.edit', doc_id=r.id) }}">{{ r.title }}</a>
                 {% if r.rejection_reason %}<span class="block text-xs text-muted">Alasan penolakan: {{ r.rejection_reason }}</span>{% endif %}
+                {% if r.moderation_status != 'visible' and r.moderation_reason %}
+                  <span class="block text-xs text-muted">Alasan moderasi: {{ r.moderation_reason }}</span>
+                {% endif %}
               </td>
               <td>{{ module_name(r.module_key) }}</td>
-              <td><span class="badge {{ 'badge--success' if r.publication_status == 'approved' else 'badge--muted' }}">{{ status_labels[r.publication_status] }}</span></td>
+              <td>
+                <span class="badge {{ 'badge--success' if r.publication_status == 'approved' and r.moderation_status == 'visible' else 'badge--muted' }}">{{ status_labels[r.publication_status] }}</span>
+                {% if r.moderation_status != 'visible' %}
+                  <span class="badge badge--muted">{{ moderation_labels[r.moderation_status] }}</span>
+                {% endif %}
+              </td>
               {% if is_admin %}<td>{{ r.author_name }}</td>{% endif %}
               <td class="ce-nowrap">{{ r.updated_at|waktu }}</td>
               <td class="ce-actions-cell">

@@ -19,7 +19,13 @@
     <div class="flex flex-wrap items-center gap-2">
       {% if t.category_name %}<span class="badge badge--accent">{{ t.category_name }}</span>{% endif %}
       {% if t.is_solved %}{{ solved_badge() }}{% endif %}
+      {% if t.moderation_status != 'visible' %}
+        <span class="badge badge--muted">{{ 'Disembunyikan admin' if t.moderation_status == 'hidden' else 'Dihapus admin' }}</span>
+      {% endif %}
     </div>
+    {% if t.moderation_status != 'visible' and t.moderation_reason %}
+      <p class="mt-1 text-sm text-muted"><strong>Alasan moderasi:</strong> {{ t.moderation_reason }}</p>
+    {% endif %}
     <h3 class="mt-1.5 text-lg font-bold leading-snug">
       <a href="{{ url_for('forum.thread', thread_id=t.id) }}" class="card-link">{{ t.title }}</a>
     </h3>

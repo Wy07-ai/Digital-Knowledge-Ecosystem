@@ -167,16 +167,19 @@ def _search(db, *, table, id_col, title_col, text_col, where, order_by, q, limit
 def search_courses(db, q, limit):
     """E-Learning: judul dan deskripsi kelas yang terbit."""
     return _search(db, table="courses", id_col="id", title_col="title", text_col="description",
-                   where="is_published = 1", order_by="created_at DESC, id DESC", q=q, limit=limit)
+                   where=("is_published = 1 AND publication_status = 'approved' "
+                          "AND moderation_status = 'visible'"),
+                   order_by="created_at DESC, id DESC", q=q, limit=limit)
 
 
 def search_products(db, q, limit):
     """E-Commerce: nama dan deskripsi produk aktif yang sudah disetujui."""
     return _search(db, table="products", id_col="id", title_col="name", text_col="description",
-                   where=("is_active = 1 AND publication_status = 'approved' AND "
+                   where=("is_active = 1 AND publication_status = 'approved' AND moderation_status = 'visible' AND "
                           "(product_type != 'course' OR course_id IS NULL OR EXISTS "
                           "(SELECT 1 FROM courses c WHERE c.id = products.course_id "
-                          "AND c.is_published = 1 AND c.publication_status = 'approved'))"),
+                          "AND c.is_published = 1 AND c.publication_status = 'approved' "
+                          "AND c.moderation_status = 'visible'))"),
                    order_by="created_at DESC, id DESC", q=q, limit=limit,
                    extra_cols=", slug")
 
@@ -184,21 +187,24 @@ def search_products(db, q, limit):
 def search_tutorials(db, q, limit):
     """E-Tutorial: judul dan ringkasan tutorial yang disetujui."""
     return _search(db, table="tutorials", id_col="id", title_col="title", text_col="summary",
-                   where="publication_status = 'approved'", order_by="created_at DESC, id DESC", q=q, limit=limit,
+                   where="publication_status = 'approved' AND moderation_status = 'visible'",
+                   order_by="created_at DESC, id DESC", q=q, limit=limit,
                    extra_cols=", slug")
 
 
 def search_articles(db, q, limit):
     """Portal: judul dan kutipan artikel yang disetujui."""
     return _search(db, table="articles", id_col="id", title_col="title", text_col="excerpt",
-                   where="publication_status = 'approved'", order_by="published_at DESC, id DESC", q=q, limit=limit,
+                   where="publication_status = 'approved' AND moderation_status = 'visible'",
+                   order_by="published_at DESC, id DESC", q=q, limit=limit,
                    extra_cols=", slug")
 
 
 def search_threads(db, q, limit):
     """Forum: judul dan isi topik."""
     return _search(db, table="threads", id_col="id", title_col="title", text_col="body",
-                   where="1 = 1", order_by="created_at DESC, id DESC", q=q, limit=limit)
+                   where="moderation_status = 'visible'",
+                   order_by="created_at DESC, id DESC", q=q, limit=limit)
 
 
 SEARCHERS = {
@@ -230,21 +236,25 @@ def _url(kind, row):
 # `visible` = penyaring hak tampil pada tabel asli (alias t); harus sama dengan syarat di trigger indeks.
 # `slug`: kolom tambahan untuk membentuk URL; `category`: kolom kategori; `order`: urutan seri bm25.
 INDEXED_KINDS = {
-    "kelas":    {"code": 1, "table": "courses",   "title": "title", "text": "description", "visible": "t.is_published = 1",
+    "kelas":    {"code": 1, "table": "courses",   "title": "title", "text": "description",
+                 "visible": "t.is_published = 1 AND t.publication_status = 'approved' AND t.moderation_status = 'visible'",
                  "slug": False, "order": "t.created_at DESC, t.id DESC"},
     "produk":   {"code": 2, "table": "products",  "title": "name",  "text": "description",
-                 "visible": ("t.is_active = 1 AND t.publication_status = 'approved' AND "
+                 "visible": ("t.is_active = 1 AND t.publication_status = 'approved' "
+                             "AND t.moderation_status = 'visible' AND "
                              "(t.product_type != 'course' OR t.course_id IS NULL OR EXISTS "
                              "(SELECT 1 FROM courses c WHERE c.id = t.course_id "
-                             "AND c.is_published = 1 AND c.publication_status = 'approved'))"),
+                             "AND c.is_published = 1 AND c.publication_status = 'approved' "
+                             "AND c.moderation_status = 'visible'))"),
                  "slug": True,  "order": "t.created_at DESC, t.id DESC"},
     "tutorial": {"code": 3, "table": "tutorials", "title": "title", "text": "summary",
-                 "visible": "t.publication_status = 'approved'",
+                 "visible": "t.publication_status = 'approved' AND t.moderation_status = 'visible'",
                  "slug": True,  "order": "t.created_at DESC, t.id DESC"},
     "artikel":  {"code": 4, "table": "articles",  "title": "title", "text": "excerpt",
-                 "visible": "t.publication_status = 'approved'",
+                 "visible": "t.publication_status = 'approved' AND t.moderation_status = 'visible'",
                  "slug": True,  "order": "t.published_at DESC, t.id DESC"},
-    "topik":    {"code": 5, "table": "threads",   "title": "title", "text": "body",        "visible": "1 = 1",
+    "topik":    {"code": 5, "table": "threads",   "title": "title", "text": "body",
+                 "visible": "t.moderation_status = 'visible'",
                  "slug": False, "order": "t.created_at DESC, t.id DESC"},
 }
 KIND_BY_CODE = {spec["code"]: key for key, spec in INDEXED_KINDS.items()}

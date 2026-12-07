@@ -2,7 +2,7 @@
 
 Yang dibuktikan:
   * Guest -> login; Member biasa -> 403 di SEMUA rute admin (GET dan POST), tanpa mengubah data.
-  * Admin berhasil: daftar, hapus thread (cascade), hapus balasan (anak naik, solusi dibatalkan),
+  * Admin berhasil: daftar, moderasi thread/balasan dengan soft delete,
     nonaktifkan/aktifkan akun.
   * Setiap aksi admin tercatat di activity_logs (user_id admin, action admin_*).
   * CSRF wajib; admin tak bisa menonaktifkan diri sendiri/admin lain; akun nonaktif langsung kehilangan sesi.
@@ -97,6 +97,9 @@ ADMIN_ROUTES = (
     "/infosys/admin?tab=akun",
     "/infosys/admin/thread/10/hapus",
     "/infosys/admin/balasan/101/hapus",
+    "/infosys/admin/konten",
+    "/infosys/admin/konten/thread/10/hide",
+    "/infosys/admin/konten/thread/10/delete",
     "/infosys/admin/akun/3/nonaktifkan",
     "/infosys/admin/akun/3/aktifkan",
 )
@@ -150,10 +153,10 @@ class AdminListTests(AdminTestCase):
         html = client.get("/infosys/admin").get_data(as_text=True)
         self.assertIn("Thread milik Rina", html)
         self.assertIn("Thread milik Budi", html)
-        self.assertIn('href="/infosys/admin/thread/10/hapus"', html)
+        self.assertIn('href="/infosys/admin/konten/thread/10/delete"', html)
         html = client.get("/infosys/admin?tab=balasan").get_data(as_text=True)
         self.assertIn("Balasan anak satu", html)
-        self.assertIn('href="/infosys/admin/balasan/101/hapus"', html)
+        self.assertIn('href="/infosys/admin/konten/reply/101/delete"', html)
         html = client.get("/infosys/admin?tab=akun").get_data(as_text=True)
         self.assertIn("rina@dke.test", html)
         self.assertIn('href="/infosys/admin/akun/3/nonaktifkan"', html)
@@ -171,37 +174,83 @@ class AdminListTests(AdminTestCase):
         self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", html)
 
 
+class ContentModerationTests(AdminTestCase):
+    def test_member_tidak_boleh_mengakses_atau_mengubah_moderasi(self):
+        member = self.login("rina@dke.test")
+        self.assertEqual(member.get("/infosys/admin/konten").status_code, 403)
+        path = "/infosys/admin/konten/thread/10/hide"
+        self.assertEqual(member.get(path).status_code, 403)
+        token = self.token(member, "/infosys/profil")
+        self.assertEqual(member.post(path, data={"csrf_token": token, "reason": "Alasan"}).status_code, 403)
+        self.assertEqual(self.sql("SELECT moderation_status FROM threads WHERE id = 10"), [("visible",)])
+
+    def test_admin_menyembunyikan_dan_memulihkan_thread_dengan_alasan_dan_log(self):
+        admin = self.login("admin@dke.test")
+        hide_path = "/infosys/admin/konten/thread/10/hide"
+        hide_page = admin.get(hide_path).get_data(as_text=True)
+        self.assertIn('name="reason"', hide_page)
+        token = re.search(r'name="csrf_token" value="([^"]+)"', hide_page).group(1)
+        admin.post(hide_path, data={"csrf_token": token, "reason": "Spam"})
+
+        self.assertEqual(self.sql("SELECT moderation_status, moderation_reason FROM threads WHERE id = 10"),
+                         [("hidden", "Spam")])
+        self.assertEqual(self.app.test_client().get("/forum/thread/10").status_code, 404)
+        owner = self.login("rina@dke.test")
+        mine = owner.get("/forum/saya").get_data(as_text=True)
+        self.assertIn("Thread milik Rina", mine)
+        self.assertIn("Spam", mine)
+        self.assertEqual(owner.get("/forum/thread/10").status_code, 200)
+
+        restore_path = "/infosys/admin/konten/thread/10/restore"
+        restore_page = admin.get(restore_path).get_data(as_text=True)
+        token = re.search(r'name="csrf_token" value="([^"]+)"', restore_page).group(1)
+        admin.post(restore_path, data={"csrf_token": token})
+        self.assertEqual(self.sql("SELECT moderation_status, moderation_reason FROM threads WHERE id = 10"),
+                         [("visible", None)])
+        self.assertEqual(len(self.admin_logs("admin_hide_content")), 1)
+        self.assertEqual(len(self.admin_logs("admin_restore_content")), 1)
+        notifications = self.sql("SELECT message FROM notifications WHERE user_id = 2")
+        self.assertTrue(any("Spam" in item["message"] for item in notifications))
+
+
 class DeleteThreadTests(AdminTestCase):
     def test_halaman_konfirmasi_tidak_menghapus(self):
         client = self.login("admin@dke.test")
-        r = client.get("/infosys/admin/thread/10/hapus")
+        r = client.get("/infosys/admin/thread/10/hapus", follow_redirects=True)
         self.assertEqual(r.status_code, 200)
-        self.assertIn("Hapus topik ini?", r.get_data(as_text=True))
+        self.assertIn("Penghapusan ini bersifat lunak", r.get_data(as_text=True))
+        self.assertIn('name="reason"', r.get_data(as_text=True))
+        self.assertIn('name="confirm_delete"', r.get_data(as_text=True))
         self.assertEqual(len(self.sql("SELECT id FROM threads WHERE id = 10")), 1)
 
-    def test_admin_menghapus_thread_beserta_balasan_dan_tercatat(self):
+    def test_admin_menghapus_thread_dengan_soft_delete_dan_tercatat(self):
         client = self.login("admin@dke.test")
-        token = self.token(client, "/infosys/admin/thread/10/hapus")
-        r = client.post("/infosys/admin/thread/10/hapus", data={"csrf_token": token})
+        path = "/infosys/admin/konten/thread/10/delete"
+        token = self.token(client, path)
+        r = client.post(path, data={"csrf_token": token, "reason": "Spam", "confirm_delete": "1"})
         self.assertEqual(r.status_code, 302)
-        self.assertEqual(self.sql("SELECT id FROM threads WHERE id = 10"), [])
-        self.assertEqual(self.sql("SELECT id FROM posts WHERE thread_id = 10"), [])
+        self.assertEqual(self.sql("SELECT moderation_status, moderation_reason FROM threads WHERE id = 10"),
+                         [("deleted", "Spam")])
+        self.assertEqual(len(self.sql("SELECT id FROM posts WHERE thread_id = 10")), 3)
         self.assertEqual(len(self.sql("SELECT id FROM threads WHERE id = 11")), 1)  # thread lain utuh
-        logs = self.admin_logs("admin_delete_thread")
+        logs = self.admin_logs("admin_soft_delete_content")
         self.assertEqual(len(logs), 1)
         self.assertEqual(logs[0]["user_id"], 1)
-        self.assertEqual(logs[0]["module_key"], "infosys")
+        self.assertEqual(logs[0]["module_key"], "forum")
         self.assertIn("Thread milik Rina", logs[0]["detail"])
-        self.assertIn("3 balasan", logs[0]["detail"])
+        self.assertIn("Spam", logs[0]["detail"])
+        notification = self.sql("SELECT message FROM notifications WHERE user_id = 2")
+        self.assertEqual(len(notification), 1)
+        self.assertIn("Spam", notification[0]["message"])
 
     def test_tanpa_csrf_ditolak_dan_tidak_menghapus(self):
         client = self.login("admin@dke.test")
         r = client.post("/infosys/admin/thread/10/hapus", data={"csrf_token": "palsu"})
         self.assertEqual(r.status_code, 302)
-        self.assertEqual(len(self.sql("SELECT id FROM threads WHERE id = 10")), 1)
+        self.assertEqual(self.sql("SELECT moderation_status FROM threads WHERE id = 10"), [("visible",)])
         self.assertEqual(len(self.admin_logs()), 0)
         r = client.post("/infosys/admin/thread/10/hapus")  # tanpa field sama sekali
-        self.assertEqual(len(self.sql("SELECT id FROM threads WHERE id = 10")), 1)
+        self.assertEqual(self.sql("SELECT moderation_status FROM threads WHERE id = 10"), [("visible",)])
 
     def test_thread_tak_ada_404(self):
         client = self.login("admin@dke.test")
@@ -211,28 +260,29 @@ class DeleteThreadTests(AdminTestCase):
 
 
 class DeletePostTests(AdminTestCase):
-    def test_admin_menghapus_balasan_anak_naik_solusi_dibatalkan_dan_tercatat(self):
+    def test_admin_menghapus_balasan_tanpa_merusak_relasi_dan_tercatat(self):
         client = self.login("admin@dke.test")
-        page = client.get("/infosys/admin/balasan/100/hapus").get_data(as_text=True)
-        self.assertIn("naik satu tingkat", page)
-        self.assertIn("solusi", page)
+        path = "/infosys/admin/konten/reply/100/delete"
+        page = client.get(path).get_data(as_text=True)
+        self.assertIn("Penghapusan ini bersifat lunak", page)
         token = re.search(r'name="csrf_token" value="([^"]+)"', page).group(1)
-        r = client.post("/infosys/admin/balasan/100/hapus", data={"csrf_token": token})
+        r = client.post(path, data={"csrf_token": token, "reason": "Konten tidak pantas", "confirm_delete": "1"})
         self.assertEqual(r.status_code, 302)
-        self.assertEqual(self.sql("SELECT id FROM posts WHERE id = 100"), [])
-        self.assertIsNone(self.sql("SELECT parent_post_id FROM posts WHERE id = 101")[0][0])  # anak naik jadi tingkat atas
+        self.assertEqual(self.sql("SELECT moderation_status, moderation_reason FROM posts WHERE id = 100"),
+                         [("deleted", "Konten tidak pantas")])
+        self.assertEqual(self.sql("SELECT parent_post_id FROM posts WHERE id = 101")[0][0], 100)
         self.assertEqual(self.sql("SELECT parent_post_id FROM posts WHERE id = 102")[0][0], 101)
         thread = self.sql("SELECT is_solved, accepted_post_id FROM threads WHERE id = 10")[0]
-        self.assertEqual((thread[0], thread[1]), (0, None))
-        logs = self.admin_logs("admin_delete_reply")
+        self.assertEqual((thread[0], thread[1]), (1, 100))
+        logs = self.admin_logs("admin_soft_delete_content")
         self.assertEqual(len(logs), 1)
-        self.assertEqual((logs[0]["user_id"], logs[0]["module_key"]), (1, "infosys"))
+        self.assertEqual((logs[0]["user_id"], logs[0]["module_key"]), (1, "forum"))
         self.assertIn("#100", logs[0]["detail"])
 
     def test_tanpa_csrf_tidak_menghapus(self):
         client = self.login("admin@dke.test")
         client.post("/infosys/admin/balasan/101/hapus", data={"csrf_token": "palsu"})
-        self.assertEqual(len(self.sql("SELECT id FROM posts WHERE id = 101")), 1)
+        self.assertEqual(self.sql("SELECT moderation_status FROM posts WHERE id = 101"), [("visible",)])
         self.assertEqual(len(self.admin_logs()), 0)
 
     def test_balasan_tak_ada_404(self):

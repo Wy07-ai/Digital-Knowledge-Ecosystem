@@ -48,6 +48,7 @@ STATUS_LABELS = {
     "approved": "Terbit",
     "rejected": "Ditolak",
 }
+MODERATION_LABELS = {"visible": "Tayang", "hidden": "Disembunyikan admin", "deleted": "Dihapus admin"}
 STATUS_FILTER = {
     "draf": "draft",
     "menunggu": "pending",
@@ -184,6 +185,7 @@ def _editor_context(doc=None, values=None, errors=None, **extra):
         "fonts": FONT_CHOICES, "sizes": SIZE_CHOICES, "aligns": ALIGN_CHOICES,
         "max_image_bytes": cfg["max_bytes"], "max_image_label": media.human_size(cfg["max_bytes"]),
         "image_accept": media.ACCEPT_ATTR, "max_title": MAX_TITLE_CHARS, "status_labels": STATUS_LABELS,
+        "moderation_labels": MODERATION_LABELS,
         "loaded_at": doc["updated_at"] if doc else "", **extra,
     }
 
@@ -265,6 +267,8 @@ def edit(doc_id):
         action = "publish"
     if action not in ("save", "publish"):
         abort(400)
+    if action == "publish" and doc["moderation_status"] != "visible":
+        abort(403)
     values, errors = _read_form(db)
     if action == "publish" and not errors and not _has_content(values["body_html"]):
         errors.append(MSG_EMPTY_BODY)
@@ -399,6 +403,7 @@ def mine():
     info = paginate(total, _page(request.args.get("halaman")), PER_PAGE)
     rows = [dict(r) for r in db.execute(
         "SELECT d.id, d.title, d.slug, d.module_key, d.status, d.publication_status, d.rejection_reason, "
+        "d.moderation_status, d.moderation_reason, "
         "d.updated_at, d.published_at, u.full_name AS author_name "
         f"FROM content_documents d JOIN users u ON u.id = d.author_id {where} "
         "ORDER BY datetime(d.updated_at) DESC, d.id DESC LIMIT ? OFFSET ?",
@@ -418,6 +423,7 @@ def mine():
         "editor/mine.html", page_title="Konten Saya" if not is_admin else "Kelola Konten", rows=rows, is_admin=is_admin,
         status_key=status_key if status else "", module_key=module_key, modules=module_choices(),
         counts=counts, module_name=module_name, status_labels=STATUS_LABELS,
+        moderation_labels=MODERATION_LABELS,
         pager=_pager("editor.mine", info, status=status_key if status else "", aplikasi=module_key))
 
 
@@ -496,7 +502,7 @@ def index():
     module_key = (request.args.get("aplikasi") or "").strip().lower()
     if module_key not in dict(all_module_choices()):
         module_key = ""
-    where, params = "WHERE d.publication_status = 'approved'", []
+    where, params = "WHERE d.publication_status = 'approved' AND d.moderation_status = 'visible'", []
     if module_key:
         where += " AND d.module_key = ?"
         params.append(module_key)
@@ -522,7 +528,8 @@ def view(slug):
     db = get_db()
     row = db.execute(
         "SELECT d.*, u.full_name AS author_name FROM content_documents d JOIN users u ON u.id = d.author_id "
-        "WHERE d.slug = ? AND d.publication_status = 'approved'", (slug,)).fetchone()
+        "WHERE d.slug = ? AND d.publication_status = 'approved' AND d.moderation_status = 'visible'",
+        (slug,)).fetchone()
     if row is None:
         abort(404)
     return render_template("editor/view.html", page_title=row["title"], doc=dict(row), preview=False,

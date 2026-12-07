@@ -67,9 +67,11 @@ def get_categories(db):
 def _thread_select(extra=""):
     """SELECT thread + kategori + penulis + jumlah balasan. Isi fungsi ini hanya konstanta kode."""
     return f"""
-    SELECT t.id, t.title, t.is_solved, t.accepted_post_id, t.views, t.created_at, t.updated_at, t.user_id{extra},
+    SELECT t.id, t.title, t.is_solved, t.accepted_post_id, t.views, t.created_at, t.updated_at, t.user_id,
+           t.moderation_status, t.moderation_reason{extra},
            c.name AS category_name, c.slug AS category_slug, u.full_name AS author_name,
-           (SELECT COUNT(*) FROM posts p WHERE p.thread_id = t.id) AS reply_count
+           (SELECT COUNT(*) FROM posts p WHERE p.thread_id = t.id
+             AND p.moderation_status = 'visible') AS reply_count
       FROM threads t
       LEFT JOIN categories c ON c.id = t.category_id
       JOIN users u ON u.id = t.user_id
@@ -232,7 +234,12 @@ def _count_view(db, thread_id):
     if COUNT_ONCE_PER_SESSION and thread_id in seen:
         return False
     try:
-        db.execute("UPDATE threads SET views = views + 1 WHERE id = ?", (thread_id,))
+        changed = db.execute(
+            "UPDATE threads SET views = views + 1 WHERE id = ? AND moderation_status = 'visible'",
+            (thread_id,),
+        )
+        if changed.rowcount != 1:
+            return False
         db.commit()
     except sqlite3.Error:
         db.rollback()
@@ -278,13 +285,16 @@ def index():
     # balasannya tampil lebih dulu (paling butuh bantuan), lalu yang terbaru.
     sort_where = "t.is_solved = 0" if sort == "belum-terjawab" else ""
 
+    count_clauses = ["t.moderation_status = 'visible'"]
+    if sort_where:
+        count_clauses.append(sort_where)
     counts = {row["category_id"]: row["n"] for row in db.execute(
-        "SELECT t.category_id AS category_id, COUNT(*) AS n FROM threads t"
-        + (" WHERE " + sort_where if sort_where else "") + " GROUP BY t.category_id")}
+        "SELECT t.category_id AS category_id, COUNT(*) AS n FROM threads t WHERE "
+        + " AND ".join(count_clauses) + " GROUP BY t.category_id")}
     all_total = sum(counts.values())
     chips = [{"slug": c["slug"], "name": c["name"], "count": counts.get(c["id"], 0)} for c in categories]
 
-    clauses, params = [], []
+    clauses, params = ["t.moderation_status = 'visible'"], []
     if sort_where:
         clauses.append(sort_where)
     if category:
@@ -510,10 +520,13 @@ def delete_thread(thread_id):
 # --------------------------------------------------------------------------
 # Detail thread + balasan bersarang (UC-FR-03)
 # --------------------------------------------------------------------------
-def _post_rows(db, thread_id):
+def _post_rows(db, thread_id, viewer_id, is_admin):
     return db.execute(
-        "SELECT p.id, p.parent_post_id, p.user_id, p.body, p.created_at, p.updated_at, u.full_name AS author_name "
-        "FROM posts p JOIN users u ON u.id = p.user_id WHERE p.thread_id = ?", (thread_id,)).fetchall()
+        "SELECT p.id, p.parent_post_id, p.user_id, p.body, p.created_at, p.updated_at, "
+        "p.moderation_status, p.moderation_reason, u.full_name AS author_name "
+        "FROM posts p JOIN users u ON u.id = p.user_id "
+        "WHERE p.thread_id = ? AND (p.moderation_status = 'visible' OR p.user_id = ? OR ? = 1)",
+        (thread_id, viewer_id, int(is_admin))).fetchall()
 
 
 def _render_thread(db, thread, *, reply_error=None, reply_body="", reply_parent_id=None, status=200,
@@ -521,7 +534,7 @@ def _render_thread(db, thread, *, reply_error=None, reply_body="", reply_parent_
     """Halaman detail. Dipakai GET dan POST balasan yang gagal validasi (isian dipertahankan)."""
     uid = g.user["id"] if g.get("user") is not None else None
     is_owner = uid is not None and uid == thread["user_id"]
-    flat = lg.flatten_posts(_post_rows(db, thread["id"]))
+    flat = lg.flatten_posts(_post_rows(db, thread["id"], uid, bool(g.user and g.user["role"] == "admin")))
     by_id = {p["id"]: p for p in flat}
 
     new_id = session.pop(NEW_POST_KEY, None) if pop_new else None
@@ -563,6 +576,10 @@ def _render_thread(db, thread, *, reply_error=None, reply_body="", reply_parent_
 def thread(thread_id):
     db = get_db()
     row = _get_thread_or_404(db, thread_id, ", t.body AS body")
+    if row["moderation_status"] != "visible" and not (
+        g.user is not None and (g.user["role"] == "admin" or g.user["id"] == row["user_id"])
+    ):
+        abort(404)
     if _count_view(db, thread_id):
         row = _get_thread_or_404(db, thread_id, ", t.body AS body")
     # ?balas=<id> menyiapkan formulir untuk membalas balasan tertentu (berfungsi tanpa JavaScript).
@@ -575,6 +592,8 @@ def reply(thread_id):
     """Kirim balasan (UC-FR-04). Membuat notifikasi untuk penulis thread bila diizinkan."""
     db = get_db()
     row = _get_thread_or_404(db, thread_id, ", t.body AS body")
+    if row["moderation_status"] != "visible":
+        abort(404)
     if not _csrf_ok():
         return redirect(url_for("forum.thread", thread_id=thread_id))
 
@@ -582,10 +601,12 @@ def reply(thread_id):
     raw_parent = (request.form.get("parent_post_id") or "").strip()
     parent_id = _parse_int(raw_parent) if raw_parent else None
     if raw_parent:
-        parent = db.execute("SELECT id, thread_id FROM posts WHERE id = ?", (parent_id,)).fetchone() \
+        parent = db.execute(
+            "SELECT id, thread_id, moderation_status FROM posts WHERE id = ?", (parent_id,)
+        ).fetchone() \
             if parent_id is not None else None
         # Induk harus balasan di thread YANG SAMA; kalau tidak, tolak (bukan diam-diam dijadikan tingkat atas).
-        if parent is None or parent["thread_id"] != thread_id:
+        if parent is None or parent["thread_id"] != thread_id or parent["moderation_status"] != "visible":
             error = error or "Balasan yang dituju tidak ditemukan. Muat ulang halaman lalu coba lagi."
             parent_id = None
     if error:
@@ -804,11 +825,15 @@ def profile(user_id):
     if allowed:  # data profil tidak diambil sama sekali bila tidak boleh dilihat
         ctx.update(
             bio=owner["bio"], joined=lg.format_date(owner["created_at"]),
-            thread_count=db.execute("SELECT COUNT(*) FROM threads WHERE user_id = ?", (user_id,)).fetchone()[0],
-            reply_count=db.execute("SELECT COUNT(*) FROM posts WHERE user_id = ?", (user_id,)).fetchone()[0],
-            solved_count=db.execute("SELECT COUNT(*) FROM threads WHERE user_id = ? AND is_solved = 1",
+            thread_count=db.execute("SELECT COUNT(*) FROM threads WHERE user_id = ? "
+                                    "AND moderation_status = 'visible'", (user_id,)).fetchone()[0],
+            reply_count=db.execute("SELECT COUNT(*) FROM posts WHERE user_id = ? "
+                                   "AND moderation_status = 'visible'", (user_id,)).fetchone()[0],
+            solved_count=db.execute("SELECT COUNT(*) FROM threads WHERE user_id = ? AND is_solved = 1 "
+                                    "AND moderation_status = 'visible'",
                                     (user_id,)).fetchone()[0],
             recent=[_thread_view(r) for r in db.execute(
-                _thread_select() + " WHERE t.user_id = ? ORDER BY datetime(t.created_at) DESC, t.id DESC LIMIT 5",
+                _thread_select() + " WHERE t.user_id = ? AND t.moderation_status = 'visible' "
+                "ORDER BY datetime(t.created_at) DESC, t.id DESC LIMIT 5",
                 (user_id,)).fetchall()])
     return render_template("forum/profile.html", page_title=owner["full_name"], p=ctx)

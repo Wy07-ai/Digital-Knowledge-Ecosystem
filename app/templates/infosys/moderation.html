@@ -1,0 +1,78 @@
+{% extends "infosys/_panel.html" %}
+{% from "infosys/_panel_macros.html" import pagination with context %}
+{% from "_components/empty_state.html" import empty_state %}
+{% block title %}Moderasi Konten{% endblock %}
+{% block panel %}
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <h1 class="text-3xl font-bold tracking-tight">Moderasi Konten</h1>
+      <p class="mt-1 text-muted">Sembunyikan konten bermasalah, tampilkan kembali, atau hapus lunak tanpa merusak transaksi dan riwayat peserta.</p>
+    </div>
+    <a href="{{ url_for('infosys.admin') }}" class="btn btn-secondary">Kembali ke Admin</a>
+  </div>
+
+  <form method="get" class="mt-5 flex flex-wrap items-end gap-3">
+    <label class="text-sm font-semibold">Jenis konten
+      <select class="field mt-1 block min-w-44" name="jenis">
+        {% for key, label in moderation_types %}
+          <option value="{{ key }}" {% if key == kind %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="text-sm font-semibold">Status
+      <select class="field mt-1 block min-w-44" name="status">
+        {% for key, label in moderation_statuses %}
+          <option value="{{ key }}" {% if key == status %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button class="btn btn-primary" type="submit">Terapkan</button>
+  </form>
+
+  {% if not rows %}
+    <div class="mt-5">{{ empty_state('Tidak ada konten', 'Coba ubah filter jenis atau status.', 'Kembali ke Admin', url_for('infosys.admin'), 'inbox') }}</div>
+  {% else %}
+    <div class="relative mt-5 overflow-x-auto rounded-xl border border-line bg-surface">
+      <table class="w-full min-w-[52rem] text-left text-sm">
+        <caption class="sr-only">Konten untuk moderasi, halaman {{ pager.page }} dari {{ pager.pages }}</caption>
+        <thead class="border-b border-line bg-page text-muted">
+          <tr>
+            <th scope="col" class="px-4 py-3 font-semibold">Konten</th>
+            <th scope="col" class="px-4 py-3 font-semibold">Pemilik</th>
+            <th scope="col" class="px-4 py-3 font-semibold">Status</th>
+            <th scope="col" class="px-4 py-3 font-semibold">Alasan terakhir</th>
+            <th scope="col" class="px-4 py-3 font-semibold"><span class="sr-only">Aksi</span></th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-line">
+          {% for row in rows %}
+            <tr>
+              <td class="max-w-[18rem] px-4 py-3">
+                <span class="block text-xs text-muted">{{ type_labels[row.kind] }} · {{ row.module_key }}</span>
+                <span class="block break-words font-semibold">{{ row.title }}</span>
+              </td>
+              <td class="px-4 py-3">{{ row.owner_name or 'Pemilik tidak diketahui' }}</td>
+              <td class="px-4 py-3">{{ status_labels[row.moderation_status] }}</td>
+              <td class="max-w-xs break-words px-4 py-3 text-muted">{{ row.moderation_reason or '—' }}</td>
+              <td class="px-4 py-3 text-right">
+                <div class="flex justify-end gap-2">
+                  {% if row.moderation_status == 'visible' %}
+                    <a href="{{ url_for('infosys.moderate_content', content_type=row.kind, content_id=row.id, action='hide') }}" class="btn btn-secondary">Sembunyikan</a>
+                  {% elif row.moderation_status == 'hidden' %}
+                    <a href="{{ url_for('infosys.moderate_content', content_type=row.kind, content_id=row.id, action='restore') }}" class="btn btn-secondary">Tampilkan kembali</a>
+                  {% endif %}
+                  {% if row.moderation_status != 'deleted' %}
+                    <a href="{{ url_for('infosys.moderate_content', content_type=row.kind, content_id=row.id, action='delete') }}" class="btn btn-danger">Hapus</a>
+                  {% else %}
+                    <span class="text-xs text-muted">Dihapus lunak</span>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {{ pagination(pager, 'konten') }}
+  {% endif %}
+{% endblock %}

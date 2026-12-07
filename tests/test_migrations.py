@@ -122,7 +122,7 @@ class VersionOnFreshDbTests(TmpCase):
     def test_migrasi_izin_kreator_mempertahankan_data_lama_dan_mengubah_publikasi(self):
         source = os.path.join(ROOT, "migrations")
         for name in os.listdir(source):
-            if name.startswith(("011_", "012_")):
+            if name.startswith(("011_", "012_", "013_")):
                 continue
             shutil.copy(os.path.join(source, name), self.mdir)
         conn = sqlite3.connect(self.db)
@@ -137,7 +137,7 @@ class VersionOnFreshDbTests(TmpCase):
             "VALUES (1, 'portal', 'Artikel Lama', 'artikel-lama', '<p>Isi</p>', 'published', '2026-01-01')"
         )
         conn.commit()
-        self.assertEqual(migrate.migrate(conn), [11, 12])
+        self.assertEqual(migrate.migrate(conn), [11, 12, 13])
         self.assertEqual(
             conn.execute("SELECT module_key FROM creator_permissions WHERE user_id = 1 ORDER BY module_key")
             .fetchall(),
@@ -151,8 +151,13 @@ class VersionOnFreshDbTests(TmpCase):
         conn.close()
 
     def test_migrasi_12_menerbitkan_pending_dan_mengarantina_produk_kelas_lintas_pemilik(self):
-        conn = schema_db()
-        conn.execute("PRAGMA user_version = 11")
+        source = os.path.join(ROOT, "migrations")
+        for name in os.listdir(source):
+            if name.startswith(("012_", "013_")):
+                continue
+            shutil.copy(os.path.join(source, name), self.mdir)
+        conn = sqlite3.connect(self.db)
+        self.assertEqual(migrate.migrate(conn, self.mdir), list(range(1, 12)))
         conn.executemany(
             "INSERT INTO users (id, full_name, email, password_hash, role) VALUES (?, ?, ?, ?, ?)",
             ((1, "Pemilik", "owner@test", "hash", "member"),
@@ -191,7 +196,7 @@ class VersionOnFreshDbTests(TmpCase):
         )
         conn.commit()
 
-        self.assertEqual(migrate.migrate(conn), [12])
+        self.assertEqual(migrate.migrate(conn), [12, 13])
         self.assertEqual(
             conn.execute("SELECT publication_status, is_published FROM courses ORDER BY id").fetchall(),
             [("approved", 1), ("draft", 0)],
@@ -216,6 +221,27 @@ class VersionOnFreshDbTests(TmpCase):
             ).fetchone(),
             ("published", "approved", "konten-1"),
         )
+        conn.close()
+
+    def test_migrasi_13_menambahkan_status_moderasi_tanpa_merusak_pesanan(self):
+        conn = legacy_db(self.db)
+        source = os.path.join(ROOT, "migrations")
+        for name in os.listdir(source):
+            if name.startswith("013_"):
+                continue
+            shutil.copy(os.path.join(source, name), self.mdir)
+        self.assertEqual(migrate.migrate(conn, self.mdir), list(range(1, 13)))
+        self.assertEqual(migrate.migrate(conn), [13])
+
+        self.assertEqual(
+            conn.execute(
+                "SELECT p.moderation_status, c.moderation_status, oi.unit_price "
+                "FROM products p JOIN courses c ON c.id = p.course_id "
+                "JOIN order_items oi ON oi.product_id = p.id WHERE p.id = 1"
+            ).fetchone(),
+            ("visible", "visible", 5000),
+        )
+        self.assertEqual(migrate.get_version(conn), 13)
         conn.close()
 
 

@@ -53,13 +53,15 @@ def node(endpoint, label, parent=None, parent_args=None):
 # Label dinamis (judul dari database; tetap aman bila data tidak ada)
 # --------------------------------------------------------------------------
 def _course_title(args):
-    row = get_db().execute("SELECT title FROM courses WHERE id = ?", (args["course_id"],)).fetchone()
+    row = get_db().execute(
+        "SELECT title FROM courses WHERE id = ? AND moderation_status = 'visible'", (args["course_id"],)
+    ).fetchone()
     return row["title"] if row else f"Kelas {args['course_id']}"
 
 
 def _lesson_title(args):
     row = get_db().execute(
-        "SELECT title FROM lessons WHERE course_id = ? AND order_no = ?",
+        "SELECT title FROM lessons WHERE course_id = ? AND order_no = ? AND moderation_status = 'visible'",
         (args["course_id"], args["order_no"]),
     ).fetchone()
     base = f"Materi {args['order_no']}"
@@ -68,14 +70,16 @@ def _lesson_title(args):
 
 def _article_title(args):
     row = get_db().execute(
-        "SELECT title FROM articles WHERE slug = ? AND publication_status = 'approved'", (args["slug"],)
+        "SELECT title FROM articles WHERE slug = ? AND publication_status = 'approved' "
+        "AND moderation_status = 'visible'", (args["slug"],)
     ).fetchone()
     return row["title"] if row else "Artikel"
 
 
 def _tutorial_title(args):
     row = get_db().execute(
-        "SELECT title FROM tutorials WHERE slug = ? AND publication_status = 'approved'", (args["slug"],)
+        "SELECT title FROM tutorials WHERE slug = ? AND publication_status = 'approved' "
+        "AND moderation_status = 'visible'", (args["slug"],)
     ).fetchone()
     return row["title"] if row else "Tutorial"
 
@@ -105,12 +109,17 @@ def _own_article_title(args):
 
 
 def _product_name(args):
-    row = get_db().execute("SELECT name FROM products WHERE slug = ?", (args["slug"],)).fetchone()
+    row = get_db().execute(
+        "SELECT name FROM products WHERE slug = ? AND is_active = 1 "
+        "AND publication_status = 'approved' AND moderation_status = 'visible'", (args["slug"],)
+    ).fetchone()
     return row["name"] if row else "Produk"
 
 
 def _thread_title(args):
-    row = get_db().execute("SELECT title FROM threads WHERE id = ?", (args["thread_id"],)).fetchone()
+    row = get_db().execute(
+        "SELECT title FROM threads WHERE id = ? AND moderation_status = 'visible'", (args["thread_id"],)
+    ).fetchone()
     return row["title"] if row else "Topik"
 
 
@@ -123,7 +132,8 @@ def _post_thread_id(args):
 def _content_title(args):
     """Judul konten terbit (publik) untuk breadcrumb halaman baca."""
     row = get_db().execute(
-        "SELECT title FROM content_documents WHERE slug = ? AND publication_status = 'approved'",
+        "SELECT title FROM content_documents WHERE slug = ? AND publication_status = 'approved' "
+        "AND moderation_status = 'visible'",
                            (args["slug"],)).fetchone()
     return row["title"] if row else "Konten"
 

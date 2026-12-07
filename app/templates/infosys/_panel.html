@@ -30,6 +30,9 @@
         <a href="{{ url_for('infosys.admin') }}" class="cp-tab{{ ' is-active' if tab == 'admin' }}" {% if tab == 'admin' %}aria-current="page"{% endif %}>
           {{ icon('lock', 'h-5 w-5 flex-none') }}<span>Admin</span>
         </a>
+        <a href="{{ url_for('infosys.admin_moderation') }}" class="cp-tab{{ ' is-active' if request.endpoint == 'infosys.admin_moderation' or request.endpoint == 'infosys.moderate_content' }}">
+          {{ icon('warning', 'h-5 w-5 flex-none') }}<span>Moderasi Konten</span>
+        </a>
       {% endif %}
     </nav>
   </aside>

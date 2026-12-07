@@ -24,12 +24,107 @@ from ..db import get_db
 from ..editor.access import access_role
 from ..editor.sanitizer import ContentTooLarge, to_text
 from ..messages import MSG_CHANGE_FAILED
-from ..utils import MSG_CSRF, admin_required, csrf_valid, log_activity, now_iso
+from ..utils import MSG_CSRF, admin_required, csrf_valid, log_activity, notify, now_iso
 from . import bp, panel
 from .routes import MODULE, _pagination_ctx
 
 ADMIN_PER_PAGE = 10
 TABS = (("thread", "Topik"), ("balasan", "Balasan"), ("akun", "Akun"))
+MODERATION_TYPES = (
+    ("all", "Semua jenis"),
+    ("product", "Produk"),
+    ("course", "Kelas"),
+    ("lesson", "Materi"),
+    ("tutorial", "Tutorial"),
+    ("article", "Artikel"),
+    ("thread", "Topik Forum"),
+    ("reply", "Balasan Forum"),
+    ("document", "Dokumen"),
+)
+MODERATION_STATUSES = (
+    ("all", "Semua status"),
+    ("visible", "Tampil"),
+    ("hidden", "Disembunyikan"),
+    ("deleted", "Dihapus (soft delete)"),
+)
+MODERATION_STATUS_LABELS = dict(MODERATION_STATUSES[1:])
+MODERATION_TYPE_LABELS = dict(MODERATION_TYPES[1:])
+
+_MODERATION_UNION = """
+    SELECT p.id, p.name AS title, 'product' AS kind, 'ecommerce' AS module_key,
+           p.creator_id AS owner_id, u.full_name AS owner_name, p.moderation_status, p.moderation_reason,
+           p.created_at, NULL AS parent_id
+      FROM products p LEFT JOIN users u ON u.id = p.creator_id
+    UNION ALL
+    SELECT c.id, c.title, 'course', 'elearning', c.creator_id, u.full_name,
+           c.moderation_status, c.moderation_reason, c.created_at, NULL
+      FROM courses c LEFT JOIN users u ON u.id = c.creator_id
+    UNION ALL
+    SELECT l.id, l.title, 'lesson', 'elearning', c.creator_id, u.full_name,
+           l.moderation_status, l.moderation_reason, c.created_at, l.course_id
+      FROM lessons l JOIN courses c ON c.id = l.course_id
+      LEFT JOIN users u ON u.id = c.creator_id
+    UNION ALL
+    SELECT t.id, t.title, 'tutorial', 'etutorial', t.creator_id, u.full_name,
+           t.moderation_status, t.moderation_reason, t.created_at, NULL
+      FROM tutorials t LEFT JOIN users u ON u.id = t.creator_id
+    UNION ALL
+    SELECT a.id, a.title, 'article', 'portal', COALESCE(a.creator_id, a.author_id), u.full_name,
+           a.moderation_status, a.moderation_reason, a.published_at, NULL
+      FROM articles a LEFT JOIN users u ON u.id = COALESCE(a.creator_id, a.author_id)
+    UNION ALL
+    SELECT t.id, t.title, 'thread', 'forum', t.user_id, u.full_name,
+           t.moderation_status, t.moderation_reason, t.created_at, NULL
+      FROM threads t LEFT JOIN users u ON u.id = t.user_id
+    UNION ALL
+    SELECT p.id, substr(replace(p.body, char(10), ' '), 1, 120), 'reply', 'forum', p.user_id, u.full_name,
+           p.moderation_status, p.moderation_reason, p.created_at, p.thread_id
+      FROM posts p LEFT JOIN users u ON u.id = p.user_id
+    UNION ALL
+    SELECT d.id, d.title, 'document', d.module_key, d.author_id, u.full_name,
+           d.moderation_status, d.moderation_reason, d.updated_at, NULL
+      FROM content_documents d LEFT JOIN users u ON u.id = d.author_id
+"""
+
+_MODERATION_ITEM_QUERIES = {
+    "product": "SELECT p.id, p.name AS title, p.creator_id AS owner_id, u.full_name AS owner_name, "
+               "'ecommerce' AS module_key, NULL AS parent_id, p.moderation_status, p.moderation_reason "
+               "FROM products p LEFT JOIN users u ON u.id = p.creator_id WHERE p.id = ?",
+    "course": "SELECT c.id, c.title, c.creator_id AS owner_id, u.full_name AS owner_name, "
+              "'elearning' AS module_key, NULL AS parent_id, c.moderation_status, c.moderation_reason "
+              "FROM courses c LEFT JOIN users u ON u.id = c.creator_id WHERE c.id = ?",
+    "lesson": "SELECT l.id, l.title, c.creator_id AS owner_id, u.full_name AS owner_name, "
+              "'elearning' AS module_key, l.course_id AS parent_id, l.moderation_status, l.moderation_reason "
+              "FROM lessons l JOIN courses c ON c.id = l.course_id "
+              "LEFT JOIN users u ON u.id = c.creator_id WHERE l.id = ?",
+    "tutorial": "SELECT t.id, t.title, t.creator_id AS owner_id, u.full_name AS owner_name, "
+                "'etutorial' AS module_key, NULL AS parent_id, t.moderation_status, t.moderation_reason "
+                "FROM tutorials t LEFT JOIN users u ON u.id = t.creator_id WHERE t.id = ?",
+    "article": "SELECT a.id, a.title, COALESCE(a.creator_id, a.author_id) AS owner_id, u.full_name AS owner_name, "
+               "'portal' AS module_key, NULL AS parent_id, a.moderation_status, a.moderation_reason "
+               "FROM articles a LEFT JOIN users u ON u.id = COALESCE(a.creator_id, a.author_id) WHERE a.id = ?",
+    "thread": "SELECT t.id, t.title, t.user_id AS owner_id, u.full_name AS owner_name, "
+              "'forum' AS module_key, NULL AS parent_id, t.moderation_status, t.moderation_reason "
+              "FROM threads t LEFT JOIN users u ON u.id = t.user_id WHERE t.id = ?",
+    "reply": "SELECT p.id, substr(replace(p.body, char(10), ' '), 1, 120) AS title, "
+             "p.user_id AS owner_id, u.full_name AS owner_name, 'forum' AS module_key, "
+             "p.thread_id AS parent_id, p.moderation_status, p.moderation_reason "
+             "FROM posts p LEFT JOIN users u ON u.id = p.user_id WHERE p.id = ?",
+    "document": "SELECT d.id, d.title, d.author_id AS owner_id, u.full_name AS owner_name, "
+                "d.module_key, NULL AS parent_id, d.moderation_status, d.moderation_reason "
+                "FROM content_documents d LEFT JOIN users u ON u.id = d.author_id WHERE d.id = ?",
+}
+
+_MODERATION_TABLES = {
+    "product": "products",
+    "course": "courses",
+    "lesson": "lessons",
+    "tutorial": "tutorials",
+    "article": "articles",
+    "thread": "threads",
+    "reply": "posts",
+    "document": "content_documents",
+}
 
 
 def _short(text, limit=80):
@@ -110,6 +205,155 @@ def admin():
         noun={"thread": "topik", "balasan": "balasan", "akun": "akun"}[tab])
 
 
+@bp.route("/admin/konten")
+@admin_required
+def admin_moderation():
+    db = get_db()
+    kind = (request.args.get("jenis") or "all").strip().lower()
+    status = (request.args.get("status") or "all").strip().lower()
+    if kind not in {"all", *MODERATION_TYPE_LABELS}:
+        kind = "all"
+    if status not in {"all", *MODERATION_STATUS_LABELS}:
+        status = "all"
+    clauses, params = [], []
+    if kind != "all":
+        clauses.append("kind = ?")
+        params.append(kind)
+    if status != "all":
+        clauses.append("moderation_status = ?")
+        params.append(status)
+    where = " WHERE " + " AND ".join(clauses) if clauses else ""
+    total = db.execute(f"SELECT COUNT(*) FROM ({_MODERATION_UNION}) AS moderated{where}", params).fetchone()[0]
+    info = panel.paginate(total, panel.parse_page(request.args.get("halaman")), 20)
+    rows = db.execute(
+        f"SELECT * FROM ({_MODERATION_UNION}) AS moderated{where} "
+        "ORDER BY datetime(created_at) DESC, kind, id DESC LIMIT ? OFFSET ?",
+        (*params, info["per_page"], info["offset"]),
+    ).fetchall() if total else []
+    return render_template(
+        "infosys/moderation.html", tab="admin", page_title="Moderasi Konten",
+        rows=rows, kind=kind, status=status, moderation_types=MODERATION_TYPES,
+        moderation_statuses=MODERATION_STATUSES, type_labels=MODERATION_TYPE_LABELS,
+        status_labels=MODERATION_STATUS_LABELS,
+        pager=_pagination_ctx(
+            "infosys.admin_moderation", info,
+            jenis=kind if kind != "all" else None, status=status if status != "all" else None,
+        ),
+    )
+
+
+def _moderation_item(db, kind, content_id):
+    row = db.execute(_MODERATION_ITEM_QUERIES[kind], (content_id,)).fetchone()
+    if row is None:
+        abort(404)
+    return row
+
+
+def _moderation_owner_link(kind, item):
+    if kind == "product":
+        return url_for("ecommerce.product_edit", product_id=item["id"])
+    if kind == "course":
+        return url_for("elearning.creator_edit_course", course_id=item["id"])
+    if kind == "lesson":
+        return url_for("elearning.creator_edit_course", course_id=item["parent_id"])
+    if kind == "tutorial":
+        return url_for("etutorial.creator_edit_tutorial", tutorial_id=item["id"])
+    if kind == "article":
+        return url_for("portal.creator_edit_article", article_id=item["id"])
+    if kind in ("thread", "reply"):
+        link = url_for("forum.thread", thread_id=item["id"] if kind == "thread" else item["parent_id"])
+        return link + (f"#balasan-{item['id']}" if kind == "reply" else "")
+    return url_for("editor.edit", doc_id=item["id"])
+
+
+@bp.route("/admin/konten/<content_type>/<int:content_id>/<action>", methods=["GET", "POST"])
+@admin_required
+def moderate_content(content_type, content_id, action):
+    if content_type not in _MODERATION_TABLES or action not in ("hide", "restore", "delete"):
+        abort(404)
+    db = get_db()
+    item = _moderation_item(db, content_type, content_id)
+    back = url_for("infosys.admin_moderation")
+    if request.method == "POST":
+        if not _csrf_ok():
+            return redirect(url_for(
+                "infosys.moderate_content", content_type=content_type, content_id=content_id, action=action))
+        reason = " ".join((request.form.get("reason") or "").split())
+        if action in ("hide", "delete") and not reason:
+            flash("Alasan wajib diisi untuk menyembunyikan atau menghapus konten.", "error")
+            return redirect(url_for(
+                "infosys.moderate_content", content_type=content_type, content_id=content_id, action=action))
+        if len(reason) > 500:
+            flash("Alasan maksimal 500 karakter.", "error")
+            return redirect(url_for(
+                "infosys.moderate_content", content_type=content_type, content_id=content_id, action=action))
+        if action == "delete" and request.form.get("confirm_delete") != "1":
+            flash("Konfirmasi penghapusan wajib dicentang.", "error")
+            return redirect(url_for(
+                "infosys.moderate_content", content_type=content_type, content_id=content_id, action=action))
+        expected = "visible" if action == "hide" else "hidden" if action == "restore" else item["moderation_status"]
+        allowed = (
+            (action == "hide" and item["moderation_status"] == "visible")
+            or (action == "restore" and item["moderation_status"] == "hidden")
+            or (action == "delete" and item["moderation_status"] in ("visible", "hidden"))
+        )
+        if not allowed:
+            flash("Status konten sudah berubah atau aksi tidak tersedia.", "error")
+            return redirect(back)
+        next_status = {"hide": "hidden", "restore": "visible", "delete": "deleted"}[action]
+        next_reason = reason if action in ("hide", "delete") else None
+        try:
+            changed = db.execute(
+                f"UPDATE {_MODERATION_TABLES[content_type]} "
+                "SET moderation_status = ?, moderation_reason = ? "
+                "WHERE id = ? AND moderation_status = ?",
+                (next_status, next_reason, content_id, expected),
+            )
+            if changed.rowcount != 1:
+                db.rollback()
+                flash("Status konten baru saja berubah. Muat ulang daftar dan coba lagi.", "error")
+                return redirect(back)
+            action_label = {
+                "hide": "admin_hide_content",
+                "restore": "admin_restore_content",
+                "delete": "admin_soft_delete_content",
+            }[action]
+            verb = {"hide": "disembunyikan", "restore": "ditampilkan kembali", "delete": "dihapus (soft delete)"}[action]
+            detail = f"{content_type} #{content_id} \"{_short(item['title'], 120)}\" {verb}"
+            if reason:
+                detail += f"; alasan: {reason}"
+            log_activity(item["module_key"], action_label, detail, commit=False)
+            if item["owner_id"] is not None:
+                title = {
+                    "hide": "Konten disembunyikan admin",
+                    "restore": "Konten ditampilkan kembali",
+                    "delete": "Konten dihapus admin",
+                }[action]
+                message = f"{item['title']}."
+                if reason:
+                    message += f" Alasan: {reason}"
+                notify(
+                    item["owner_id"], title, message,
+                    link=_moderation_owner_link(content_type, item), module=item["module_key"], commit=False,
+                )
+            db.commit()
+        except sqlite3.Error:
+            db.rollback()
+            current_app.logger.exception(
+                "Admin gagal memoderasi konten jenis=%s id=%s aksi=%s", content_type, content_id, action)
+            flash(MSG_CHANGE_FAILED, "error")
+            return redirect(back)
+        flash(f"Konten berhasil {verb}.", "success")
+        return redirect(back)
+
+    action_labels = {"hide": "Sembunyikan", "restore": "Tampilkan kembali", "delete": "Hapus"}
+    return render_template(
+        "infosys/moderation_action.html", tab="admin", page_title=action_labels[action],
+        item=item, content_type=content_type, type_label=MODERATION_TYPE_LABELS[content_type],
+        action=action, action_label=action_labels[action], cancel_url=back,
+    )
+
+
 # --------------------------------------------------------------------------
 # Hapus thread (UC-AD-02)
 # --------------------------------------------------------------------------
@@ -126,32 +370,9 @@ def _thread_or_404(db, thread_id):
 @bp.route("/admin/thread/<int:thread_id>/hapus", methods=["GET", "POST"])
 @admin_required
 def admin_delete_thread(thread_id):
-    db = get_db()
-    thread = _thread_or_404(db, thread_id)
-    back = _admin_url("thread")
-    if request.method == "POST":
-        if not _csrf_ok():
-            return redirect(url_for("infosys.admin_delete_thread", thread_id=thread_id))
-        try:
-            db.execute("DELETE FROM threads WHERE id = ?", (thread_id,))  # posts ikut terhapus (CASCADE)
-            log_activity(MODULE, "admin_delete_thread",
-                         f"Topik #{thread_id} \"{_short(thread['title'], 100)}\" oleh {thread['author_name']} "
-                         f"({thread['reply_count']} balasan ikut terhapus)", commit=False)
-            db.commit()
-        except sqlite3.Error:
-            db.rollback()
-            current_app.logger.exception("Admin gagal menghapus thread id=%s", thread_id)
-            flash(MSG_CHANGE_FAILED, "error")
-            return redirect(back)
-        flash("Topik dihapus.", "success")
-        return redirect(back)
-    notes = ["Topik yang dihapus tidak bisa dikembalikan."]
-    if thread["reply_count"]:
-        notes.append(f"{thread['reply_count']} balasan di topik ini ikut terhapus.")
-    return _confirm(
-        title="Hapus topik ini?", lead="Topik oleh " + thread["author_name"] + ":", subject=thread["title"],
-        notes=notes, action_url=url_for("infosys.admin_delete_thread", thread_id=thread_id),
-        confirm_label="Ya, hapus topik", cancel_url=back)
+    _thread_or_404(get_db(), thread_id)
+    return redirect(url_for(
+        "infosys.moderate_content", content_type="thread", content_id=thread_id, action="delete"))
 
 
 # --------------------------------------------------------------------------
@@ -170,45 +391,9 @@ def _post_or_404(db, post_id):
 @bp.route("/admin/balasan/<int:post_id>/hapus", methods=["GET", "POST"])
 @admin_required
 def admin_delete_post(post_id):
-    db = get_db()
-    post = _post_or_404(db, post_id)
-    back = _admin_url("balasan")
-    if request.method == "POST":
-        if not _csrf_ok():
-            return redirect(url_for("infosys.admin_delete_post", post_id=post_id))
-        try:
-            now = now_iso()
-            # Anak langsung dinaikkan ke induk balasan ini agar jawaban orang lain tetap ada.
-            db.execute("UPDATE posts SET parent_post_id = ?, updated_at = ? WHERE parent_post_id = ?",
-                       (post["parent_post_id"], now, post_id))
-            if post["accepted_post_id"] == post_id:  # solusi dihapus -> thread kembali belum terjawab
-                db.execute("UPDATE threads SET is_solved = 0, accepted_post_id = NULL, updated_at = ? WHERE id = ?",
-                           (now, post["thread_id"]))
-            else:
-                db.execute("UPDATE threads SET updated_at = ? WHERE id = ?", (now, post["thread_id"]))
-            db.execute("DELETE FROM posts WHERE id = ?", (post_id,))
-            log_activity(MODULE, "admin_delete_reply",
-                         f"Balasan #{post_id} oleh {post['author_name']} di topik #{post['thread_id']} "
-                         f"\"{_short(post['thread_title'], 100)}\"", commit=False)
-            db.commit()
-        except sqlite3.Error:
-            db.rollback()
-            current_app.logger.exception("Admin gagal menghapus balasan id=%s", post_id)
-            flash(MSG_CHANGE_FAILED, "error")
-            return redirect(back)
-        flash("Balasan dihapus.", "success")
-        return redirect(back)
-    child_count = db.execute("SELECT COUNT(*) FROM posts WHERE parent_post_id = ?", (post_id,)).fetchone()[0]
-    notes = ["Balasan yang dihapus tidak bisa dikembalikan."]
-    if child_count:
-        notes.append(f"{child_count} balasan lain yang menanggapinya tetap ada dan naik satu tingkat.")
-    if post["accepted_post_id"] == post_id:
-        notes.append("Balasan ini ditandai sebagai solusi, jadi topik kembali berstatus belum terjawab.")
-    return _confirm(
-        title="Hapus balasan ini?", lead=f"Balasan oleh {post['author_name']} di topik \"{_short(post['thread_title'], 80)}\":",
-        subject=_body_excerpt(post["body"], 200), notes=notes,
-        action_url=url_for("infosys.admin_delete_post", post_id=post_id),
-        confirm_label="Ya, hapus balasan", cancel_url=back)
+    _post_or_404(get_db(), post_id)
+    return redirect(url_for(
+        "infosys.moderate_content", content_type="reply", content_id=post_id, action="delete"))
 
 
 # --------------------------------------------------------------------------

@@ -181,7 +181,7 @@ def get_categories(db):
     return db.execute(
         "SELECT c.id, c.name, c.slug, COUNT(a.id) AS article_count "
         "FROM categories c LEFT JOIN articles a ON a.category_id = c.id "
-        "AND a.publication_status = 'approved' "
+        "AND a.publication_status = 'approved' AND a.moderation_status = 'visible' "
         "WHERE c.module_key = ? GROUP BY c.id ORDER BY c.name COLLATE NOCASE",
         (MODULE_KEY,),
     ).fetchall()
@@ -222,7 +222,7 @@ def _preference_rank(preferred):
 def pick_featured(db, category, preferred):
     """Artikel besar di atas: yang is_featured lebih dulu, lalu kategori favorit, lalu terbaru.
     Bila tidak ada yang featured, artikel terbaru (favorit lebih dulu) dipakai sebagai gantinya."""
-    clauses, params = ["a.publication_status = 'approved'"], []
+    clauses, params = ["a.publication_status = 'approved'", "a.moderation_status = 'visible'"], []
     if category:
         clauses.append("c.slug = ?")
         params.append(category)
@@ -237,7 +237,7 @@ def pick_featured(db, category, preferred):
 
 def list_cards(db, category, preferred, exclude_id, limit, offset):
     """Kartu artikel (tanpa artikel besar): kategori favorit dulu, lalu terbaru."""
-    clauses, params = ["a.publication_status = 'approved'"], []
+    clauses, params = ["a.publication_status = 'approved'", "a.moderation_status = 'visible'"], []
     if category:
         clauses.append("c.slug = ?")
         params.append(category)
@@ -259,6 +259,7 @@ def related_articles(db, article, limit=RELATED_LIMIT):
         return []
     rows = db.execute(
         _select() + " WHERE c.slug = ? AND a.id <> ? AND a.publication_status = 'approved' "
+        "AND a.moderation_status = 'visible' "
         "ORDER BY datetime(a.published_at) DESC, a.id DESC LIMIT ?",
         (article["category_slug"], article["id"], limit),
     ).fetchall()
@@ -277,7 +278,8 @@ def _count_view(db, article_id):
         return False
     try:
         cur = db.execute(
-            "UPDATE articles SET views = views + 1 WHERE id = ? AND publication_status = 'approved'",
+            "UPDATE articles SET views = views + 1 WHERE id = ? AND publication_status = 'approved' "
+            "AND moderation_status = 'visible'",
             (article_id,),
         )
         if cur.rowcount != 1:
@@ -317,7 +319,7 @@ def index():
     categories = get_categories(db)
     by_slug = {c["slug"]: c for c in categories}
     all_total = db.execute(
-        "SELECT COUNT(*) FROM articles WHERE publication_status = 'approved'"
+        "SELECT COUNT(*) FROM articles WHERE publication_status = 'approved' AND moderation_status = 'visible'"
     ).fetchone()[0]
 
     req_cat = (request.args.get("kategori") or "").strip().lower()
@@ -361,7 +363,8 @@ def index():
 def article(slug):
     db = get_db()
     row = db.execute(
-        _select(", a.body AS body") + " WHERE a.slug = ? AND a.publication_status = 'approved'", (slug,)
+        _select(", a.body AS body") + " WHERE a.slug = ? AND a.publication_status = 'approved' "
+        "AND a.moderation_status = 'visible'", (slug,)
     ).fetchone()
     if row is None:
         abort(404)
@@ -369,7 +372,8 @@ def article(slug):
         # Baca ulang agar angka yang tampil sama dengan database (termasuk kunjungan serentak).
         row = db.execute(
             _select(", a.body AS body")
-            + " WHERE a.id = ? AND a.publication_status = 'approved'", (row["id"],)
+            + " WHERE a.id = ? AND a.publication_status = 'approved' AND a.moderation_status = 'visible'",
+            (row["id"],)
         ).fetchone()
         if row is None:
             abort(404)
@@ -535,6 +539,7 @@ def _articles_for_creator(db, user):
         where, params = "WHERE a.creator_id = ?", (user["id"],)
     return db.execute(
         "SELECT a.id, a.title, a.slug, a.excerpt, a.publication_status, a.rejection_reason, "
+        "a.moderation_status, a.moderation_reason, "
         "a.published_at AS created_at, "
         "c.name AS category_name FROM articles a LEFT JOIN categories c ON c.id = a.category_id "
         f"{where} ORDER BY a.id DESC",
@@ -614,6 +619,10 @@ def creator_edit_article(article_id):
     if action not in ("save", "submit", "publish"):
         abort(400)
     values, errors = _read_article_form(get_db())
+    publish = action in ("submit", "publish")
+    if publish and article_row["moderation_status"] != "visible":
+        flash("Artikel yang dimoderasi admin hanya dapat ditampilkan kembali oleh admin.", "error")
+        return redirect(url_for("portal.creator_articles"))
     cover_url = article_row["cover_url"]
     if not errors:
         try:
@@ -627,7 +636,6 @@ def creator_edit_article(article_id):
         return _article_cms_render(article=article_row, values=values, errors=errors, status=400)
 
     db = get_db()
-    publish = action in ("submit", "publish")
     publication_status = "approved" if publish else "draft"
     try:
         db.execute(

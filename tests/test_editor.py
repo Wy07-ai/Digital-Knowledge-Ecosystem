@@ -304,6 +304,34 @@ class DraftFlowTests(EditorBase):
         self.assertIn("Panduan Flask", self.client().get("/konten/?aplikasi=portal").get_data(as_text=True))
         self.assertNotIn("Panduan Flask", self.client().get("/konten/?aplikasi=forum").get_data(as_text=True))
 
+    def test_konten_dimoderasi_tidak_tampil_publik_dan_pemilik_tidak_bisa_menerbitkan_ulang(self):
+        creator = self.client("p1@x.test")
+        self.create(creator, title="Konten Dimoderasi", action="publish")
+        db = self.db()
+        db.execute(
+            "UPDATE content_documents SET moderation_status = 'hidden', moderation_reason = ? WHERE id = 1",
+            ("Alasan uji",),
+        )
+        db.commit()
+
+        guest = self.client()
+        self.assertNotIn("Konten Dimoderasi", guest.get("/konten/").get_data(as_text=True))
+        self.assertEqual(guest.get("/konten/baca/konten-dimoderasi-1").status_code, 404)
+
+        mine = creator.get("/konten/saya").get_data(as_text=True)
+        self.assertIn("Konten Dimoderasi", mine)
+        self.assertIn("Alasan uji", mine)
+        page = creator.get("/konten/1/sunting").get_data(as_text=True)
+        self.assertIn("Disembunyikan admin", page)
+        self.assertNotIn(">Terbitkan</button>", page)
+        loaded = re.search(r'name="loaded_at" value="([^"]*)"', page).group(1)
+        response = creator.post(
+            "/konten/1/sunting",
+            data={"csrf_token": self.token(page), "loaded_at": loaded, "title": "Konten Dimoderasi",
+                  "module_key": "portal", "body_html": "<p>Isi</p>", "action": "publish"},
+        )
+        self.assertEqual(response.status_code, 403)
+
     def test_terbit_butuh_isi(self):
         cl = self.client("p1@x.test")
         resp = cl.post("/konten/baru", data={"csrf_token": self.csrf(cl), "title": "Kosong", "module_key": "portal",

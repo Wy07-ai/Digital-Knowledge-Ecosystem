@@ -77,10 +77,12 @@ def _price_value(raw):
 
 def _product(product_id):
     return get_db().execute(
-        "SELECT p.id, p.name, p.slug, p.is_active, p.publication_status, p.product_type, p.course_id, "
+        "SELECT p.id, p.name, p.slug, p.is_active, p.publication_status, p.moderation_status, "
+        "p.product_type, p.course_id, "
         "CASE WHEN p.product_type != 'course' OR p.course_id IS NULL OR EXISTS "
         "(SELECT 1 FROM courses c WHERE c.id = p.course_id AND c.is_published = 1 "
-        "AND c.publication_status = 'approved') THEN 1 ELSE 0 END AS course_available "
+        "AND c.publication_status = 'approved' AND c.moderation_status = 'visible') "
+        "THEN 1 ELSE 0 END AS course_available "
         "FROM products p WHERE p.id = ?",
         (product_id,),
     ).fetchone()
@@ -193,9 +195,10 @@ def index():
     clauses = [
         "p.is_active = 1",
         "p.publication_status = 'approved'",
+        "p.moderation_status = 'visible'",
         "(p.product_type != 'course' OR p.course_id IS NULL OR EXISTS "
         "(SELECT 1 FROM courses c WHERE c.id = p.course_id AND c.is_published = 1 "
-        "AND c.publication_status = 'approved'))",
+        "AND c.publication_status = 'approved' AND c.moderation_status = 'visible'))",
     ]
     params = []
     if selected_category:
@@ -251,9 +254,10 @@ def product(slug):
         "SELECT p.*, c.name AS category_name FROM products p "
         "LEFT JOIN categories c ON c.id = p.category_id AND c.module_key = 'ecommerce' "
         "WHERE p.slug = ? AND p.is_active = 1 AND p.publication_status = 'approved' "
+        "AND p.moderation_status = 'visible' "
         "AND (p.product_type != 'course' OR p.course_id IS NULL OR EXISTS "
         "(SELECT 1 FROM courses c WHERE c.id = p.course_id AND c.is_published = 1 "
-        "AND c.publication_status = 'approved'))",
+        "AND c.publication_status = 'approved' AND c.moderation_status = 'visible'))",
         (slug,),
     ).fetchone()
     if item is None:
@@ -280,16 +284,18 @@ def cart():
     db = get_db()
     items = db.execute(
         "SELECT ci.id AS cart_item_id, ci.qty, p.id AS product_id, p.name, p.slug, "
-        "p.price, p.image_url, p.product_type, p.is_active, p.publication_status, "
+        "p.price, p.image_url, p.product_type, p.is_active, p.publication_status, p.moderation_status, "
         "CASE WHEN p.product_type != 'course' OR p.course_id IS NULL OR EXISTS "
         "(SELECT 1 FROM courses c WHERE c.id = p.course_id AND c.is_published = 1 "
-        "AND c.publication_status = 'approved') THEN 1 ELSE 0 END AS course_available "
+        "AND c.publication_status = 'approved' AND c.moderation_status = 'visible') "
+        "THEN 1 ELSE 0 END AS course_available "
         "FROM cart_items ci JOIN products p ON p.id = ci.product_id "
         "WHERE ci.user_id = ? ORDER BY ci.added_at DESC, ci.id DESC",
         (g.user["id"],),
     ).fetchall()
     items = [
         {**dict(item), "available": bool(item["is_active"]) and item["publication_status"] == "approved"
+         and item["moderation_status"] == "visible"
          and bool(item["course_available"])}
         for item in items
     ]
@@ -312,6 +318,7 @@ def cart():
 def add_to_cart(product_id):
     product = _product(product_id)
     if (product is None or not product["is_active"] or product["publication_status"] != "approved"
+            or product["moderation_status"] != "visible"
             or not product["course_available"]):
         abort(404)
     if g.get("user") is None:
@@ -419,10 +426,11 @@ def checkout():
     user_id = g.user["id"]
     items = db.execute(
         "SELECT ci.qty, p.id AS product_id, p.name, p.price, p.product_type, "
-        "p.course_id, p.is_active, p.publication_status, "
+        "p.course_id, p.is_active, p.publication_status, p.moderation_status, "
         "CASE WHEN p.product_type != 'course' OR p.course_id IS NULL OR EXISTS "
         "(SELECT 1 FROM courses c WHERE c.id = p.course_id AND c.is_published = 1 "
-        "AND c.publication_status = 'approved') THEN 1 ELSE 0 END AS course_available "
+        "AND c.publication_status = 'approved' AND c.moderation_status = 'visible') "
+        "THEN 1 ELSE 0 END AS course_available "
         "FROM cart_items ci JOIN products p ON p.id = ci.product_id "
         "WHERE ci.user_id = ? ORDER BY ci.added_at, ci.id",
         (user_id,),
@@ -431,6 +439,7 @@ def checkout():
         flash(MSG_CART_EMPTY, "warning")
         return redirect(url_for("ecommerce.cart"))
     if any(not item["is_active"] or item["publication_status"] != "approved"
+           or item["moderation_status"] != "visible"
            or not item["course_available"] for item in items):
         flash("Keranjang berisi produk yang tidak tersedia. Hapus produk tersebut sebelum melanjutkan.", "error")
         return redirect(url_for("ecommerce.cart"))
@@ -475,10 +484,11 @@ def checkout():
             db.execute("BEGIN IMMEDIATE")
             items = db.execute(
                 "SELECT ci.qty, p.id AS product_id, p.name, p.price, p.product_type, "
-                "p.course_id, p.is_active, p.publication_status, "
+                "p.course_id, p.is_active, p.publication_status, p.moderation_status, "
                 "CASE WHEN p.product_type != 'course' OR p.course_id IS NULL OR EXISTS "
                 "(SELECT 1 FROM courses c WHERE c.id = p.course_id AND c.is_published = 1 "
-                "AND c.publication_status = 'approved') THEN 1 ELSE 0 END AS course_available "
+                "AND c.publication_status = 'approved' AND c.moderation_status = 'visible') "
+                "THEN 1 ELSE 0 END AS course_available "
                 "FROM cart_items ci JOIN products p ON p.id = ci.product_id "
                 "WHERE ci.user_id = ? ORDER BY ci.added_at, ci.id",
                 (user_id,),
@@ -488,6 +498,7 @@ def checkout():
                 flash(MSG_CART_EMPTY, "warning")
                 return redirect(url_for("ecommerce.cart"))
             if any(not item["is_active"] or item["publication_status"] != "approved"
+                   or item["moderation_status"] != "visible"
                    or not item["course_available"] for item in items):
                 db.rollback()
                 flash("Hapus produk yang sudah tidak tersedia dari keranjang, lalu bayar lagi.", "error")
@@ -841,6 +852,7 @@ def _product_mine_rows(db, user):
     where, params = ("", ()) if user["role"] == "admin" else ("WHERE p.creator_id = ?", (user["id"],))
     return db.execute(
         "SELECT p.id, p.name, p.price, p.product_type, p.publication_status, p.rejection_reason, "
+        "p.moderation_status, p.moderation_reason, "
         "p.created_at, c.name AS category_name FROM products p "
         "LEFT JOIN categories c ON c.id = p.category_id "
         f"{where} ORDER BY p.id DESC",
@@ -939,6 +951,9 @@ def product_edit(product_id):
     action = request.form.get("action", "save")
     if action not in ("save", "submit", "publish"):
         abort(400)
+    if action in ("submit", "publish") and product["moderation_status"] != "visible":
+        flash("Konten yang dimoderasi admin hanya dapat ditampilkan kembali oleh admin.", "error")
+        return redirect(url_for("ecommerce.product_mine"))
     values, errors = _read_product_form(product)
     existing_images = get_db().execute(
         "SELECT id FROM product_images WHERE product_id = ?", (product_id,)

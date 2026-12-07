@@ -61,7 +61,7 @@ PUBLICATION_LABELS = {
 # --------------------------------------------------------------------------
 # Pembantu data
 # --------------------------------------------------------------------------
-def _tutorial_query(extra_join="", where="WHERE t.publication_status = 'approved'"):
+def _tutorial_query(extra_join="", where="WHERE t.publication_status = 'approved' AND t.moderation_status = 'visible'"):
     """SELECT tutorial + kategori + jumlah langkah. Parameter fungsi ini hanya konstanta kode."""
     return f"""
     SELECT t.*, c.name AS category_name, c.slug AS category_slug,
@@ -89,7 +89,9 @@ def _safe_tutorial_cover(value):
 
 def get_tutorial(slug):
     row = get_db().execute(
-        _tutorial_query(where="WHERE t.slug = ? AND t.publication_status = 'approved'"), (slug,)
+        _tutorial_query(
+            where="WHERE t.slug = ? AND t.publication_status = 'approved' AND t.moderation_status = 'visible'"
+        ), (slug,)
     ).fetchone()
     return _tutorial_view(row) if row else None
 
@@ -439,7 +441,8 @@ def _tutorials_for_creator(db, user):
     else:
         where, params = "WHERE t.creator_id = ?", (user["id"],)
     return db.execute(
-        "SELECT t.id, t.title, t.slug, t.summary, t.publication_status, t.rejection_reason, t.created_at, "
+        "SELECT t.id, t.title, t.slug, t.summary, t.publication_status, t.rejection_reason, "
+        "t.moderation_status, t.moderation_reason, t.created_at, "
         "(SELECT COUNT(*) FROM tutorial_steps s WHERE s.tutorial_id = t.id) AS step_count "
         f"FROM tutorials t {where} ORDER BY t.id DESC",
         params,
@@ -514,6 +517,9 @@ def creator_edit_tutorial(tutorial_id):
         abort(400)
     values, errors = _read_tutorial_form()
     publish = action in ("submit", "publish")
+    if publish and tutorial["moderation_status"] != "visible":
+        flash("Tutorial yang dimoderasi admin hanya dapat ditampilkan kembali oleh admin.", "error")
+        return redirect(url_for("etutorial.creator_tutorials"))
     if publish and not get_steps(tutorial_id):
         errors["steps"] = "Tambahkan minimal satu langkah sebelum menerbitkan tutorial."
     cover_url = tutorial["cover_url"]

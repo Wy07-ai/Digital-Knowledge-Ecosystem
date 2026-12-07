@@ -10,7 +10,12 @@
   <header class="mb-5">
     <p class="text-sm font-semibold uppercase tracking-wide pt-text">CMS Portal</p>
     <h1 class="page-title mt-1 font-bold tracking-tight">{{ 'Edit Artikel' if article else 'Buat Artikel' }}</h1>
-    {% if article %}<p class="mt-2"><span class="badge badge--muted">{{ status_labels[article.publication_status] }}</span></p>{% endif %}
+    {% if article %}
+      <p class="mt-2"><span class="badge badge--muted">{{ status_labels[article.publication_status] }}</span></p>
+      {% if article.moderation_status != 'visible' %}
+        <p class="mt-2"><span class="badge badge--muted">{{ 'Disembunyikan admin' if article.moderation_status == 'hidden' else 'Dihapus admin' }}</span></p>
+      {% endif %}
+    {% endif %}
   </header>
   {% if errors %}
     <div class="mb-4 rounded-lg border border-line bg-surface p-4" role="alert">
@@ -22,6 +27,9 @@
     <p class="mb-4 rounded-lg border border-line bg-surface p-4 text-sm">
       <strong>Alasan penolakan:</strong> {{ article.rejection_reason }}
     </p>
+  {% endif %}
+  {% if article and article.moderation_status != 'visible' and article.moderation_reason %}
+    <p class="mb-4 rounded-lg border border-line bg-surface p-4 text-sm"><strong>Alasan moderasi:</strong> {{ article.moderation_reason }}</p>
   {% endif %}
 
   <form id="ce-form" method="post" enctype="multipart/form-data"
@@ -63,7 +71,9 @@
     {{ rich_field(values.body, csrf_token(), fonts, sizes, image_accept, max_image_bytes, max_image_label) }}
     <div class="flex flex-wrap gap-2">
       <button class="btn btn-secondary" name="action" value="save">Simpan draf</button>
-      <button class="btn btn--primary" name="action" value="publish">Terbitkan</button>
+      {% if not article or article.moderation_status == 'visible' %}
+        <button class="btn btn--primary" name="action" value="publish">Terbitkan</button>
+      {% endif %}
       <a class="btn btn-secondary" href="{{ url_for('portal.creator_articles') }}">Kembali</a>
     </div>
   </form>

@@ -6,6 +6,9 @@
     <h1 class="page-title mt-1 font-bold tracking-tight">{{ 'Edit Tutorial' if tutorial else 'Buat Tutorial' }}</h1>
     {% if tutorial %}
       <p class="mt-2"><span class="badge badge--muted">{{ status_labels[tutorial.publication_status] }}</span></p>
+      {% if tutorial.moderation_status != 'visible' %}
+        <p class="mt-2"><span class="badge badge--muted">{{ 'Disembunyikan admin' if tutorial.moderation_status == 'hidden' else 'Dihapus admin' }}</span></p>
+      {% endif %}
     {% endif %}
   </header>
   {% if errors %}
@@ -18,6 +21,9 @@
     <p class="mb-4 rounded-lg border border-line bg-surface p-4 text-sm">
       <strong>Alasan penolakan:</strong> {{ tutorial.rejection_reason }}
     </p>
+  {% endif %}
+  {% if tutorial and tutorial.moderation_status != 'visible' and tutorial.moderation_reason %}
+    <p class="mb-4 rounded-lg border border-line bg-surface p-4 text-sm"><strong>Alasan moderasi:</strong> {{ tutorial.moderation_reason }}</p>
   {% endif %}
 
   <form method="post" enctype="multipart/form-data"
@@ -68,7 +74,7 @@
     {% endif %}
     <div class="flex flex-wrap gap-2">
       <button class="btn btn-secondary" name="action" value="save">Simpan draf</button>
-      {% if tutorial and steps %}
+      {% if tutorial and steps and tutorial.moderation_status == 'visible' %}
         <button class="btn btn--primary" name="action" value="publish">Terbitkan</button>
       {% endif %}
       <a class="btn btn-secondary" href="{{ url_for('etutorial.creator_tutorials') }}">Kembali</a>

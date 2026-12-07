@@ -5,7 +5,7 @@
 {% block editor_content %}
   {% set editing = doc is not none %}
   {% set publication_status = doc.publication_status if editing else 'draft' %}
-  {% set is_published = editing and publication_status == 'approved' %}
+  {% set is_published = editing and publication_status == 'approved' and doc.moderation_status == 'visible' %}
   <header class="ce-head">
     <h1 class="ce-title">{{ 'Ubah konten' if editing else 'Konten baru' }}</h1>
     {% if editing %}<span class="badge {{ 'badge--success' if is_published else 'badge--muted' }}">{{ status_labels[publication_status] }}</span>{% endif %}
@@ -17,6 +17,12 @@
     <div class="ce-alert" role="status">
       <p class="ce-alert-title">Alasan penolakan</p>
       <p>{{ doc.rejection_reason }}</p>
+    </div>
+  {% endif %}
+  {% if editing and doc.moderation_status != 'visible' %}
+    <div class="ce-alert" role="status">
+      <p class="ce-alert-title">{{ moderation_labels[doc.moderation_status] }}</p>
+      <p>{{ doc.moderation_reason or 'Konten ini tidak dapat diterbitkan ulang sendiri. Hubungi admin bila perlu.' }}</p>
     </div>
   {% endif %}
 
@@ -81,7 +87,9 @@
 
     <div class="ce-actions">
       <button type="submit" name="action" value="save" class="btn btn-secondary">Simpan draf</button>
-      <button type="submit" name="action" value="publish" class="btn btn-primary">Terbitkan</button>
+      {% if not editing or doc.moderation_status == 'visible' %}
+        <button type="submit" name="action" value="publish" class="btn btn-primary">Terbitkan</button>
+      {% endif %}
       <p class="ce-status" data-ce-status role="status" aria-live="polite"></p>
     </div>
   </form>
