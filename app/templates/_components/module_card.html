@@ -7,8 +7,9 @@
      progress : 0-100 untuk progress bar (opsional, mis. E-Learning)
      empty    : True bila datanya kosong; teks tampil redup (bukan angka 0 yang membingungkan)
      cta      : True untuk ajakan Guest ("Lihat kelas"); tampil sebagai aksi, bukan data
-   Struktur: (1) area visual berlatar aksen dengan ikon besar di tengah, (2) nama aplikasi, (3) satu baris
-   metrik atau ajakan. Deskripsi TIDAK tampil di kartu. Deskripsi ada di atribut title (tooltip) dan di
+   Struktur: (1) area visual dengan ilustrasi khas tiap aplikasi dan ikon utama, (2) nama aplikasi,
+   (3) satu baris metrik atau ajakan. Ilustrasi dekoratif disembunyikan dari pembaca layar.
+   Deskripsi TIDAK tampil di kartu. Deskripsi ada di atribut title (tooltip) dan di
    elemen sr-only yang dirujuk aria-describedby. Tautan sengaja tanpa aria-label: aria-label menggantikan
    seluruh isi tautan dan akan menyembunyikan metrik dari pembaca layar. Elemen sr-only diberi aria-hidden
    agar tidak ikut dibaca dua kali sebagai bagian dari nama tautan; aria-describedby tetap membacanya.
@@ -27,6 +28,51 @@
    data-module="{{ module.key }}"
    {% if module.desc %}title="{{ module.desc }}" aria-describedby="card-desc-{{ module.key }}"{% endif %}>
   <span class="module-card-visual" aria-hidden="true">
+    <span class="module-card-scene module-card-scene--{{ module.key }}">
+      {% if module.key == 'infosys' %}
+        <span class="scene-dashboard">
+          <span class="scene-dashboard-stats"><i></i><i></i><i></i></span>
+          <svg class="scene-dashboard-chart" viewBox="0 0 160 56" fill="none">
+            <path d="M2 46 28 34 48 39 72 17 96 27 119 9 142 18 158 3" />
+            <path class="scene-chart-area" d="M2 46 28 34 48 39 72 17 96 27 119 9 142 18 158 3V56H2Z" />
+          </svg>
+          <span class="scene-dashboard-bars"><i></i><i></i><i></i><i></i><i></i></span>
+        </span>
+      {% elif module.key == 'ecommerce' %}
+        <span class="scene-product scene-product--left"><i></i><b></b></span>
+        <span class="scene-product scene-product--right"><i></i><b></b></span>
+        <span class="scene-price">Rp 49k</span>
+        <span class="scene-shopping-bag"><i></i></span>
+      {% elif module.key == 'elearning' %}
+        <span class="scene-books"><i></i><i></i><i></i></span>
+        <span class="scene-progress"><i></i></span>
+        <span class="scene-certificate"><i></i><b></b></span>
+      {% elif module.key == 'etutorial' %}
+        <span class="scene-code-window">
+          <i class="scene-code-dots"></i>
+          <span><b>01</b><i></i></span>
+          <span><b>02</b><i></i></span>
+          <span><b>03</b><i></i></span>
+          <span><b>04</b><i></i></span>
+        </span>
+        <span class="scene-step scene-step--one">1</span>
+        <span class="scene-step scene-step--two">2</span>
+        <span class="scene-step scene-step--three">3</span>
+      {% elif module.key == 'portal' %}
+        <span class="scene-newspaper">
+          <b></b>
+          <i class="scene-news-image"></i>
+          <i class="scene-news-column"></i>
+          <i class="scene-news-column"></i>
+          <i class="scene-news-column"></i>
+        </span>
+        <span class="scene-news-card"><i></i><b></b><b></b><b></b></span>
+      {% elif module.key == 'forum' %}
+        <span class="scene-chat scene-chat--back"><i></i><i></i><i></i></span>
+        <span class="scene-chat scene-chat--front"><i></i><i></i></span>
+        <span class="scene-chat-dot"></span>
+      {% endif %}
+    </span>
     <span class="module-card-icon">{{ icon(module.key, 'module-card-glyph') }}</span>
   </span>
   <div class="module-card-body flex flex-1 flex-col">

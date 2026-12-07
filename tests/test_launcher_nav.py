@@ -100,6 +100,21 @@ class BerandaGuestTests(LauncherTestCase):
             self.assertIn(name, card)
             self.assertIn(accent, card)
 
+    def test_setiap_kartu_memiliki_ilustrasi_khas_aplikasi(self):
+        html = self.html("/")
+        motifs = {
+            "infosys": "scene-dashboard-chart",
+            "ecommerce": "scene-shopping-bag",
+            "elearning": "scene-certificate",
+            "etutorial": "scene-step--one",
+            "portal": "scene-newspaper",
+            "forum": "scene-chat--front",
+        }
+        for key, motif in motifs.items():
+            card = re.search(rf'<a [^>]*data-module="{key}".*?</a>', html, re.S).group(0)
+            self.assertIn(f"module-card-scene--{key}", card)
+            self.assertIn(motif, card)
+
     def test_css_hover_lift_uses_shared_design_tokens(self):
         with open(os.path.join(ROOT, "app", "static", "css", "custom.css"), encoding="utf-8") as f:
             css = f.read()
@@ -567,7 +582,7 @@ class KartuAplikasiTemplatTests(LauncherTestCase):
         for m in MODULES:
             card = re.search(rf'<a [^>]*data-module="{m["key"]}".*?</a>', html, re.S).group(0)
             self.assertEqual(card.count('class="module-card-visual"'), 1)
-            self.assertEqual(card.count("<svg"), 1)                 # satu ikon besar, dekoratif
+            self.assertEqual(card.count('class="module-card-glyph"'), 1)
             self.assertRegex(card, rf'<h3 class="module-card-title">{re.escape(m["name"])}</h3>')
             self.assertIn(f"--card-accent: {m['accent']}", card)
             self.assertLess(card.index("module-card-visual"), card.index("module-card-title"))
