@@ -1,0 +1,28 @@
+{% extends "elearning/layout_elearning.html" %}
+{% block title %}Kelola Kuis · {{ course.title }}{% endblock %}
+{% block main_class %}max-w-3xl{% endblock %}
+{% block module_content %}
+  <p class="text-sm font-semibold uppercase tracking-wide el-text">{{ course.title }}</p>
+  <h1 class="mt-1 text-3xl font-bold tracking-tight">Kelola Kuis</h1>
+  <ul class="mt-5 space-y-3">
+    {% for z in quizzes %}
+      <li class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4">
+        <div><p class="font-semibold">{{ z.title }}</p>
+          <p class="text-sm text-muted">{{ 'Terbit' if z.status == 'published' else 'Draft' }} · {{ z.question_count }} pertanyaan</p></div>
+        <div class="flex flex-wrap gap-2">
+          <a class="btn btn-secondary" href="{{ url_for('elearning.quiz_results', course_id=course.id, quiz_id=z.id) }}">Hasil peserta</a>
+          <a class="btn btn-secondary" href="{{ url_for('elearning.quiz_manage_edit', course_id=course.id, quiz_id=z.id) }}">Edit</a>
+        </div>
+      </li>
+    {% else %}
+      <li class="text-muted">Belum ada kuis di kelas ini.</li>
+    {% endfor %}
+  </ul>
+  <h2 class="mt-8 text-xl font-bold">Buat kuis baru</h2>
+  {% for e in errors %}<p role="alert" class="mt-2 text-sm text-red-700">{{ e }}</p>{% endfor %}
+  <form method="post" class="mt-3 rounded-xl border border-line bg-surface p-5">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% include "elearning/_quiz_form.html" %}
+    <button class="btn btn--primary mt-5">Simpan sebagai draft</button>
+  </form>
+{% endblock %}

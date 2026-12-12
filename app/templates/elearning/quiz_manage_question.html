@@ -1,0 +1,55 @@
+{% extends "elearning/layout_elearning.html" %}
+{% block title %}{{ type_label }} · {{ quiz.title }}{% endblock %}
+{% block main_class %}max-w-3xl{% endblock %}
+{% block module_content %}
+  {% set box = 'mt-1 w-full rounded-lg border border-line bg-page px-3 py-2' %}
+  <p class="text-sm font-semibold uppercase tracking-wide el-text">{{ quiz.title }}</p>
+  <h1 class="mt-1 text-3xl font-bold tracking-tight">{{ type_label }}</h1>
+  {% for e in errors %}<p role="alert" class="mt-2 text-sm text-red-700">{{ e }}</p>{% endfor %}
+  <form method="post" class="mt-4 rounded-xl border border-line bg-surface p-5">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="q-text" class="block text-sm font-semibold">Pertanyaan</label>
+    <textarea id="q-text" name="question" rows="3" maxlength="2000" required class="{{ box }}">{{ values.question }}</textarea>
+    <label for="q-points" class="mt-4 block text-sm font-semibold">Poin (1–100)</label>
+    <input id="q-points" type="number" name="points" min="1" max="100" required value="{{ values.points }}" class="{{ box }}">
+
+    <fieldset class="mt-4">
+      <legend class="text-sm font-semibold">{{ {'single': 'Pilihan jawaban (tandai satu yang benar)', 'multiple': 'Pilihan jawaban (tandai semua yang benar)', 'order': 'Butir, ditulis dalam urutan yang benar (diacak untuk peserta)', 'match': 'Pasangan yang benar (sisi kanan diacak untuk peserta)', 'short': 'Jawaban yang diterima (satu per baris isian)'}[qtype] }}</legend>
+      <p class="text-sm text-muted">Baris kosong diabaikan.</p>
+      {% for i in range(rows) %}
+        <div class="mt-2 flex items-center gap-2">
+          {% if qtype in ('single', 'multiple') %}
+            <input type="{{ 'radio' if qtype == 'single' else 'checkbox' }}" name="correct" value="{{ i }}" aria-label="Baris {{ i + 1 }} benar" {{ 'checked' if i|string in (values.correct or []) }}>
+          {% endif %}
+          <input name="opt_{{ i }}" value="{{ values.get('opt_%d' % i, '') }}" maxlength="500" aria-label="{{ 'Kiri' if qtype == 'match' else 'Isian' }} {{ i + 1 }}" class="{{ box }}">
+          {% if qtype == 'match' %}<input name="right_{{ i }}" value="{{ values.get('right_%d' % i, '') }}" maxlength="500" aria-label="Kanan {{ i + 1 }}" class="{{ box }}">{% endif %}
+        </div>
+      {% endfor %}
+    </fieldset>
+
+    {% if rules %}
+      <label for="q-rule" class="mt-4 block text-sm font-semibold">Aturan penilaian</label>
+      <select id="q-rule" name="rule" class="{{ box }}">
+        {% for key, label in rules %}<option value="{{ key }}" {{ 'selected' if values.rule == key }}>{{ label }}</option>{% endfor %}
+      </select>
+    {% endif %}
+    {% if qtype == 'short' %}
+      <label for="q-mode" class="mt-4 block text-sm font-semibold">Cara mencocokkan</label>
+      <select id="q-mode" name="mode" class="{{ box }}">
+        <option value="text">Teks (spasi berlebih diabaikan)</option>
+        <option value="number" {{ 'selected' if values.mode == 'number' }}>Angka</option>
+      </select>
+      <label class="mt-3 flex items-center gap-2"><input type="checkbox" name="case_sensitive" value="1" {{ 'checked' if values.case_sensitive }}> Bedakan huruf besar dan kecil</label>
+      <label class="mt-2 flex items-center gap-2"><input type="checkbox" name="ignore_punct" value="1" {{ 'checked' if values.ignore_punct }}> Abaikan tanda baca</label>
+      <label for="q-tolerance" class="mt-3 block text-sm font-semibold">Toleransi (mode angka)</label>
+      <input id="q-tolerance" name="tolerance" value="{{ values.tolerance }}" inputmode="decimal" class="{{ box }}">
+    {% endif %}
+
+    <label for="q-explanation" class="mt-4 block text-sm font-semibold">Pembahasan (opsional)</label>
+    <textarea id="q-explanation" name="explanation" rows="3" maxlength="2000" class="{{ box }}">{{ values.explanation }}</textarea>
+    <div class="mt-5 flex flex-wrap gap-3">
+      <button class="btn btn--primary">Simpan pertanyaan</button>
+      <a class="btn btn-secondary" href="{{ url_for('elearning.quiz_manage_edit', course_id=course.id, quiz_id=quiz.id) }}">Batal</a>
+    </div>
+  </form>
+{% endblock %}

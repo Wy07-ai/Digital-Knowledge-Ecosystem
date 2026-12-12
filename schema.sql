@@ -111,10 +111,10 @@ CREATE TABLE IF NOT EXISTS lessons (
   content_body TEXT, video_url TEXT,
   duration_min INTEGER CHECK (duration_min IS NULL OR duration_min >= 0),
   image_url TEXT,
-  UNIQUE (course_id, order_no),
   moderation_status TEXT NOT NULL DEFAULT 'visible'
     CHECK (moderation_status IN ('visible', 'hidden', 'deleted')),
-  moderation_reason TEXT
+  moderation_reason TEXT,
+  UNIQUE (course_id, order_no)
 );
 
 -- ===== E-COMMERCE (4 tabel) =====
@@ -198,19 +198,31 @@ CREATE TABLE IF NOT EXISTS lesson_progress (
 CREATE TABLE IF NOT EXISTS quizzes (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   course_id INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
-  title TEXT NOT NULL, pass_score INTEGER NOT NULL DEFAULT 70 CHECK (pass_score BETWEEN 0 AND 100)
+  title TEXT NOT NULL, pass_score INTEGER NOT NULL DEFAULT 70 CHECK (pass_score BETWEEN 0 AND 100),
+  description TEXT,
+  status TEXT NOT NULL DEFAULT 'published' CHECK (status IN ('draft', 'published')),
+  duration_min INTEGER CHECK (duration_min IS NULL OR duration_min BETWEEN 1 AND 60),
+  max_attempts INTEGER CHECK (max_attempts IS NULL OR max_attempts BETWEEN 1 AND 20),
+  show_explanation INTEGER NOT NULL DEFAULT 1 CHECK (show_explanation IN (0, 1)),
+  show_answers INTEGER NOT NULL DEFAULT 1 CHECK (show_answers IN (0, 1)),
+  deleted_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS quiz_questions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   quiz_id INTEGER NOT NULL REFERENCES quizzes(id) ON DELETE CASCADE,
   question TEXT NOT NULL,
-  option_a TEXT NOT NULL, option_b TEXT NOT NULL, option_c TEXT, option_d TEXT,
-  correct_option TEXT NOT NULL                  -- 'a' | 'b' | 'c' | 'd'
-    CHECK (correct_option IN ('a', 'b', 'c', 'd')),
+  option_a TEXT, option_b TEXT, option_c TEXT, option_d TEXT,
+  correct_option TEXT CHECK (correct_option IN ('a', 'b', 'c', 'd')),
   explanation TEXT,
-  -- kunci c/d hanya sah bila opsinya terisi
-  CHECK (correct_option NOT IN ('c', 'd')
+  qtype TEXT NOT NULL DEFAULT 'single' CHECK (qtype IN ('single', 'multiple', 'order', 'match', 'short')),
+  points INTEGER NOT NULL DEFAULT 1 CHECK (points BETWEEN 1 AND 100),
+  position INTEGER NOT NULL DEFAULT 0,
+  data_json TEXT,
+  -- tanpa data_json (format lama) aturan lama tetap berlaku
+  CHECK (data_json IS NOT NULL
+         OR (option_a IS NOT NULL AND option_b IS NOT NULL AND correct_option IS NOT NULL)),
+  CHECK (correct_option IS NULL OR correct_option NOT IN ('c', 'd')
          OR (correct_option = 'c' AND option_c IS NOT NULL)
          OR (correct_option = 'd' AND option_d IS NOT NULL))
 );
@@ -222,7 +234,15 @@ CREATE TABLE IF NOT EXISTS quiz_attempts (
   score INTEGER NOT NULL CHECK (score BETWEEN 0 AND 100),
   passed INTEGER NOT NULL CHECK (passed IN (0, 1)),
   answers_json TEXT,
-  taken_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  taken_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  status TEXT NOT NULL DEFAULT 'submitted' CHECK (status IN ('in_progress', 'submitted')),
+  deadline_at TEXT,
+  snapshot_json TEXT,
+  started_at TEXT,
+  submitted_at TEXT,
+  auto_submitted INTEGER NOT NULL DEFAULT 0 CHECK (auto_submitted IN (0, 1)),
+  last_saved_at TEXT,
+  result_json TEXT
 );
 
 -- ===== E-TUTORIAL (3 tabel) =====
@@ -360,6 +380,9 @@ CREATE INDEX IF NOT EXISTS idx_threads_category        ON threads(category_id, c
 CREATE INDEX IF NOT EXISTS idx_posts_thread            ON posts(thread_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_quiz_questions_quiz     ON quiz_questions(quiz_id);
 CREATE INDEX IF NOT EXISTS idx_quizzes_course          ON quizzes(course_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_quiz_attempts_open ON quiz_attempts(user_id, quiz_id) WHERE status = 'in_progress';
+CREATE INDEX IF NOT EXISTS idx_quiz_attempts_quiz_status ON quiz_attempts(quiz_id, status);
+CREATE INDEX IF NOT EXISTS idx_quiz_attempts_expiry ON quiz_attempts(deadline_at) WHERE status = 'in_progress';
 CREATE INDEX IF NOT EXISTS idx_posts_user              ON posts(user_id);
 CREATE INDEX IF NOT EXISTS idx_posts_parent            ON posts(parent_post_id);
 CREATE INDEX IF NOT EXISTS idx_threads_user            ON threads(user_id, created_at);
@@ -522,4 +545,4 @@ END;
 -- ===== VERSI SKEMA =====
 -- Harus sama dengan nomor migrasi terbaru di migrations/ (dijaga tests/test_migrations.py).
 -- schema.sql hanya dipakai untuk database KOSONG; database yang sudah ada dinaikkan lewat `python seed.py --migrate`.
-PRAGMA user_version = 13;
+PRAGMA user_version = 15;

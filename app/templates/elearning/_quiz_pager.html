@@ -1,0 +1,7 @@
+{% if pages > 1 %}
+  <nav class="mt-6 flex items-center justify-between gap-3" aria-label="Halaman">
+    {% if page > 1 %}<a class="btn btn-secondary" href="?hal={{ page - 1 }}">Sebelumnya</a>{% else %}<span></span>{% endif %}
+    <span class="text-sm">Halaman {{ page }} dari {{ pages }}</span>
+    {% if page < pages %}<a class="btn btn-secondary" href="?hal={{ page + 1 }}">Berikutnya</a>{% else %}<span></span>{% endif %}
+  </nav>
+{% endif %}

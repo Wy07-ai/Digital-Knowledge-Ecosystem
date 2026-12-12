@@ -12,6 +12,9 @@
       <a href="{{ url_for('elearning.my_courses') }}"
          class="el-nav-link {% if ep in ('elearning.my_courses', 'elearning.lesson', 'elearning.quiz', 'elearning.quiz_result') %}is-active{% endif %}"
          {% if ep in ('elearning.my_courses', 'elearning.lesson', 'elearning.quiz', 'elearning.quiz_result') %}aria-current="page"{% endif %}>Kelas Saya</a>
+      <a href="{{ url_for('elearning.quiz_history') }}"
+         class="el-nav-link {% if ep == 'elearning.quiz_history' %}is-active{% endif %}"
+         {% if ep == 'elearning.quiz_history' %}aria-current="page"{% endif %}>Riwayat Kuis</a>
       <a href="{{ url_for('elearning.settings') }}"
          class="el-nav-link {% if ep == 'elearning.settings' %}is-active{% endif %}"
          {% if ep == 'elearning.settings' %}aria-current="page"{% endif %}>Pengaturan</a>

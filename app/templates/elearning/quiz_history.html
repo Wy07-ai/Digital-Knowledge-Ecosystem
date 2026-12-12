@@ -1,0 +1,40 @@
+{% extends "elearning/layout_elearning.html" %}
+{% block title %}Riwayat Kuis{% endblock %}
+{% block main_class %}max-w-3xl{% endblock %}
+{# Riwayat semua percobaan kuis milik pengguna yang login (hanya miliknya sendiri). #}
+{% block module_content %}
+  <h1 class="text-3xl font-bold tracking-tight">Riwayat Kuis</h1>
+  <p class="mt-1 text-sm text-muted">{{ total }} percobaan tersimpan. Setiap percobaan menyimpan jawaban dan nilainya.</p>
+  <ul class="el-list">
+    {% for a in attempts %}
+      <li>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="font-semibold">{{ a.quiz_title }} <span class="text-muted">· percobaan ke-{{ a.number }}</span></p>
+            <p class="text-sm text-muted">{{ a.course_title }}</p>
+          </div>
+          {% if a.status == 'in_progress' %}
+            <span class="el-badge">Sedang dikerjakan</span>
+          {% else %}
+            <span class="el-badge {{ 'is-pass' if a.passed else 'is-fail' }}">{{ 'Lulus' if a.passed else 'Belum lulus' }}</span>
+          {% endif %}
+        </div>
+        {% if a.status == 'submitted' %}
+          <p class="mt-2 text-sm">
+            Nilai <strong>{{ a.score }}</strong>
+            {% if a.summary %}· {{ a.summary.earned_text }} dari {{ a.summary.max }} poin
+              · benar {{ a.summary.correct }}, salah {{ a.summary.wrong }}, sebagian {{ a.summary.partial }}, kosong {{ a.summary.unanswered }}{% endif %}
+          </p>
+          <p class="text-sm text-muted">Dikumpulkan {{ a.submitted_at or a.taken_at }} · waktu pengerjaan {{ a.duration }}{% if a.auto_submitted %} · waktu habis, dikumpulkan otomatis{% endif %}</p>
+          <a class="btn btn-secondary mt-3" href="{{ url_for('elearning.quiz_result', course_id=a.course_id, attempt_id=a.id) }}">Lihat hasil</a>
+        {% elif not a.deleted_at and a.quiz_status == 'published' %}
+          <p class="mt-2 text-sm text-muted">Dimulai {{ a.started_at or a.taken_at }}. Jawaban yang sudah tersimpan akan dinilai otomatis saat waktu habis.</p>
+          <a class="btn btn--primary mt-3" href="{{ url_for('elearning.quiz', course_id=a.course_id, quiz_id=a.quiz_id) }}">Lanjutkan kuis</a>
+        {% endif %}
+      </li>
+    {% else %}
+      <li class="text-muted">Belum ada kuis yang dikerjakan.</li>
+    {% endfor %}
+  </ul>
+  {% include "elearning/_quiz_pager.html" %}
+{% endblock %}

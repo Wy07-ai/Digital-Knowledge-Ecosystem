@@ -15,6 +15,7 @@
           <strong>Catatan admin:</strong> {{ course.rejection_reason }}
         </p>
       {% endif %}
+      {% if course.creator_id == g.user.id %}<a class="btn btn-secondary mt-3" href="{{ url_for('elearning.quiz_manage_list', course_id=course.id) }}">Kelola kuis</a>{% endif %}
     {% else %}
       <p class="mt-1 text-muted">Tambahkan minimal satu materi, lalu terbitkan kelas agar dapat diakses.</p>
     {% endif %}

@@ -1,0 +1,47 @@
+{% extends "elearning/layout_elearning.html" %}
+{% block title %}Hasil {{ quiz.title }} · {{ course.title }}{% endblock %}
+{% block main_class %}max-w-5xl{% endblock %}
+{# Hasil peserta untuk pengajar pemilik kelas. Hanya baca. #}
+{% block module_content %}
+  <p class="text-sm font-semibold uppercase tracking-wide el-text">{{ course.title }}</p>
+  <h1 class="mt-1 text-3xl font-bold tracking-tight">Hasil peserta: {{ quiz.title }}</h1>
+  <p class="mt-1 text-sm"><a class="underline" href="{{ url_for('elearning.quiz_manage_edit', course_id=course.id, quiz_id=quiz.id) }}">Kembali ke pengaturan kuis</a></p>
+  <dl class="el-stats" aria-label="Ringkasan kuis">
+    <div><dt>Peserta</dt><dd>{{ stats.participants }}</dd></div>
+    <div><dt>Percobaan selesai</dt><dd>{{ stats.attempts }}</dd></div>
+    <div><dt>Rata-rata nilai</dt><dd>{{ stats.average if stats.average is not none else '-' }}</dd></div>
+    <div><dt>Nilai tertinggi</dt><dd>{{ stats.best if stats.best is not none else '-' }}</dd></div>
+    <div><dt>Tingkat kelulusan</dt><dd>{{ (stats.pass_rate ~ '%') if stats.pass_rate is not none else '-' }}</dd></div>
+    <div><dt>Sedang mengerjakan</dt><dd>{{ stats.working }}</dd></div>
+  </dl>
+  <div class="mt-6 overflow-x-auto">
+    <table class="el-table min-w-[40rem]">
+      <caption class="sr-only">Percobaan peserta, terbaru lebih dulu</caption>
+      <thead><tr>
+        <th scope="col">Peserta</th><th scope="col" class="num">Ke-</th><th scope="col" class="num">Nilai</th>
+        <th scope="col">Status</th><th scope="col">Benar / salah / sebagian / kosong</th>
+        <th scope="col">Waktu pengerjaan</th><th scope="col">Dikumpulkan</th><th scope="col"><span class="sr-only">Aksi</span></th>
+      </tr></thead>
+      <tbody>
+        {% for a in attempts %}
+          <tr>
+            <td>{{ a.full_name }}</td>
+            <td class="num">{{ a.number }}</td>
+            <td class="num">{% if a.status == 'submitted' %}{{ a.score }}{% else %}-{% endif %}</td>
+            <td>
+              {% if a.status == 'in_progress' %}<span class="el-badge">Sedang dikerjakan</span>
+              {% else %}<span class="el-badge {{ 'is-pass' if a.passed else 'is-fail' }}">{{ 'Lulus' if a.passed else 'Belum lulus' }}</span>{% if a.auto_submitted %} <span class="el-badge">Waktu habis</span>{% endif %}{% endif %}
+            </td>
+            <td>{% if a.summary %}{{ a.summary.correct }} / {{ a.summary.wrong }} / {{ a.summary.partial }} / {{ a.summary.unanswered }}{% else %}-{% endif %}</td>
+            <td>{{ a.duration if a.status == 'submitted' else '-' }}</td>
+            <td>{{ (a.submitted_at or a.taken_at) if a.status == 'submitted' else '-' }}</td>
+            <td>{% if a.status == 'submitted' %}<a class="underline" href="{{ url_for('elearning.quiz_result_detail', course_id=course.id, quiz_id=quiz.id, attempt_id=a.id) }}">Tinjau<span class="sr-only"> percobaan {{ a.number }} {{ a.full_name }}</span></a>{% endif %}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="8" class="text-muted">Belum ada peserta yang mengerjakan kuis ini.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "elearning/_quiz_pager.html" %}
+{% endblock %}

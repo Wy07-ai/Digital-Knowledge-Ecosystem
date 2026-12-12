@@ -1,0 +1,16 @@
+{# Bidang pengaturan kuis, dipakai saat membuat dan mengedit. #}
+{% set box = 'mt-1 w-full rounded-lg border border-line bg-page px-3 py-2' %}
+<label for="quiz-title" class="block text-sm font-semibold">Judul kuis</label>
+<input id="quiz-title" name="title" value="{{ values.title }}" maxlength="150" required class="{{ box }}">
+<label for="quiz-description" class="mt-4 block text-sm font-semibold">Deskripsi</label>
+<textarea id="quiz-description" name="description" rows="3" maxlength="2000" class="{{ box }}">{{ values.description or '' }}</textarea>
+<div class="mt-4 grid gap-4 sm:grid-cols-3">
+  <div><label for="quiz-duration" class="block text-sm font-semibold">Durasi (1–60 menit)</label>
+    <input id="quiz-duration" type="number" name="duration_min" min="1" max="60" required value="{{ values.duration_min or '' }}" class="{{ box }}"></div>
+  <div><label for="quiz-attempts" class="block text-sm font-semibold">Jumlah percobaan</label>
+    <input id="quiz-attempts" type="number" name="max_attempts" min="1" max="20" value="{{ values.max_attempts or '' }}" placeholder="Tanpa batas" class="{{ box }}"></div>
+  <div><label for="quiz-pass" class="block text-sm font-semibold">Nilai lulus (0–100)</label>
+    <input id="quiz-pass" type="number" name="pass_score" min="0" max="100" required value="{{ values.pass_score }}" class="{{ box }}"></div>
+</div>
+<label class="mt-4 flex items-center gap-2"><input type="checkbox" name="show_explanation" value="1" {{ 'checked' if values.show_explanation }}> Tampilkan pembahasan setelah pengerjaan</label>
+<label class="mt-2 flex items-center gap-2"><input type="checkbox" name="show_answers" value="1" {{ 'checked' if values.show_answers }}> Tampilkan kunci jawaban setelah pengerjaan</label>

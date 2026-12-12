@@ -14,52 +14,41 @@
       </h1>
       <p class="el-score" aria-label="Nilai {{ attempt.score }} dari 100">{{ attempt.score }}</p>
       <p class="text-sm">
-        Benar {{ correct }} dari {{ total }} soal · nilai minimal lulus {{ attempt.pass_score }}
+        Benar {{ correct }} dari {{ total }} soal · {{ earned }} dari {{ maximum }} poin · nilai minimal lulus {{ pass_score }}
       </p>
-      {% if passed %}
+      {% if attempt.auto_submitted %}
+        <p class="mt-3 text-sm font-semibold" role="status">Waktu pengerjaan habis, jadi jawaban yang sudah tersimpan dikumpulkan dan dinilai otomatis.</p>
+      {% endif %}
+      <dl class="el-stats" aria-label="Ringkasan hasil">
+        <div><dt>Nilai akhir</dt><dd>{{ attempt.score }}</dd></div>
+        <div><dt>Poin diperoleh</dt><dd>{{ earned }}</dd></div>
+        <div><dt>Poin maksimal</dt><dd>{{ maximum }}</dd></div>
+        <div><dt>Soal benar</dt><dd>{{ stats.correct }}</dd></div>
+        <div><dt>Soal salah</dt><dd>{{ stats.wrong }}</dd></div>
+        <div><dt>Soal sebagian benar</dt><dd>{{ stats.partial }}</dd></div>
+        <div><dt>Soal tanpa jawaban</dt><dd>{{ stats.unanswered }}</dd></div>
+        <div><dt>Waktu pengerjaan</dt><dd>{{ duration }}</dd></div>
+      </dl>
+      {% if passed and course_done %}
         <p class="mt-3 font-semibold">Selamat! Kelas ini ditandai selesai dan progres belajar Anda menjadi 100%.</p>
+      {% elif passed %}
+        <p class="mt-3 font-semibold">Anda lulus kuis ini. Kelas selesai setelah semua kuisnya lulus.</p>
       {% else %}
-        <p class="mt-3 font-semibold">Nilai Anda belum mencapai batas lulus. Pelajari pembahasan di bawah, lalu coba lagi.</p>
+        <p class="mt-3 font-semibold">Nilai Anda belum mencapai batas lulus.</p>
       {% endif %}
       <div class="mt-5 flex flex-wrap gap-3">
-        <a href="{{ url_for('elearning.quiz', course_id=course.id) }}" class="btn btn--primary">Coba Lagi</a>
+        {% if can_retry %}<a href="{{ retry_url }}" class="btn btn--primary">Coba Lagi</a>{% endif %}
         <a href="{{ url_for('elearning.course_detail', course_id=course.id) }}" class="btn btn-secondary">Kembali ke kelas</a>
+        <a href="{{ url_for('elearning.quiz_history') }}" class="btn btn-secondary">Riwayat kuis</a>
       </div>
     </section>
 
-    <h2 class="mt-8 text-xl font-bold">Pembahasan</h2>
-    <ol class="mt-4 space-y-4">
-      {% for r in review %}
-        <li class="el-review {{ 'is-right' if r.is_correct else 'is-wrong' }}">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="el-q-number">Soal {{ r.number }}</span>
-            {% if r.is_correct %}<span class="el-verdict is-right">{{ icon('check', 'h-4 w-4') }}Benar</span>
-            {% elif r.answered %}<span class="el-verdict is-wrong">{{ icon('x', 'h-4 w-4') }}Salah</span>
-            {% else %}<span class="el-verdict is-wrong">{{ icon('x', 'h-4 w-4') }}Tidak dijawab</span>{% endif %}
-          </div>
-          <p class="el-q-text mt-2">{{ r.question }}</p>
-          <ul class="el-opts mt-3">
-            {% for key, text in r.options %}
-              {% set is_key = key == r.correct_option %}
-              {% set is_mine = key == r.chosen %}
-              <li class="el-opt is-static{{ ' is-key' if is_key }}{{ ' is-mine-wrong' if is_mine and not is_key }}">
-                <span class="el-opt-key" aria-hidden="true">{{ key|upper }}</span>
-                <span class="el-opt-text">{{ text }}
-                  {% if is_key %}<strong class="el-tag">Jawaban benar</strong>{% endif %}
-                  {% if is_mine %}<strong class="el-tag">Jawaban Anda</strong>{% endif %}
-                </span>
-              </li>
-            {% endfor %}
-          </ul>
-          {% if r.explanation %}
-            <p class="el-explain"><strong>Pembahasan:</strong> {{ r.explanation }}</p>
-          {% endif %}
-        </li>
-      {% endfor %}
-    </ol>
+    <h2 class="mt-8 text-xl font-bold">Rincian jawaban</h2>
+    {% set who = "Anda" %}{% set show_keys = attempt.show_answers %}
+    {% include "elearning/_quiz_review.html" %}
 
     <div class="mt-8 flex flex-wrap gap-3 border-t border-line pt-5">
-      <a href="{{ url_for('elearning.quiz', course_id=course.id) }}" class="btn btn--primary">Coba Lagi</a>
+      {% if can_retry %}<a href="{{ retry_url }}" class="btn btn--primary">Coba Lagi</a>{% endif %}
       <a href="{{ url_for('elearning.my_courses') }}" class="btn btn-secondary">Kelas Saya</a>
     </div>
   </div>

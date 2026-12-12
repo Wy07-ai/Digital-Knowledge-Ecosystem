@@ -27,7 +27,7 @@ dan sejenisnya. Istilah baku ada di [`docs/GLOSARIUM_TEKS.md`](docs/GLOSARIUM_TE
 |----------|-----|-------|----------------|
 | Information System | `/infosys/` | `#4F46E5` | Akun Saya: login, profil, log aktivitas, statistik, keamanan, admin minimal |
 | E-Commerce | `/ecommerce/` | `#F59E0B` | Katalog, keranjang, checkout simulasi, riwayat pesanan |
-| E-Learning | `/elearning/` | `#2563EB` | Kelas, Ruang Belajar, progres, kuis dinilai di server |
+| E-Learning | `/elearning/` | `#2563EB` | Kelas, Ruang Belajar, progres, kuis ber-timer dinilai di server ([rincian](docs/PENGERJAAN_KUIS.md)) |
 | E-Tutorial | `/etutorial/` | `#7C3AED` | Tutorial langkah demi langkah, blok kode, bookmark |
 | Portal | `/portal/` | `#E11D48` | Artikel, kategori, preferensi kategori favorit |
 | Forum | `/forum/` | `#0D9488` | Thread, balasan bersarang, tandai solusi, notifikasi |

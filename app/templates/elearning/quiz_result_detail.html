@@ -1,0 +1,27 @@
+{% extends "elearning/layout_elearning.html" %}
+{% block title %}Hasil {{ attempt.full_name }} · {{ quiz.title }}{% endblock %}
+{% block main_class %}max-w-3xl{% endblock %}
+{# Tinjauan satu percobaan peserta untuk pengajar pemilik kelas. Hanya baca; kunci dan pembahasan selalu tampil. #}
+{% block module_content %}
+  <p class="text-sm font-semibold uppercase tracking-wide el-text">{{ course.title }} · {{ quiz.title }}</p>
+  <h1 class="mt-1 text-3xl font-bold tracking-tight">{{ attempt.full_name }}</h1>
+  <p class="mt-1 text-sm"><a class="underline" href="{{ url_for('elearning.quiz_results', course_id=course.id, quiz_id=quiz.id) }}">Kembali ke daftar hasil</a></p>
+  <section class="el-result {{ 'is-pass' if attempt.passed else 'is-fail' }} mt-5" aria-label="Ringkasan percobaan">
+    <p class="el-score" aria-label="Nilai {{ attempt.score }} dari 100">{{ attempt.score }}</p>
+    <p class="font-semibold">{{ 'Lulus' if attempt.passed else 'Belum lulus' }} · nilai minimal lulus {{ attempt.pass_score }}</p>
+    {% if attempt.auto_submitted %}<p class="mt-2 text-sm font-semibold">Waktu habis; jawaban yang sudah tersimpan dikumpulkan otomatis.</p>{% endif %}
+    <dl class="el-stats">
+      <div><dt>Poin diperoleh</dt><dd>{{ stats.earned_text }}</dd></div>
+      <div><dt>Poin maksimal</dt><dd>{{ stats.max }}</dd></div>
+      <div><dt>Soal benar</dt><dd>{{ stats.correct }}</dd></div>
+      <div><dt>Soal salah</dt><dd>{{ stats.wrong }}</dd></div>
+      <div><dt>Soal sebagian benar</dt><dd>{{ stats.partial }}</dd></div>
+      <div><dt>Soal tanpa jawaban</dt><dd>{{ stats.unanswered }}</dd></div>
+      <div><dt>Waktu pengerjaan</dt><dd>{{ duration }}</dd></div>
+      <div><dt>Dikumpulkan</dt><dd class="text-sm">{{ attempt.submitted_at or attempt.taken_at }}</dd></div>
+    </dl>
+  </section>
+  <h2 class="mt-8 text-xl font-bold">Rincian jawaban</h2>
+  {% set who = "peserta" %}{% set show_keys = true %}
+  {% include "elearning/_quiz_review.html" %}
+{% endblock %}

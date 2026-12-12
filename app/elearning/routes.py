@@ -9,8 +9,11 @@ Aturan penting:
   * Kursus hasil checkout masuk lewat tabel enrollments (source='order'), jadi otomatis tampil di
     Kelas Saya tanpa kode khusus di sini.
   * Ruang Belajar, API progres, dan kuis hanya untuk Member yang punya baris enrollments untuk kelas itu.
-  * Kuis dinilai di server (quiz.grade). Halaman pengerjaan tidak pernah memuat kunci jawaban.
+  * Kuis dinilai di server (scoring.score_quiz). Halaman pengerjaan tidak pernah memuat kunci jawaban.
+    Batas waktu, jawaban sementara, dan penutupan percobaan seluruhnya ditentukan server.
 """
+import hmac
+import json
 import os
 import re
 import sqlite3
@@ -31,7 +34,7 @@ from ..messages import (
 )
 from ..utils import (CSRF_SESSION_KEY, MSG_CSRF, admin_required, csrf_valid, log_activity,
                      login_required, notify, now_iso, slugify)
-from . import bp, quiz as quizlib
+from . import bp, quiz as quizlib, quiz_flow as quizflow
 
 LEVELS = (("pemula", "Pemula"), ("menengah", "Menengah"), ("lanjut", "Lanjut"))
 LEVEL_LABEL = dict(LEVELS)
@@ -376,24 +379,26 @@ def course_detail(course_id):
     if course is None:
         abort(404)
     lessons = get_lessons(course_id)
-    enrolled, done_ids, progress, resume, quiz = False, set(), None, None, None
+    enrolled, done_ids, progress, resume, quizzes = False, set(), None, None, []
     if g.user is not None:
         enrolled = get_enrollment(g.user["id"], course_id) is not None
         if enrolled:
             done_ids = completed_lesson_ids(g.user["id"], course_id)
             progress = course_progress(g.user["id"], [course_id])[course_id]
             resume = resume_lesson(lessons, done_ids)
-            quiz = quizlib.quiz_summary(get_db(), g.user["id"], course_id)
+            _sweep_expired(course_id)
+            quizzes = quizlib.quiz_summaries(get_db(), g.user["id"], course_id)
     return render_template(
         "elearning/course_detail.html",
         page_title=course["title"],
         course=course,
         lessons=lessons,
+        can_manage_quiz=g.user is not None and course["creator_id"] == g.user["id"],
         enrolled=enrolled,
         done_ids=done_ids,
         progress=progress,
         resume=resume,
-        quiz=quiz,
+        quizzes=quizzes,
         related_items=related_for("kelas", course_id),
         format_rupiah=format_rupiah,
         format_minutes=format_minutes,
@@ -465,6 +470,7 @@ def _lesson_url(course_id, lesson):
 def my_courses():
     db = get_db()
     user_id = g.user["id"]
+    _sweep_expired()
     rows = db.execute(
         _course_query(
             extra_select=", e.source AS enroll_source, e.enrolled_at AS enrolled_at, e.completed_at AS completed_at",
@@ -538,7 +544,7 @@ def lesson(course_id, order_no):
         blocks=text_blocks(current["content_body"]),
         embed=embed,
         el_settings=get_settings(user_id),
-        quiz=quizlib.quiz_summary(get_db(), user_id, course_id),
+        quizzes=quizlib.quiz_summaries(get_db(), user_id, course_id),
         format_minutes=format_minutes,
         speed_label=speed_label,
     )
@@ -618,31 +624,36 @@ def api_lesson_complete(lesson_id):
     return resp
 
 
-# --------------------------------------------------------------------------
-# Kuis: kerjakan (UC-EL-05), kumpulkan + nilai di server, hasil dan pembahasan (UC-EL-06)
-# --------------------------------------------------------------------------
-def _quiz_storage_key(user_id, quiz_id):
+def _quiz_storage_key(user_id, quiz_id, attempt_id=None):
     """Kunci penyimpanan jawaban sementara di browser; memuat id pengguna agar akun tidak saling timpa."""
-    return f"dke:quiz:{user_id}:{quiz_id}"
+    return f"dke:quiz:{user_id}:{quiz_id}" + (f":{attempt_id}" if attempt_id else "")
 
 
-def _quiz_context(course_id):
-    """Prasyarat semua halaman kuis: (course, quiz, None) atau (None, None, respons_redirect).
+GRACE_SECONDS = quizflow.GRACE_SECONDS  # toleransi pengiriman otomatis saat waktu habis (detik)
 
-    404 untuk kelas yang tidak ada; Member yang belum terdaftar dan kelas tanpa soal dialihkan ke
-    detail kelas dengan penjelasan.
-    """
+
+def _quiz_course(course_id):
+    """(course, None) untuk peserta terdaftar, atau (None, redirect)."""
     course = get_course(course_id)
     if course is None:
         abort(404)
-    detail = redirect(url_for("elearning.course_detail", course_id=course_id))
     if get_enrollment(g.user["id"], course_id) is None:
         flash(MSG_NOT_ENROLLED, "error")
-        return None, None, detail
-    quiz = quizlib.get_quiz(get_db(), course_id)
-    if quiz is None or not quizlib.get_public_questions(get_db(), quiz["id"]):
+        return None, redirect(url_for("elearning.course_detail", course_id=course_id))
+    return course, None
+
+
+def _quiz_context(course_id, quiz_id=None):
+    """(course, quiz, None) atau (None, None, redirect). Kuis draft/terhapus = tidak ada."""
+    course, denied = _quiz_course(course_id)
+    if denied is not None:
+        return None, None, denied
+    quiz = quizlib.get_quiz(get_db(), course_id, quiz_id)
+    if quiz is None:
+        if quiz_id:
+            abort(404)
         flash("Kelas ini belum memiliki kuis.", "info")
-        return None, None, detail
+        return None, None, redirect(url_for("elearning.course_detail", course_id=course_id))
     return course, quiz, None
 
 
@@ -651,108 +662,274 @@ def _no_store(response):
     return response
 
 
+def _needs_start(quiz):
+    return bool(quiz["duration_min"] or quiz["max_attempts"])
+
+
+def _sweep_expired(course_id=None):
+    """Tutup percobaan milik pengguna ini yang sudah kedaluwarsa (peserta tidak sempat mengirim)."""
+    if g.get("user") is not None:
+        quizflow.expire_attempts(get_db(), g.user["id"], user_id=g.user["id"], course_id=course_id)
+
+
+def _result_redirect(course_id, attempt_id):
+    return redirect(url_for("elearning.quiz_result", course_id=course_id, attempt_id=attempt_id))
+
+
 @bp.route("/kelas/<int:course_id>/kuis")
+@bp.route("/kelas/<int:course_id>/kuis/<int:quiz_id>")
 @login_required
-def quiz(course_id):
-    course, quiz_row, denied = _quiz_context(course_id)
+def quiz(course_id, quiz_id=None):
+    course, quiz_row, denied = _quiz_context(course_id, quiz_id)
     if denied is not None:
         return denied
-    # Hanya kolom soal dan opsi: tanpa correct_option dan explanation (lihat quizlib.get_public_questions).
-    questions = [
-        {"id": q["id"], "question": q["question"], "options": quizlib.question_options(q)}
-        for q in quizlib.get_public_questions(get_db(), quiz_row["id"])
-    ]
+    db, user_id = get_db(), g.user["id"]
+    attempt = quizlib.open_attempt(db, user_id, quiz_row["id"])
+    saved, left = {}, None
+    if attempt is not None:
+        left = quizlib.seconds_left(attempt)
+        if left is not None and left <= 0:
+            # Waktu habis (juga bila halaman baru dibuka sekarang): kumpulkan jawaban yang tersimpan di server.
+            try:
+                quizflow.close_with_saved_answers(db, attempt)
+                db.commit()
+            except sqlite3.Error:
+                db.rollback()
+                current_app.logger.exception("Gagal menutup kuis yang waktunya habis id=%s", attempt["id"])
+                flash(MSG_SAVE_FAILED, "error")
+                return redirect(url_for("elearning.course_detail", course_id=course_id))
+            flash("Waktu habis. Jawaban yang sudah tersimpan dikumpulkan dan dinilai otomatis.", "warning")
+            return _result_redirect(course_id, attempt["id"])
+        snap = json.loads(attempt["snapshot_json"])
+        saved = quizlib.saved_responses(snap, attempt)
+    elif _needs_start(quiz_row):
+        snap = None
+    else:
+        snap = quizlib.snapshot(db, quiz_row)
+    summary = next(s for s in quizlib.quiz_summaries(db, user_id, course_id) if s["id"] == quiz_row["id"])
     return _no_store(make_response(render_template(
         "elearning/quiz.html",
         page_title=quiz_row["title"],
         course=course,
         quiz=quiz_row,
-        questions=questions,
-        storage_key=_quiz_storage_key(g.user["id"], quiz_row["id"]),
-        summary=quizlib.quiz_summary(get_db(), g.user["id"], course_id),
+        questions=quizlib.public_questions(snap) if snap else None,
+        attempt_id=attempt["id"] if attempt else None,
+        seconds_left=None if left is None else max(0, left),
+        saved=saved,
+        saved_at=attempt["last_saved_at"] if attempt else None,
+        save_url=url_for("elearning.quiz_save", course_id=course_id, quiz_id=quiz_row["id"]) if attempt else None,
+        storage_key=_quiz_storage_key(user_id, quiz_row["id"], attempt["id"] if attempt else None),
+        summary=summary,
     )))
 
 
-@bp.post("/kelas/<int:course_id>/kuis/kumpul")
+@bp.post("/kelas/<int:course_id>/kuis/<int:quiz_id>/mulai")
 @login_required
-def quiz_submit(course_id):
-    """Terima jawaban, nilai di server, simpan percobaan, lalu redirect ke hasil (Post/Redirect/Get).
+def quiz_start(course_id, quiz_id):
+    target = url_for("elearning.quiz", course_id=course_id, quiz_id=quiz_id)
+    if not csrf_valid():
+        flash(MSG_CSRF, "error")
+        return redirect(target)
+    course, quiz_row, denied = _quiz_context(course_id, quiz_id)
+    if denied is not None:
+        return denied
+    db = get_db()
+    # Percobaan lama yang kedaluwarsa ditutup dulu: ia tetap memakai jatah dan tidak bisa dilanjutkan.
+    quizflow.expire_attempts(db, g.user["id"], user_id=g.user["id"], quiz_id=quiz_id)
+    try:
+        db.execute("BEGIN IMMEDIATE")  # cegah dua permintaan melewati batas percobaan
+        if quizlib.start_attempt(db, g.user["id"], quiz_row) is None:
+            flash("Jatah percobaan untuk kuis ini sudah habis.", "warning")
+        db.commit()
+    except sqlite3.Error:
+        db.rollback()
+        current_app.logger.exception("Gagal memulai kuis id=%s", quiz_id)
+        flash(MSG_SAVE_FAILED, "error")
+    return redirect(target)
 
-    Field yang dibaca hanya q_<id soal> = a|b|c|d. Field lain (mis. score, passed) diabaikan.
+
+def _read_responses(questions):
+    """Baca field formulir sesuai tipe soal. Field lain (mis. score) diabaikan."""
+    responses = {}
+    for q in questions:
+        name, data = f"q_{q['id']}", q["data"]
+        if q["qtype"] == "multiple":
+            responses[q["id"]] = request.form.getlist(name)
+        elif q["qtype"] in ("order", "match"):
+            items = data["items" if q["qtype"] == "order" else "pairs"]
+            responses[q["id"]] = {x["id"]: request.form.get(f"{name}_{x['id']}", "") for x in items}
+        else:
+            responses[q["id"]] = request.form.get(name, "")
+    return responses
+
+
+@bp.post("/kelas/<int:course_id>/kuis/kumpul")
+@bp.post("/kelas/<int:course_id>/kuis/<int:quiz_id>/kumpul")
+@login_required
+def quiz_submit(course_id, quiz_id=None):
+    """Nilai di server, simpan percobaan, lalu redirect ke hasil (Post/Redirect/Get).
+
+    Waktu ditentukan server. Kiriman yang tiba dalam toleransi setelah batas waktu (pengiriman otomatis
+    peramban) dinilai; yang lebih lambat diabaikan isinya dan yang dinilai adalah jawaban tersimpan.
     """
-    quiz_url = url_for("elearning.quiz", course_id=course_id)
+    quiz_url = url_for("elearning.quiz", course_id=course_id, quiz_id=quiz_id)
     if not csrf_valid():
         flash(MSG_CSRF, "error")
         return redirect(quiz_url)
-    course, quiz_row, denied = _quiz_context(course_id)
+    course, quiz_row, denied = _quiz_context(course_id, quiz_id)
     if denied is not None:
         return denied
-
-    db = get_db()
-    user_id = g.user["id"]
-    questions = quizlib.get_full_questions(db, quiz_row["id"])
-    answers = {q["id"]: request.form.get(f"q_{q['id']}", "") for q in questions}
-    result = quizlib.grade(questions, answers, quiz_row["pass_score"])
-
-    taken_at = now_iso()
+    db, user_id = get_db(), g.user["id"]
     try:
-        attempt_id = quizlib.save_attempt(db, user_id, quiz_row["id"], result, taken_at)
-        detail = f"{quiz_row['title']}: skor {result['score']}"
-        if result["passed"]:
-            newly_completed = quizlib.complete_course(db, user_id, course_id, taken_at)
-            log_activity("elearning", "quiz_passed", detail, commit=False)
-            if newly_completed:
-                notify(user_id, "Kelas selesai",
-                       f"Anda lulus kuis dan menyelesaikan kelas {course['title']}.",
-                       link=url_for("elearning.course_detail", course_id=course_id),
-                       module="elearning", commit=False)
+        db.execute("BEGIN IMMEDIATE")
+        attempt = quizlib.open_attempt(db, user_id, quiz_row["id"])
+        sent = request.form.get("attempt_id", "")
+        if sent and (attempt is None or sent != str(attempt["id"])):
+            done = db.execute(
+                "SELECT id FROM quiz_attempts WHERE id = ? AND user_id = ? AND quiz_id = ? AND status = 'submitted'",
+                (int(sent) if sent.isascii() and sent.isdigit() else -1, user_id, quiz_row["id"])).fetchone()
+            db.rollback()
+            if done is not None:  # kirim ganda (klik dua kali, kembali lalu kirim lagi): arahkan ke hasilnya
+                flash("Jawaban ini sudah dikumpulkan sebelumnya.", "info")
+                return _result_redirect(course_id, done["id"])
+            flash("Percobaan ini sudah ditutup.", "warning")
+            return redirect(quiz_url)
+        if attempt is None:
+            if _needs_start(quiz_row):
+                db.rollback()
+                flash("Tekan Mulai kuis terlebih dulu.", "warning")
+                return redirect(quiz_url)
+            attempt = quizlib.start_attempt(db, user_id, quiz_row)
+        left = quizlib.seconds_left(attempt)
+        if left is not None and left < -GRACE_SECONDS:
+            flash("Waktu habis. Yang dinilai adalah jawaban terakhir yang tersimpan di server.", "warning")
+            quizflow.close_with_saved_answers(db, attempt)
         else:
-            log_activity("elearning", "quiz_failed", detail, commit=False)
+            responses = _read_responses(json.loads(attempt["snapshot_json"])["questions"])
+            quizflow.close_attempt(db, attempt, responses, auto=left is not None and left <= 0)
         db.commit()
+        return _result_redirect(course_id, attempt["id"])
     except sqlite3.Error:
         db.rollback()
         current_app.logger.exception("Gagal menyimpan kuis user_id=%s course_id=%s", user_id, course_id)
         flash("Jawaban belum bisa dikumpulkan. Coba lagi; jawaban Anda masih tersimpan di peramban ini.", "error")
         return redirect(quiz_url)
-    return redirect(url_for("elearning.quiz_result", course_id=course_id, attempt_id=attempt_id))
+
+
+def _api_guard():
+    """Pemeriksaan umum endpoint JSON kuis: login, asal permintaan, tipe JSON, token CSRF. Error atau None."""
+    if g.get("user") is None:
+        return _json_error(MSG_API_LOGIN_REQUIRED, 401)
+    if request.headers.get("Sec-Fetch-Site") == "cross-site":
+        return _json_error(MSG_REQUEST_REJECTED, 403)
+    if not request.is_json:
+        return _json_error(MSG_JSON_REQUIRED, 415)
+    expected = session.get(CSRF_SESSION_KEY)
+    if not expected or not hmac.compare_digest(str(expected), request.headers.get("X-CSRF-Token", "")):
+        return _json_error(MSG_CSRF, 403)
+    return None
+
+
+@bp.post("/kelas/<int:course_id>/kuis/<int:quiz_id>/simpan")
+def quiz_save(course_id, quiz_id):
+    """Simpan jawaban sementara ke server (dipanggil quiz.js secara berkala). Body JSON:
+    {"attempt_id": 12, "answers": {"<id soal>": jawaban}}.
+
+    Hanya percobaan terbuka milik pengguna yang login yang bisa disimpan, dan hanya selama waktu belum
+    habis menurut jam server. Jawaban menggantikan simpanan sebelumnya, sehingga mengosongkan soal ikut
+    tersimpan. Ukuran kiriman dibatasi.
+    """
+    denied = _api_guard()
+    if denied is not None:
+        return denied
+    # Baca paling banyak batas + 1 byte, jadi kiriman raksasa (juga tanpa Content-Length) tidak dimuat penuh.
+    raw = request.stream.read(quizlib.MAX_SAVE_BYTES + 1)
+    if len(raw) > quizlib.MAX_SAVE_BYTES:
+        return _json_error("Jawaban terlalu besar untuk disimpan.", 413)
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        data = None
+    attempt_id = data.get("attempt_id") if isinstance(data, dict) else None
+    if not isinstance(data, dict) or type(attempt_id) is not int or not isinstance(data.get("answers"), dict):
+        return _json_error(MSG_DATA_INVALID, 400)
+    db, user_id = get_db(), g.user["id"]
+    if get_enrollment(user_id, course_id) is None:
+        return _json_error(MSG_NOT_ENROLLED, 403)
+    quiz_row = quizlib.get_quiz(db, course_id, quiz_id)
+    if quiz_row is None:
+        return _json_error("Kuis tidak ditemukan.", 404)
+    attempt = quizlib.open_attempt(db, user_id, quiz_id)
+    if attempt is None or attempt["id"] != attempt_id:
+        # Sudah ditutup (dikumpulkan di tab lain, atau ditutup server): beri tahu ke mana harus pergi.
+        done = db.execute("SELECT id FROM quiz_attempts WHERE id = ? AND user_id = ? AND quiz_id = ? "
+                          "AND status = 'submitted'", (attempt_id, user_id, quiz_id)).fetchone()
+        resp = jsonify(ok=False, closed=True, error="Percobaan ini sudah ditutup.",
+                       result_url=url_for("elearning.quiz_result", course_id=course_id, attempt_id=done["id"])
+                       if done else url_for("elearning.quiz", course_id=course_id, quiz_id=quiz_id))
+        resp.status_code = 409
+        return _no_store(resp)
+    left = quizlib.seconds_left(attempt)
+    try:
+        if left is not None and left <= 0:
+            quizflow.close_with_saved_answers(db, attempt)
+            db.commit()
+            resp = jsonify(ok=False, expired=True, error="Waktu habis.",
+                           result_url=url_for("elearning.quiz_result", course_id=course_id, attempt_id=attempt["id"]))
+            resp.status_code = 409
+            return _no_store(resp)
+        answered, saved = quizlib.save_answers(db, attempt, json.loads(attempt["snapshot_json"]), data["answers"])
+        db.commit()
+    except sqlite3.Error:
+        db.rollback()
+        current_app.logger.exception("Gagal menyimpan jawaban sementara attempt_id=%s", attempt_id)
+        return _json_error(MSG_SAVE_FAILED, 503)
+    if not saved:
+        return _no_store(jsonify(ok=False, closed=True, error="Percobaan ini sudah ditutup.",
+                                 result_url=url_for("elearning.quiz_result", course_id=course_id,
+                                                    attempt_id=attempt["id"])))
+    return _no_store(jsonify(ok=True, answered=answered, seconds_left=left,
+                             saved_at=now_iso()))
 
 
 @bp.route("/kelas/<int:course_id>/kuis/hasil/<int:attempt_id>")
 @login_required
 def quiz_result(course_id, attempt_id):
-    course, quiz_row, denied = _quiz_context(course_id)
+    course, denied = _quiz_course(course_id)
     if denied is not None:
         return denied
     db = get_db()
     attempt = quizlib.get_attempt(db, g.user["id"], course_id, attempt_id)
-    if attempt is None:  # tidak ada, atau milik pengguna lain: sama-sama 404
+    if attempt is None:  # tidak ada, belum selesai, atau milik pengguna lain: sama-sama 404
+        if quizlib.get_quiz(db, course_id) is None:
+            return _quiz_context(course_id)[2]
         abort(404)
 
-    questions = quizlib.get_full_questions(db, attempt["quiz_id"])
-    graded = quizlib.grade(questions, quizlib.answers_from_json(attempt["answers_json"]), attempt["pass_score"])
-    by_id = {q["id"]: q for q in questions}
-    review = []
-    for number, item in enumerate(graded["results"], start=1):
-        q = by_id[item["question_id"]]
-        review.append({
-            "number": number,
-            "question": q["question"],
-            "options": quizlib.question_options(q),
-            "chosen": item["chosen"],
-            "correct_option": item["correct_option"],
-            "is_correct": item["is_correct"],
-            "answered": item["answered"],
-            "explanation": q["explanation"],
-        })
+    snap, graded = quizlib.grade_attempt(db, attempt)
+    summary = quizlib.attempt_summary(attempt, graded)
+    review = quizlib.build_review(snap, graded, bool(attempt["show_answers"]), bool(attempt["show_explanation"]))
+    quiz_open = attempt["quiz_status"] == "published" and not attempt["deleted_at"]
+    can_retry = quiz_open and (not attempt["max_attempts"] or quizlib.attempt_count(
+        db, g.user["id"], attempt["quiz_id"]) < attempt["max_attempts"])
+    first = quizlib.get_quiz(db, course_id)
     return _no_store(make_response(render_template(
         "elearning/quiz_result.html",
         page_title=f"Hasil {attempt['quiz_title']}",
         course=course,
         attempt=attempt,
+        pass_score=snap["pass_score"],
         passed=bool(attempt["passed"]),
+        course_done=get_enrollment(g.user["id"], course_id)["completed_at"] is not None,
         correct=graded["correct"],
         total=graded["total"],
+        earned=summary["earned_text"],
+        maximum=graded["max"],
+        stats=summary,
+        duration=quizlib.format_duration(quizlib.duration_seconds(attempt)),
         review=review,
+        can_retry=can_retry,
+        retry_url=url_for("elearning.quiz", course_id=course_id,
+                          quiz_id=None if first and first["id"] == attempt["quiz_id"] else attempt["quiz_id"]),
         storage_key=_quiz_storage_key(g.user["id"], attempt["quiz_id"]),
         taken_at=attempt["taken_at"],
     )))

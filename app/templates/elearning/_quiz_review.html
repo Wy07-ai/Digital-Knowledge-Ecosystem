@@ -1,0 +1,44 @@
+{% from "_components/_icons.html" import icon %}
+{# Tinjauan jawaban per soal. Variabel: review (quiz.build_review), show_keys (kunci boleh tampil), who ("Anda" untuk peserta). #}
+<ol class="mt-4 space-y-4">
+      {% for r in review %}
+        <li class="el-review {{ {'correct': 'is-right', 'partial': 'is-partial', 'wrong': 'is-wrong'}[r.status] }}">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="el-q-number">Soal {{ r.number }} · {{ r.earned }} dari {{ r.points }} poin</span>
+            {% if r.status == 'correct' %}<span class="el-verdict is-right">{{ icon('check', 'h-4 w-4') }}Benar</span>
+            {% elif r.status == 'partial' %}<span class="el-verdict is-partial">Sebagian benar</span>
+            {% elif r.answered %}<span class="el-verdict is-wrong">{{ icon('x', 'h-4 w-4') }}Salah</span>
+            {% else %}<span class="el-verdict is-wrong">{{ icon('x', 'h-4 w-4') }}Tidak dijawab</span>{% endif %}
+          </div>
+          <p class="el-q-text mt-2">{{ r.question }}</p>
+          {% if r.options %}
+            <ul class="el-opts mt-3">
+              {% for key, text, is_mine, is_key in r.options %}
+                <li class="el-opt is-static{{ ' is-key' if is_key }}{{ ' is-mine-wrong' if is_mine and show_keys and not is_key }}">
+                  <span class="el-opt-key" aria-hidden="true">{{ 'ABCDEFGHIJ'[loop.index0] }}</span>
+                  <span class="el-opt-text">{{ text }}
+                    {% if is_key %}<strong class="el-tag">Jawaban benar</strong>{% endif %}
+                    {% if is_mine %}<strong class="el-tag">Jawaban {{ who }}</strong>{% endif %}
+                  </span>
+                </li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+          {% if r.rows %}
+            <ul class="mt-3 space-y-2 text-sm">
+              {% for text, mine, key in r.rows %}
+                <li><strong>{{ text }}</strong>: jawaban {{ who }} {{ mine or 'kosong' }}{% if key is not none %} · kunci {{ key }}{% endif %}</li>
+              {% endfor %}
+            </ul>
+          {% endif %}
+          {% if r.qtype == 'short' %}
+            <p class="mt-2 text-sm">Jawaban {{ who }}: {{ r.typed or 'kosong' }}</p>
+            {% if r.accepted %}<p class="mt-1 text-sm">Jawaban benar: {{ r.accepted|join(' / ') }}</p>{% endif %}
+          {% endif %}
+          {% if r.explanation %}
+            <p class="el-explain"><strong>Pembahasan:</strong> {{ r.explanation }}</p>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ol>
+

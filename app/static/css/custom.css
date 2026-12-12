@@ -1191,6 +1191,9 @@ html[data-view='mobile'] .el-chapter-list { max-height: 60vh; }
 .el-q-legend { padding: 0 .25rem; width: 100%; }
 .el-q-number { display: block; font-size: var(--fs-small); font-weight: 600; color: rgb(var(--el-text)); }
 .el-q-text { display: block; margin-top: .25rem; font-size: var(--fs-subtitle); font-weight: 700; line-height: 1.5; }
+.el-opt input[type='checkbox'] { flex: none; width: 1.125rem; height: 1.125rem; }
+.el-opt:has(input[type='checkbox']:checked) { border-color: rgb(var(--el-accent)); }
+.el-verdict.is-partial { color: rgb(var(--el-text)); }
 .el-opts { display: grid; gap: .625rem; margin: 1rem 0 0; padding: 0; list-style: none; }
 .el-opt {
   display: flex; align-items: flex-start; gap: .75rem; cursor: pointer;
@@ -1241,6 +1244,33 @@ html.dark .el-verdict.is-wrong { background: #7f1d1d; color: #fecaca; }
 .el-tag { display: inline-block; margin-left: .375rem; border-radius: .25rem; padding: 0 .375rem; font-size: var(--fs-caption);
   background: rgb(var(--c-border) / .8); color: rgb(var(--c-ink)); }
 .el-explain { margin-top: 1rem; border-radius: .5rem; background: rgb(var(--el-tint) / .6); padding: .75rem 1rem; line-height: 1.6; }
+
+/* ---------- E-Learning: pengerjaan kuis, ringkasan hasil, riwayat ---------- */
+.el-timer { display: inline-block; border: 2px solid rgb(var(--c-border)); border-radius: .625rem; padding: .375rem .75rem;
+  font-weight: 700; font-variant-numeric: tabular-nums; background: rgb(var(--c-surface)); }
+.el-timer.is-low { border-color: #dc2626; color: #b91c1c; }
+html.dark .el-timer.is-low { color: #fca5a5; }
+.el-save-status { font-size: var(--fs-small); color: rgb(var(--c-muted)); }
+.el-save-status.is-error { color: #b91c1c; font-weight: 600; }
+html.dark .el-save-status.is-error { color: #fca5a5; }
+.el-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin: 1.25rem 0 0; }
+.el-stats > div { border: 1px solid rgb(var(--c-border)); border-radius: .625rem; padding: .625rem .875rem;
+  background: rgb(var(--c-page)); }
+.el-stats dt { font-size: var(--fs-small); color: rgb(var(--c-muted)); }
+.el-stats dd { margin: 0; font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+@media (min-width: 640px) { .el-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.el-list { display: grid; gap: .75rem; margin: 1.25rem 0 0; padding: 0; list-style: none; }
+.el-list > li { border: 1px solid rgb(var(--c-border)); border-radius: .75rem; padding: 1rem; background: rgb(var(--c-surface)); }
+.el-badge { display: inline-block; border-radius: 9999px; padding: .125rem .625rem; font-size: var(--fs-label); font-weight: 700;
+  background: rgb(var(--c-border) / .8); color: rgb(var(--c-ink)); }
+.el-badge.is-pass { background: #d1fae5; color: #065f46; }
+.el-badge.is-fail { background: #fee2e2; color: #991b1b; }
+html.dark .el-badge.is-pass { background: #064e3b; color: #a7f3d0; }
+html.dark .el-badge.is-fail { background: #7f1d1d; color: #fecaca; }
+.el-table { width: 100%; border-collapse: collapse; font-size: var(--fs-small); }
+.el-table th, .el-table td { border-bottom: 1px solid rgb(var(--c-border)); padding: .625rem .5rem; text-align: left; vertical-align: top; }
+.el-table th { font-weight: 700; white-space: nowrap; }
+.el-table td.num, .el-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* ---------- 13. E-Tutorial: aksen violet #7C3AED (Blueprint 5.4) ----------
    Putih di atas #7C3AED berkontras 5,7:1 (tombol, langkah aktif). Teks violet di atas latar terang
@@ -1852,6 +1882,7 @@ html[data-density='compact'] main#konten .py-8{padding-top:1.5rem;padding-bottom
 html[data-density='compact'] main#konten .space-y-2>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.375rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.375rem*var(--tw-space-y-reverse))}
 html[data-density='compact'] main#konten .space-y-3>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.5625rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.5625rem*var(--tw-space-y-reverse))}
 html[data-density='compact'] main#konten .space-y-4>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.75rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.75rem*var(--tw-space-y-reverse))}
+html[data-density='compact'] main#konten .space-y-5>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.9375rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.9375rem*var(--tw-space-y-reverse))}
 html[data-density='compact'] main#konten .space-y-6>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.125rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.125rem*var(--tw-space-y-reverse))}
 @media (min-width: 640px) {
   html[data-density='compact'] main#konten .sm\:gap-4{gap:.75rem}
@@ -2020,3 +2051,4 @@ html[data-contrast='high'] .settings-seg > button[aria-checked='true'] { backgro
   border-bottom: 2px solid rgb(var(--c-warning-fill));
 }
 .offline-banner[hidden] { display: none; }
+

@@ -122,7 +122,7 @@ class VersionOnFreshDbTests(TmpCase):
     def test_migrasi_izin_kreator_mempertahankan_data_lama_dan_mengubah_publikasi(self):
         source = os.path.join(ROOT, "migrations")
         for name in os.listdir(source):
-            if name.startswith(("011_", "012_", "013_")):
+            if name.startswith(("011_", "012_", "013_", "014_", "015_")):
                 continue
             shutil.copy(os.path.join(source, name), self.mdir)
         conn = sqlite3.connect(self.db)
@@ -137,7 +137,7 @@ class VersionOnFreshDbTests(TmpCase):
             "VALUES (1, 'portal', 'Artikel Lama', 'artikel-lama', '<p>Isi</p>', 'published', '2026-01-01')"
         )
         conn.commit()
-        self.assertEqual(migrate.migrate(conn), [11, 12, 13])
+        self.assertEqual(migrate.migrate(conn), [11, 12, 13, 14, 15])
         self.assertEqual(
             conn.execute("SELECT module_key FROM creator_permissions WHERE user_id = 1 ORDER BY module_key")
             .fetchall(),
@@ -153,7 +153,7 @@ class VersionOnFreshDbTests(TmpCase):
     def test_migrasi_12_menerbitkan_pending_dan_mengarantina_produk_kelas_lintas_pemilik(self):
         source = os.path.join(ROOT, "migrations")
         for name in os.listdir(source):
-            if name.startswith(("012_", "013_")):
+            if name.startswith(("012_", "013_", "014_", "015_")):
                 continue
             shutil.copy(os.path.join(source, name), self.mdir)
         conn = sqlite3.connect(self.db)
@@ -196,7 +196,7 @@ class VersionOnFreshDbTests(TmpCase):
         )
         conn.commit()
 
-        self.assertEqual(migrate.migrate(conn), [12, 13])
+        self.assertEqual(migrate.migrate(conn), [12, 13, 14, 15])
         self.assertEqual(
             conn.execute("SELECT publication_status, is_published FROM courses ORDER BY id").fetchall(),
             [("approved", 1), ("draft", 0)],
@@ -227,11 +227,11 @@ class VersionOnFreshDbTests(TmpCase):
         conn = legacy_db(self.db)
         source = os.path.join(ROOT, "migrations")
         for name in os.listdir(source):
-            if name.startswith("013_"):
+            if name.startswith(("013_", "014_", "015_")):
                 continue
             shutil.copy(os.path.join(source, name), self.mdir)
         self.assertEqual(migrate.migrate(conn, self.mdir), list(range(1, 13)))
-        self.assertEqual(migrate.migrate(conn), [13])
+        self.assertEqual(migrate.migrate(conn), [13, 14, 15])
 
         self.assertEqual(
             conn.execute(
@@ -241,7 +241,7 @@ class VersionOnFreshDbTests(TmpCase):
             ).fetchone(),
             ("visible", "visible", 5000),
         )
-        self.assertEqual(migrate.get_version(conn), 13)
+        self.assertEqual(migrate.get_version(conn), 15)
         conn.close()
 
 
