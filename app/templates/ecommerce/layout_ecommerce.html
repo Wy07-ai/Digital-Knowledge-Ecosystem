@@ -7,6 +7,8 @@
     {% if current_user %}
       <a href="{{ url_for('ecommerce.orders') }}" class="ecommerce-nav-link {% if request.endpoint in ('ecommerce.orders', 'ecommerce.order_detail') %}is-active{% endif %}"
          {% if request.endpoint in ('ecommerce.orders', 'ecommerce.order_detail') %}aria-current="page"{% endif %}>Pesanan Saya</a>
+      <a href="{{ url_for('ecommerce.library') }}" class="ecommerce-nav-link {% if request.endpoint == 'ecommerce.library' %}is-active{% endif %}"
+         {% if request.endpoint == 'ecommerce.library' %}aria-current="page"{% endif %}>Pustaka Saya</a>
       {# Pengaturan E-Commerce ada di halaman Pengaturan > Belanja. #}
       <a href="{{ url_for('main.settings_section', section='belanja') }}" class="ecommerce-nav-link" data-settings-link="belanja">Pengaturan</a>
       <a href="{{ url_for('ecommerce.product_mine') }}"

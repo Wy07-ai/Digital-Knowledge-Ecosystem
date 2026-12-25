@@ -1,0 +1,32 @@
+{# Isi Beranda di bawah daftar aplikasi. Data dari app/main/dashboard.py. #}
+<div class="mt-8 grid gap-x-8 gap-y-8 md:grid-cols-2">
+  {% for section in sections %}
+    <section class="min-w-0" aria-labelledby="home-{{ section.key }}" data-home-section="{{ section.key }}">
+      <h2 id="home-{{ section.key }}" class="text-lg font-bold">{{ section.title }}</h2>
+      {% if section['items'] %}
+        <ul class="mt-2 divide-y divide-line border-y border-line">
+          {% for item in section['items'] %}
+            <li>
+              <a href="{{ item.url }}" class="block py-3">
+                <span class="block break-words font-semibold">{{ item.title }}</span>
+                {% if item.percent is defined %}
+                  <span class="mt-1 flex items-center gap-3 text-sm text-muted">
+                    <progress class="h-2 w-full" value="{{ item.percent }}" max="100" aria-hidden="true"></progress>
+                    <span class="flex-none">{{ item.percent }}% selesai</span>
+                  </span>
+                {% elif item.meta %}
+                  <span class="block text-sm text-muted">{{ item.meta }}</span>
+                {% endif %}
+              </a>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <div class="mt-2 border-y border-line py-4">
+          <p class="text-muted">{{ 'Bagian ini belum bisa dimuat.' if section['items'] is none else section.empty }}</p>
+          <a href="{{ section.url }}" class="btn btn-secondary mt-3">{{ section.action }}</a>
+        </div>
+      {% endif %}
+    </section>
+  {% endfor %}
+</div>

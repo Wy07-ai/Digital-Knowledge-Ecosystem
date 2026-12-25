@@ -1,7 +1,7 @@
 -- =====================================================================
 -- Digital Knowledge Ecosystem (DKE) - schema.sql
 -- Sumber: Project Blueprint, bagian 3.3 (Skema SQL / dasar Kamus Data)
--- Total: 27 tabel aplikasi dalam satu berkas SQLite (instance/dke.db), selain indeks FTS5.
+-- Total: 28 tabel aplikasi dalam satu berkas SQLite (instance/dke.db), selain indeks FTS5.
 --
 -- Catatan:
 --  * Seluruh CREATE memakai IF NOT EXISTS agar aman dijalankan ulang.
@@ -359,6 +359,16 @@ CREATE TABLE IF NOT EXISTS media_files (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- ===== FILE PRODUK DIGITAL (1 tabel, versi 16) =====
+CREATE TABLE IF NOT EXISTS product_files (
+  product_id INTEGER PRIMARY KEY REFERENCES products(id) ON DELETE CASCADE,
+  stored_name TEXT NOT NULL UNIQUE,
+  original_name TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL CHECK (size_bytes > 0),
+  uploaded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 -- ===== INDEKS TAMBAHAN (bukan tabel) =====
 CREATE INDEX IF NOT EXISTS idx_activity_logs_user      ON activity_logs(user_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_activity_logs_action    ON activity_logs(action, created_at);  -- pembatas login (throttle.py)
@@ -545,4 +555,4 @@ END;
 -- ===== VERSI SKEMA =====
 -- Harus sama dengan nomor migrasi terbaru di migrations/ (dijaga tests/test_migrations.py).
 -- schema.sql hanya dipakai untuk database KOSONG; database yang sudah ada dinaikkan lewat `python seed.py --migrate`.
-PRAGMA user_version = 15;
+PRAGMA user_version = 16;

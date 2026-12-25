@@ -72,6 +72,16 @@
            class="mt-1 w-full rounded-lg border border-line bg-page px-3 py-2">
     {% if errors.get('price') %}<p class="mt-1 text-sm text-red-700">{{ errors.price }}</p>{% endif %}
 
+    <label for="product-file" class="mt-4 block text-sm font-semibold">File untuk pembeli (E-Book dan Template)</label>
+    {% if product_file %}
+      <p class="mt-1 text-sm">File saat ini:
+        <a href="{{ url_for('ecommerce.download', product_id=product.id) }}" class="font-semibold underline underline-offset-2 break-all">{{ product_file.original_name }}</a>
+        <span class="text-muted">({{ human_size(product_file.size_bytes) }})</span></p>
+    {% endif %}
+    <input id="product-file" type="file" name="product_file" accept="{{ file_accept }}" aria-describedby="product-file-help" class="mt-1 block w-full text-sm">
+    <p id="product-file-help" class="mt-1 text-xs text-muted">E-Book: {{ file_types.ebook|join(', ')|upper }}. Template: {{ file_types.template|join(', ')|upper }}. Maksimal {{ max_file_label }}.{% if product_file %} Unggahan baru menggantikan file lama.{% endif %} Pilih ulang file bila form menampilkan galat.</p>
+    {% if errors.get('product_file') %}<p role="alert" class="mt-1 text-sm text-red-700">{{ errors.product_file }}</p>{% endif %}
+
     <label for="product-thumbnail" class="mt-4 block text-sm font-semibold">Thumbnail produk</label>
     <input id="product-thumbnail" type="file" name="thumbnail" accept="{{ image_accept }}" class="mt-1 block w-full text-sm">
     <p class="mt-1 text-xs text-muted">Format PNG, JPG, GIF, atau WebP; maksimal {{ max_image_label }} per gambar.</p>

@@ -5,6 +5,7 @@ from ..db import get_db
 from ..pwa import build_manifest, sw_context
 from ..search import KIND_BY_KEY, KINDS, MIN_QUERY_CHARS, normalize_query, search_all
 from . import bp
+from .dashboard import build_sections
 from .launcher import HERO_INTERVAL_MS, build_widgets, hero_slides, resume_target
 
 
@@ -37,6 +38,7 @@ def index():
         "main/index.html",
         page_title="Beranda",
         widgets=build_widgets(),
+        sections=build_sections(),
         hero_slides=hero_slides(),
         hero_interval=HERO_INTERVAL_MS,
         resume=resume,

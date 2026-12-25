@@ -19,6 +19,9 @@
               <h2 class="text-lg font-bold">{{ product.name }}</h2>
               <p class="mt-1 text-sm text-muted">{{ product.category_name or 'Tanpa kategori' }} · {{ product.product_type|capitalize }} · {{ product.price|rupiah }}</p>
               <p class="mt-2"><span class="badge badge--accent">{{ status_labels[product.publication_status] }}</span></p>
+              {% if product.product_type != 'course' and not product.has_file %}
+                <p class="mt-2 text-sm font-semibold">Belum ada file. Pembeli tidak bisa mengunduh apa pun.</p>
+              {% endif %}
               {% if product.moderation_status != 'visible' %}
                 <p class="mt-2"><span class="badge badge--muted">{{ 'Disembunyikan admin' if product.moderation_status == 'hidden' else 'Dihapus admin' }}</span></p>
                 {% if product.moderation_reason %}<p class="mt-2 text-sm text-muted"><strong>Alasan moderasi:</strong> {{ product.moderation_reason }}</p>{% endif %}

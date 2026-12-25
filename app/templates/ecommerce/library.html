@@ -1,0 +1,36 @@
+{% extends "ecommerce/layout_ecommerce.html" %}
+{% from "_components/empty_state.html" import empty_state %}
+{% block title %}Pustaka Saya{% endblock %}
+{% block module_content %}
+  <header class="mb-6">
+    <h1 class="text-3xl font-bold tracking-tight">Pustaka Saya</h1>
+    <p class="mt-1 text-muted">E-Book dan template yang sudah Anda beli. Kelas digital ada di
+      <a href="{{ url_for('elearning.my_courses') }}" class="underline underline-offset-2">Kelas Saya</a>.</p>
+  </header>
+
+  {% if not products %}
+    {{ empty_state('Pustaka masih kosong', 'E-Book dan template yang Anda beli akan muncul di sini.', 'Lihat katalog', url_for('ecommerce.index')) }}
+  {% else %}
+    <ul class="divide-y divide-line rounded-xl border border-line bg-surface">
+      {% for product in products %}
+        <li class="flex flex-wrap items-center justify-between gap-3 p-4">
+          <div class="min-w-0">
+            {% if product.is_active and product.publication_status == 'approved' and product.moderation_status == 'visible' %}
+              <a href="{{ url_for('ecommerce.product', slug=product.slug) }}" class="font-semibold underline underline-offset-2">{{ product.name }}</a>
+            {% else %}
+              <span class="font-semibold">{{ product.name }}</span>
+            {% endif %}
+            <p class="text-sm text-muted break-all">{{ type_labels[product.product_type] }}{% if product.file_name %}, {{ product.file_name }} ({{ human_size(product.file_size) }}){% endif %}</p>
+          </div>
+          {% if product.moderation_status != 'visible' %}
+            <span class="text-sm text-muted">Tidak tersedia karena dimoderasi admin.</span>
+          {% elif product.file_name %}
+            <a href="{{ url_for('ecommerce.download', product_id=product.id) }}" class="btn btn--primary" aria-label="Unduh {{ product.name }}">Unduh</a>
+          {% else %}
+            <span class="text-sm text-muted">File belum tersedia.</span>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+{% endblock %}

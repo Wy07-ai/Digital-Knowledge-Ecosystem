@@ -599,12 +599,12 @@ class MigrationTests(unittest.TestCase):
         conn.execute("INSERT INTO quiz_attempts (id, user_id, quiz_id, score, passed, taken_at, status, deadline_at) "
                      "VALUES (4, 1, 1, 0, 0, '2026-01-02T10:00:00+00:00', 'in_progress', '2026-01-02T10:30:00+00:00')")
         conn.commit()
-        self.assertEqual(migrate.migrate(conn), [15])
+        self.assertEqual(migrate.migrate(conn), [15, 16])
         rows = conn.execute("SELECT id, score, answers_json, started_at, submitted_at, auto_submitted, result_json "
                             "FROM quiz_attempts ORDER BY id").fetchall()
         self.assertEqual(rows[0], (3, 80, '{"1": "a"}', "2026-01-01T10:00:00+00:00", "2026-01-01T10:00:00+00:00", 0, None))
         self.assertEqual(rows[1][3:], ("2026-01-02T10:00:00+00:00", None, 0, None))
-        self.assertEqual(migrate.get_version(conn), 15)
+        self.assertEqual(migrate.get_version(conn), 16)
 
 
 del ManageBase, TakingBase  # jangan dikumpulkan ulang sebagai kasus uji

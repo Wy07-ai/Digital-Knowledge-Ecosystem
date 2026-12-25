@@ -376,7 +376,7 @@ Contoh langsung 3 jenjang (E-Learning > judul kelas > Materi N): http://127.0.0.
 
 ## Database dan data contoh
 
-- `schema.sql` : 27 tabel (dapat dijalankan sendiri di SQLite).
+- `schema.sql` : 28 tabel (dapat dijalankan sendiri di SQLite).
 - `seed.py`    : membuat database dari awal dan mengisi data contoh berbahasa Indonesia.
 - `migrate.py` + `migrations/` : versi skema dan langkah migrasi.
 
@@ -497,3 +497,19 @@ Blueprint `editor` (`/konten`), kode di `app/editor/`. Fondasi penulisan konten 
 - Fondasi ini belum otomatis menggantikan isi bawaan aplikasi lain (mis. `articles.body` Portal masih teks polos); menghubungkannya adalah langkah berikutnya.
 - Log aktivitas mencatat penyimpanan, penerbitan, penghapusan, dan unggahan media.
 - Gambar yang tidak lagi dipakai konten tidak dihapus otomatis dari `instance/uploads/` (dibatasi kuota per pengguna).
+
+## File produk digital dan Pustaka Saya
+
+- **Unggah**: form produk (Kelola Produk). E-Book: PDF, EPUB, ZIP. Template: ZIP, PDF, DOCX, XLSX, PPTX. Ekstensi dan isi file diperiksa. Batas bawaan 25 MB (config `PRODUCT_FILE_MAX_BYTES`).
+- Satu produk menyimpan satu file. Unggahan baru menggantikan file lama; pembeli lama mendapat versi terbaru.
+- **Penyimpanan**: `UPLOAD_FOLDER/products/` dengan nama acak (cadangkan bersama database). Metadata di tabel `product_files`.
+- **Unduh** (`/ecommerce/unduh/<id>`): pembeli dengan pesanan lunas, pemilik produk, dan admin. Lainnya mendapat 404; Guest diminta masuk.
+- Produk yang dikembalikan ke draf tetap bisa diunduh pembelinya. Produk yang dimoderasi admin hanya bisa diunduh pemilik dan admin.
+- **Pustaka Saya** (`/ecommerce/pustaka`) dan detail pesanan menampilkan tombol Unduh.
+- Database lama: jalankan `python migrate.py` (migrasi 016).
+
+## Isi Beranda
+
+- Member: Lanjutkan belajar (3), Artikel terbaru (3), Topik belum terjawab (4), Tutorial tersimpan (3).
+- Guest: hanya Artikel terbaru dan Topik belum terjawab.
+- "Belum terjawab" sama dengan Forum: topik yang belum punya jawaban bertanda solusi.

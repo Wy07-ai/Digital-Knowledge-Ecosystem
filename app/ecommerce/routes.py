@@ -3,7 +3,8 @@ import secrets
 import sqlite3
 from datetime import datetime
 
-from flask import abort, current_app, flash, g, jsonify, redirect, render_template, request, url_for
+from flask import (abort, current_app, flash, g, jsonify, redirect, render_template, request, send_file,
+                   url_for)
 
 from ..db import get_db
 from ..editor import media
@@ -19,7 +20,7 @@ from ..messages import (
 )
 from ..utils import (MSG_CSRF, admin_required, csrf_valid, login_required, log_activity, now_iso,
                      notify, safe_next, slugify)
-from . import bp
+from . import bp, files
 
 MAX_CART_QTY = 99
 PRODUCT_TYPES = (
@@ -275,6 +276,7 @@ def product(slug):
         product=item,
         images=images,
         owned=item["id"] in owned_ids,
+        file_missing=item["product_type"] in files.ALLOWED_EXTENSIONS and files.get(db, item["id"]) is None,
     )
 
 
@@ -644,8 +646,10 @@ def order_detail(order_code):
     if order is None:
         abort(404)
     items = db.execute(
-        "SELECT oi.unit_price, oi.qty, p.name, p.slug "
+        "SELECT oi.unit_price, oi.qty, p.id AS product_id, p.name, p.slug, p.product_type, "
+        "p.moderation_status, f.original_name AS file_name, f.size_bytes AS file_size "
         "FROM order_items oi JOIN products p ON p.id = oi.product_id "
+        "LEFT JOIN product_files f ON f.product_id = p.id "
         "WHERE oi.order_id = ? ORDER BY oi.id",
         (order["id"],),
     ).fetchall()
@@ -660,8 +664,62 @@ def order_detail(order_code):
         order=order,
         items=items,
         has_course=has_course,
+        has_digital=any(item["file_name"] or item["product_type"] in files.ALLOWED_EXTENSIONS for item in items),
+        downloadable_types=files.ALLOWED_EXTENSIONS,
+        human_size=media.human_size,
         payment_label=_payment_label(order["payment_method"]),
     )
+
+
+# --------------------------------------------------------------------------
+# Pustaka Saya dan unduhan file produk
+# --------------------------------------------------------------------------
+@bp.route("/pustaka")
+@login_required
+def library():
+    rows = get_db().execute(
+        "SELECT p.id, p.name, p.slug, p.image_url, p.product_type, p.is_active, p.publication_status, "
+        "p.moderation_status, f.original_name AS file_name, f.size_bytes AS file_size, "
+        "MAX(o.created_at) AS bought_at "
+        "FROM orders o JOIN order_items oi ON oi.order_id = o.id JOIN products p ON p.id = oi.product_id "
+        "LEFT JOIN product_files f ON f.product_id = p.id "
+        "WHERE o.user_id = ? AND o.status = 'paid' "
+        "AND (p.product_type IN ('ebook', 'template') OR f.product_id IS NOT NULL) "
+        "GROUP BY p.id ORDER BY bought_at DESC, p.id DESC",
+        (g.user["id"],),
+    ).fetchall()
+    return render_template(
+        "ecommerce/library.html",
+        page_title="Pustaka Saya",
+        products=rows,
+        type_labels=dict(PRODUCT_TYPES),
+        human_size=media.human_size,
+    )
+
+
+@bp.route("/unduh/<int:product_id>")
+@login_required
+def download(product_id):
+    db = get_db()
+    product = db.execute(
+        "SELECT id, creator_id, moderation_status FROM products WHERE id = ?", (product_id,)
+    ).fetchone()
+    # Tidak berhak = 404, supaya keberadaan file tidak bisa ditebak.
+    if product is None or not files.can_download(db, g.user, product):
+        abort(404)
+    row = files.get(db, product_id)
+    path = files.file_path(row["stored_name"]) if row else None
+    if path is None:
+        abort(404)
+    try:
+        response = send_file(path, mimetype="application/octet-stream", as_attachment=True,
+                             download_name=row["original_name"], conditional=False)
+    except FileNotFoundError:
+        current_app.logger.error("File produk id=%s tidak ada di disk", product_id)
+        abort(404)
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["Content-Security-Policy"] = "default-src 'none'; sandbox"
+    return response
 
 
 # --------------------------------------------------------------------------
@@ -818,7 +876,22 @@ def _product_form_render(product=None, values=None, errors=None, status=200):
         max_images=MAX_PRODUCT_IMAGES,
         image_accept=media.ACCEPT_ATTR,
         max_image_label=media.human_size(media.limits()["max_bytes"]),
+        product_file=files.get(db, product["id"]) if product else None,
+        file_accept=files.ACCEPT_ATTR,
+        file_types=files.ALLOWED_EXTENSIONS,
+        max_file_label=media.human_size(files.max_bytes()),
+        human_size=media.human_size,
     ), status
+
+
+def _request_too_large():
+    """Diperiksa SEBELUM form dibaca, agar unggahan raksasa tidak diurai sama sekali."""
+    return (request.content_length or 0) > files.max_request_bytes(MAX_PRODUCT_IMAGES)
+
+
+def _too_large_response(product=None):
+    message = f"Unggahan terlalu besar. File produk maksimal {media.human_size(files.max_bytes())}."
+    return _product_form_render(product=product, errors={"product_file": message}, status=413)
 
 
 def _product_mine_rows(db, user):
@@ -826,6 +899,7 @@ def _product_mine_rows(db, user):
     return db.execute(
         "SELECT p.id, p.name, p.price, p.product_type, p.publication_status, p.rejection_reason, "
         "p.moderation_status, p.moderation_reason, "
+        "EXISTS (SELECT 1 FROM product_files f WHERE f.product_id = p.id) AS has_file, "
         "p.created_at, c.name AS category_name FROM products p "
         "LEFT JOIN categories c ON c.id = p.category_id "
         f"{where} ORDER BY p.id DESC",
@@ -849,6 +923,8 @@ def product_mine():
 def product_new():
     if request.method == "GET":
         return _product_form_render()
+    if _request_too_large():
+        return _too_large_response()
     if not csrf_valid():
         flash(MSG_CSRF, "error")
         return redirect(url_for("ecommerce.product_new"))
@@ -858,6 +934,12 @@ def product_new():
     values, errors = _read_product_form()
     thumbnail_url = None
     gallery_files = []
+    product_file = None
+    if not errors:
+        try:
+            product_file = files.prepare(request.files.get("product_file"), values["product_type"])
+        except UploadError as exc:
+            errors["product_file"] = str(exc)
     if not errors:
         try:
             thumbnail_upload = request.files.get("thumbnail")
@@ -878,7 +960,9 @@ def product_new():
     db = get_db()
     publish = action in ("submit", "publish")
     publication_status = "approved" if publish else "draft"
+    stored_file = None
     try:
+        stored_file = files.write(product_file) if product_file else None
         cursor = db.execute(
             "INSERT INTO products (category_id, course_id, name, slug, description, price, image_url, "
             "product_type, is_active, creator_id, publication_status) "
@@ -900,11 +984,14 @@ def product_new():
             "INSERT INTO product_images (product_id, image_url, sort_order) VALUES (?, ?, ?)",
             ((product_id, image_url, index) for index, image_url in enumerate(gallery_urls)),
         )
+        if product_file:
+            files.record(db, product_id, product_file, stored_file, g.user["id"])
         log_activity("ecommerce", "product_create",
                      f"Produk #{product_id} berstatus {publication_status}", commit=False)
         db.commit()
-    except sqlite3.Error:
+    except (sqlite3.Error, OSError):
         db.rollback()
+        files.remove(stored_file)
         current_app.logger.exception("Gagal membuat produk creator_id=%s", g.user["id"])
         flash(MSG_SAVE_FAILED, "error")
         return _product_form_render(values=values, status=500)
@@ -918,6 +1005,8 @@ def product_edit(product_id):
     product = _creator_product_or_404(product_id)
     if request.method == "GET":
         return _product_form_render(product=product)
+    if _request_too_large():
+        return _too_large_response(product)
     if not csrf_valid():
         flash(MSG_CSRF, "error")
         return redirect(url_for("ecommerce.product_edit", product_id=product_id))
@@ -940,6 +1029,12 @@ def product_edit(product_id):
         remove_ids.add(int(raw_id))
     gallery_files = []
     thumbnail_url = product["image_url"]
+    product_file = None
+    if not errors:
+        try:
+            product_file = files.prepare(request.files.get("product_file"), values["product_type"])
+        except UploadError as exc:
+            errors["product_file"] = str(exc)
     if not errors:
         try:
             gallery_files = _prepare_product_images(request.files.getlist("gallery"))
@@ -973,7 +1068,9 @@ def product_edit(product_id):
             ).fetchone()["is_published"]
         )
     )
+    stored_file = old_file = None
     try:
+        stored_file = files.write(product_file) if product_file else None
         db.execute(
             "UPDATE products SET category_id = ?, course_id = ?, name = ?, slug = ?, description = ?, "
             "price = ?, image_url = ?, product_type = ?, is_active = ?, publication_status = ?, "
@@ -998,14 +1095,19 @@ def product_edit(product_id):
             "INSERT INTO product_images (product_id, image_url, sort_order) VALUES (?, ?, ?)",
             ((product_id, image_url, next_order + index) for index, image_url in enumerate(gallery_urls)),
         )
+        if product_file:
+            old_file = files.record(db, product_id, product_file, stored_file, g.user["id"])
         log_activity("ecommerce", "product_publish" if publish else "product_edit",
                      f"Produk #{product_id} berstatus {publication_status}", commit=False)
         db.commit()
-    except sqlite3.Error:
+    except (sqlite3.Error, OSError):
         db.rollback()
+        files.remove(stored_file)
         current_app.logger.exception("Gagal menyimpan produk id=%s", product_id)
         flash(MSG_SAVE_FAILED, "error")
         return _product_form_render(product=product, values=values, status=500)
+    if old_file:
+        files.remove(old_file)
     flash("Produk berhasil diterbitkan." if publish else "Perubahan produk disimpan sebagai draft.", "success")
     return redirect(url_for("ecommerce.product_mine"))
 
@@ -1018,7 +1120,8 @@ def product_reviews():
         "SELECT p.id, p.name, p.description, p.price, p.product_type, p.course_id, p.image_url, "
         "p.created_at, c.name AS category_name, u.full_name AS creator_name, "
         "course.title AS course_title, "
-        "(SELECT COUNT(*) FROM product_images pi WHERE pi.product_id = p.id) AS image_count "
+        "(SELECT COUNT(*) FROM product_images pi WHERE pi.product_id = p.id) AS image_count, "
+        "EXISTS (SELECT 1 FROM product_files f WHERE f.product_id = p.id) AS has_file "
         "FROM products p LEFT JOIN categories c ON c.id = p.category_id "
         "LEFT JOIN users u ON u.id = p.creator_id "
         "LEFT JOIN courses course ON course.id = p.course_id "

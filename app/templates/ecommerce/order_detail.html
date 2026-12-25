@@ -33,6 +33,12 @@
             <span>
               <a href="{{ url_for('ecommerce.product', slug=item.slug) }}" class="font-semibold underline underline-offset-2">{{ item.name }}</a>
               <span class="block text-muted">{{ item.qty }} × {{ item.unit_price|rupiah }}</span>
+              {% if order.status == 'paid' and item.moderation_status == 'visible' and item.file_name %}
+                <a href="{{ url_for('ecommerce.download', product_id=item.product_id) }}" class="btn btn--primary mt-2"
+                   aria-label="Unduh {{ item.name }}">Unduh ({{ human_size(item.file_size) }})</a>
+              {% elif item.product_type in downloadable_types %}
+                <span class="mt-1 block text-muted">File belum tersedia.</span>
+              {% endif %}
             </span>
             <span class="ecommerce-price flex-none font-bold">{{ (item.qty * item.unit_price)|rupiah }}</span>
           </li>
@@ -44,6 +50,7 @@
       </div>
       <div class="mt-7 flex flex-wrap gap-3">
         {% if has_course %}<a href="{{ url_for('elearning.my_courses') }}" class="btn btn--primary">Mulai belajar di Kelas Saya</a>{% endif %}
+        {% if has_digital %}<a href="{{ url_for('ecommerce.library') }}" class="btn btn-secondary">Pustaka Saya</a>{% endif %}
         <a href="{{ url_for('ecommerce.orders') }}" class="btn {{ 'btn--secondary' if has_course else 'btn--primary' }}">Pesanan Saya</a>
         <a href="{{ url_for('ecommerce.index') }}" class="btn btn-secondary">Kembali ke katalog</a>
       </div>

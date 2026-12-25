@@ -312,7 +312,7 @@ class MigrationTests(unittest.TestCase):
                      "explanation) VALUES (7, 1, 's', 'A', 'B', 'b', 'e')")
         conn.execute("INSERT INTO quiz_attempts (id, user_id, quiz_id, score, passed) VALUES (3, 1, 1, 80, 1)")
         conn.commit()
-        self.assertEqual(migrate.migrate(conn), [14, 15])
+        self.assertEqual(migrate.migrate(conn), [14, 15, 16])
         self.assertEqual(conn.execute("SELECT id, correct_option, explanation, qtype, points "
                                       "FROM quiz_questions").fetchall(), [(7, "b", "e", "single", 1)])
         self.assertEqual(conn.execute("SELECT status, duration_min FROM quizzes").fetchone(), ("published", None))
