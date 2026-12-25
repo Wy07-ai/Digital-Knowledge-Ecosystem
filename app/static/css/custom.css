@@ -2055,3 +2055,17 @@ html[data-contrast='high'] .settings-seg > button[aria-checked='true'] { backgro
 
 /* ---------- 19. Pesan galat inline: atribut hidden harus menang atas class flex ---------- */
 [data-error-for][hidden] { display: none; }
+
+/* Katalog di HP: hanya kolom cari + tombol Filter. Tanpa JS (tanpa .is-collapsible) semua filter tetap tampil. */
+.katalog-filter .katalog-toggle { display: none; }
+@media (max-width: 639px) {
+  .katalog-intro { display: none; }
+  .katalog-filter.is-collapsible { padding: .75rem; }
+  .is-collapsible .katalog-filter-grid { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+  .is-collapsible .katalog-filter-grid > * { grid-column: 1 / -1; }
+  .is-collapsible .katalog-filter-grid > .katalog-cari { grid-column: 1; }
+  .is-collapsible .katalog-filter-grid > .katalog-toggle { display: inline-flex; grid-column: 2; }
+  .is-collapsible:not(.is-open) .katalog-filter-grid > :not(.katalog-cari, .katalog-toggle),
+  .is-collapsible:not(.is-open) .katalog-aksi > :not(p) { display: none; }
+  .is-collapsible:not(.is-open) .katalog-aksi { margin-top: .5rem; }
+}

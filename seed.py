@@ -1021,6 +1021,121 @@ THREADS = [
 
 
 # ---------------------------------------------------------------------------
+# DATA contoh tambahan (ringkas). Format sama dengan daftar di atas.
+# ---------------------------------------------------------------------------
+def _kelas(slug, title, cat, level, days, desc, lessons, questions):
+    return {"slug": slug, "title": title, "category": cat, "level": level, "instructor": "Tim Pengajar DKE",
+            "hours": 2.0, "days_ago": days, "description": desc,
+            "lessons": [(j, 10, isi) for j, isi in lessons],
+            "quiz_title": f"Kuis {title}", "pass_score": 70,
+            "questions": [(q, a, b, c, d, "a", f"Jawaban yang tepat: {a}.") for q, a, b, c, d in questions]}
+
+
+COURSES += [
+    _kelas("html-css-dasar", "HTML dan CSS Dasar", "pemrograman", "pemula", 20,
+           "Menyusun halaman web pertama dengan struktur HTML dan gaya CSS.",
+           [("Struktur HTML", "HTML memberi struktur pada halaman. Pakai elemen semantik seperti header, main, dan footer."),
+            ("Gaya dengan CSS", "CSS mengatur warna, jarak, dan tata letak lewat selektor dan deklarasi.")],
+           [("Elemen untuk konten utama halaman?", "main", "span", "br", "meta")]),
+    _kelas("javascript-interaktif", "JavaScript untuk Halaman Interaktif", "pemrograman", "menengah", 18,
+           "Membuat halaman menanggapi klik dan masukan pengguna.",
+           [("Variabel dan fungsi", "Gunakan const untuk nilai tetap dan let untuk nilai yang berubah."),
+            ("Event dan DOM", "addEventListener menghubungkan aksi pengguna dengan fungsi.")],
+           [("Metode untuk memasang event?", "addEventListener", "querySelector", "push", "toString")]),
+    _kelas("git-untuk-tim", "Git untuk Kerja Tim", "pemrograman", "pemula", 16,
+           "Mencatat perubahan dan berkolaborasi memakai cabang.",
+           [("Commit", "Commit menyimpan potret perubahan beserta pesannya."),
+            ("Cabang dan penggabungan", "Kerjakan fitur di cabang terpisah lalu gabungkan setelah ditinjau.")],
+           [("Perintah menyimpan potret perubahan?", "git commit", "git status", "git log", "git diff")]),
+    _kelas("manajemen-waktu-belajar", "Manajemen Waktu Belajar", "pengembangan-diri", "pemula", 14,
+           "Menyusun jadwal belajar yang realistis dan konsisten.",
+           [("Menentukan prioritas", "Kerjakan tugas penting sebelum tugas yang hanya terasa mendesak."),
+            ("Blok waktu", "Sisihkan blok waktu tetap dan beri jeda singkat di antaranya.")],
+           [("Tugas yang dikerjakan lebih dulu?", "Yang penting", "Yang termudah saja", "Yang terbaru", "Acak")]),
+    _kelas("normalisasi-data", "Normalisasi Data Praktis", "basis-data", "menengah", 12,
+           "Merapikan tabel agar data tidak berulang.",
+           [("Bentuk normal pertama", "Setiap kolom berisi satu nilai dan tiap baris dapat dibedakan."),
+            ("Kunci asing", "Kunci asing menghubungkan tabel tanpa menyalin data.")],
+           [("Tujuan normalisasi?", "Mengurangi pengulangan data", "Menambah duplikasi", "Mengganti warna", "Menghapus kunci")]),
+]
+
+PRODUCTS += [
+    (slug, name, cat, ptype, price, course, days, desc) for slug, name, cat, ptype, price, course, days, desc in [
+        ("kursus-html-css-dasar", "Kursus HTML dan CSS Dasar", "kursus-digital", "course", 99000, "html-css-dasar", 19,
+         "Akses kursus HTML dan CSS: dua materi ringkas dan kuis."),
+        ("kursus-javascript-interaktif", "Kursus JavaScript Interaktif", "kursus-digital", "course", 129000,
+         "javascript-interaktif", 17, "Akses kursus JavaScript: event, DOM, dan kuis."),
+        ("ebook-git-ringkas", "E-Book Git Ringkas", "e-book", "ebook", 45000, None, 15,
+         "Panduan perintah Git sehari-hari dengan contoh."),
+        ("ebook-belajar-efektif", "E-Book Belajar Efektif", "e-book", "ebook", 39000, None, 13,
+         "Teknik mencatat, mengulang, dan mengatur waktu."),
+        ("template-portofolio", "Template Portofolio Web", "template-aset", "template", 59000, None, 11,
+         "Template satu halaman untuk memamerkan proyek."),
+        ("paket-ikon-antarmuka", "Paket Ikon Antarmuka", "template-aset", "template", 35000, None, 9,
+         "Kumpulan ikon garis untuk purwarupa aplikasi."),
+    ]
+]
+
+TUTORIALS += [
+    {"slug": slug, "title": title, "category": cat, "difficulty": "mudah", "minutes": 10, "days_ago": days,
+     "summary": summary, "steps": [(t1, summary, lang, c1), ("Periksa hasilnya", "Jalankan perintah berikut untuk memastikan hasilnya benar.", lang, c2)]}
+    for slug, title, cat, days, summary, lang, t1, c1, c2 in [
+        ("membaca-berkas-python", "Membaca Berkas dengan Python", "python", 15, "Buka berkas teks dengan aman memakai with.",
+         "python", "Baca isi berkas", "with open('catatan.txt', encoding='utf-8') as f:\n    isi = f.read()", "print(len(isi))"),
+        ("list-comprehension", "Mengenal List Comprehension", "python", 13, "Buat list baru dalam satu baris yang jelas.",
+         "python", "Tulis comprehension", "kuadrat = [n * n for n in range(5)]", "print(kuadrat)"),
+        ("tata-letak-flexbox", "Tata Letak dengan Flexbox", "web", 11, "Susun elemen sejajar dengan Flexbox.",
+         "css", "Aktifkan flex", ".baris { display: flex; gap: 1rem; }", ".baris { flex-wrap: wrap; }"),
+        ("fetch-api-dasar", "Mengambil Data dengan Fetch", "web", 9, "Ambil data JSON dari server memakai fetch.",
+         "javascript", "Panggil fetch", "const res = await fetch('/data.json');", "console.log(await res.json());"),
+        ("perintah-terminal-dasar", "Perintah Terminal Dasar", "alat-developer", 7, "Berpindah folder dan melihat isinya.",
+         "bash", "Buat dan masuk folder", "mkdir latihan\ncd latihan", "pwd\nls"),
+    ]
+]
+
+ARTICLES += [
+    (slug, title, cat, 0, 3, 100, days, excerpt, excerpt + "\n\n" + body) for slug, title, cat, days, excerpt, body in [
+        ("mengelola-kata-sandi", "Mengelola Kata Sandi Tanpa Pusing", "teknologi", 12,
+         "Kata sandi unik untuk tiap akun membatasi dampak kebocoran.",
+         "Gunakan pengelola kata sandi dan aktifkan verifikasi dua langkah pada akun penting."),
+        ("belajar-kelompok-daring", "Belajar Kelompok Secara Daring", "pendidikan", 10,
+         "Diskusi daring berjalan baik bila tujuan dan perannya jelas.",
+         "Sepakati agenda singkat, bagi peran, lalu tutup dengan daftar tindak lanjut."),
+        ("wawancara-magang", "Menyiapkan Wawancara Magang", "karier", 8,
+         "Latihan menceritakan proyek membuat jawaban lebih runtut.",
+         "Pilih dua proyek, jelaskan masalahnya, peran Anda, dan hasil yang dicapai."),
+        ("daftar-tugas-harian", "Daftar Tugas yang Benar-benar Selesai", "produktivitas", 6,
+         "Daftar pendek lebih mungkin tuntas daripada daftar panjang.",
+         "Pilih tiga tugas utama setiap pagi dan pecah pekerjaan besar menjadi langkah kecil."),
+        ("istirahatkan-mata", "Mengistirahatkan Mata Saat Belajar", "produktivitas", 4,
+         "Jeda singkat membantu mengurangi lelah akibat menatap layar.",
+         "Tiap dua puluh menit, pandanglah benda yang jauh selama sekitar dua puluh detik."),
+    ]
+]
+
+THREADS += [
+    {"title": title, "category": cat, "author": f"{who}@dke.test", "days_ago": days, "views": 20, "accepted": None,
+     "body": body, "posts": [(f"x{days}", f"{other}@dke.test", None, 3, reply)]}
+    for title, cat, who, other, days, body, reply in [
+        ("Editor kode apa yang kalian pakai?", "diskusi-umum", "citra", "budi", 9,
+         "Saya sedang memilih editor untuk tugas web.", "Saya pakai VS Code karena ekstensinya lengkap."),
+        ("Cara membatalkan commit terakhir?", "tanya-jawab-teknis", "demo", "citra", 8,
+         "Saya salah commit dan belum push.", "Coba git reset --soft HEAD~1, perubahan tetap tersimpan."),
+        ("Flexbox atau Grid untuk katalog?", "tanya-jawab-teknis", "budi", "demo", 7,
+         "Mana yang lebih cocok untuk daftar kartu?", "Grid cocok untuk baris dan kolom sekaligus."),
+        ("Cara membagi waktu kuliah dan proyek", "karier-belajar", "citra", "demo", 6,
+         "Ada saran jadwal yang realistis?", "Tetapkan blok waktu pendek tapi rutin."),
+        ("Portofolio pertama harus berisi apa?", "karier-belajar", "budi", "citra", 5,
+         "Proyek saya masih sedikit.", "Tiga proyek yang dijelaskan dengan baik sudah cukup."),
+        ("Pamer proyek: aplikasi catatan", "showcase-proyek", "demo", "budi", 4,
+         "Saya membuat aplikasi catatan dengan Flask.", "Rapi! Coba tambahkan pencarian."),
+        ("Tips menjaga fokus saat belajar daring", "diskusi-umum", "budi", "citra", 3,
+         "Saya mudah terdistraksi notifikasi.", "Aktifkan mode senyap selama satu sesi."),
+    ]
+]
+
+
+# ---------------------------------------------------------------------------
 # PENGISIAN DATA
 # ---------------------------------------------------------------------------
 def resolve_passwords(environ=None):
@@ -1097,6 +1212,9 @@ def seed_courses(conn, cats):
             "title": c["title"], "description": c["description"], "level": c["level"],
             "instructor_name": c["instructor"], "est_hours": c["hours"], "is_published": 1,
         }, fixed={"created_at": ts(c["days_ago"])})
+        # Hanya mengisi yang masih kosong: sampul unggahan kreator tidak ditimpa.
+        conn.execute("UPDATE courses SET thumbnail_url = ? WHERE id = ? AND COALESCE(thumbnail_url, '') = ''",
+                     (f"/static/img/kelas/{c['slug']}.svg", course_id))
 
         lesson_ids = []
         for order_no, (title, minutes, body) in enumerate(c["lessons"], start=1):
@@ -1128,6 +1246,8 @@ def seed_products(conn, cats, courses):
             "category_id": cats[("ecommerce", cat)], "course_id": course_id, "name": name,
             "description": desc, "price": price, "product_type": ptype, "is_active": 1,
         }, fixed={"created_at": ts(days_ago)})
+        conn.execute("UPDATE products SET image_url = ? WHERE id = ? AND COALESCE(image_url, '') = ''",
+                     (f"/static/img/produk/{slug}.svg", ids[slug]))
     return ids
 
 
@@ -1333,27 +1453,27 @@ def run_checks(conn):
         ("27 tabel (23 Blueprint + 4 CMS, media, dan izin kreator)", tables == set(EXPECTED_TABLES)),
         ("kategori ada untuk 5 modul berkonten",
          scalar(conn, "SELECT COUNT(DISTINCT module_key) FROM categories") == 5),
-        ("6 produk, minimal 1 bertipe kursus dengan course_id valid",
-         scalar(conn, "SELECT COUNT(*) FROM products") >= 6 and scalar(
+        ("12 produk, minimal 1 bertipe kursus dengan course_id valid",
+         scalar(conn, "SELECT COUNT(*) FROM products") >= 12 and scalar(
              conn, "SELECT COUNT(*) FROM products p JOIN courses c ON c.id = p.course_id "
                    "WHERE p.product_type = 'course'") >= 1),
         ("produk non-kursus tidak punya course_id",
          scalar(conn, "SELECT COUNT(*) FROM products WHERE product_type <> 'course' AND course_id IS NOT NULL") == 0),
-        ("3 kursus, masing-masing punya pelajaran, kuis, dan soal",
-         scalar(conn, "SELECT COUNT(*) FROM courses") == 3 and scalar(
+        ("minimal 8 kursus, masing-masing punya pelajaran, kuis, dan soal",
+         scalar(conn, "SELECT COUNT(*) FROM courses") >= 8 and scalar(
              conn, "SELECT COUNT(*) FROM courses c WHERE "
                    "NOT EXISTS (SELECT 1 FROM lessons l WHERE l.course_id = c.id) OR "
                    "NOT EXISTS (SELECT 1 FROM quizzes z JOIN quiz_questions q ON q.quiz_id = z.id "
                    "WHERE z.course_id = c.id)") == 0),
-        ("5 tutorial, masing-masing punya langkah dan snippet kode",
-         scalar(conn, "SELECT COUNT(*) FROM tutorials") == 5 and scalar(
+        ("minimal 10 tutorial, masing-masing punya langkah dan snippet kode",
+         scalar(conn, "SELECT COUNT(*) FROM tutorials") >= 10 and scalar(
              conn, "SELECT COUNT(*) FROM tutorials t WHERE NOT EXISTS (SELECT 1 FROM tutorial_steps s "
                    "WHERE s.tutorial_id = t.id AND s.code_snippet IS NOT NULL)") == 0),
-        ("10 artikel, tepat 2 featured",
-         scalar(conn, "SELECT COUNT(*) FROM articles") == 10
+        ("minimal 15 artikel, tepat 2 featured",
+         scalar(conn, "SELECT COUNT(*) FROM articles") >= 15
          and scalar(conn, "SELECT COUNT(*) FROM articles WHERE is_featured = 1") == 2),
-        ("5 thread, masing-masing punya balasan",
-         scalar(conn, "SELECT COUNT(*) FROM threads") == 5 and scalar(
+        ("minimal 12 thread, masing-masing punya balasan",
+         scalar(conn, "SELECT COUNT(*) FROM threads") >= 12 and scalar(
              conn, "SELECT COUNT(*) FROM threads t WHERE NOT EXISTS "
                    "(SELECT 1 FROM posts p WHERE p.thread_id = t.id)") == 0),
         ("accepted_post_id menunjuk balasan di thread yang sama",

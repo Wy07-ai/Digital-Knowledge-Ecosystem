@@ -16,7 +16,7 @@
               <h2 class="text-xl font-bold">{{ course.title }}</h2>
               <p class="mt-1 text-sm text-muted">Kreator: {{ course.creator_name or 'Akun dihapus' }} · {{ course.lesson_count }} materi</p>
               <p class="mt-1 text-sm text-muted">{{ course.category_name or 'Tanpa kategori' }} · {{ 'Gratis' if not course.price else format_rupiah(course.price) }}</p>
-              {% if course.thumbnail_url and (course.thumbnail_url.startswith('https://') or course.thumbnail_url.startswith('/konten/media/')) %}
+              {% if course.thumbnail_url and (course.thumbnail_url.startswith('https://') or course.thumbnail_url.startswith('/konten/media/') or course.thumbnail_url.startswith('/static/img/')) %}
                 <img src="{{ course.thumbnail_url }}" alt="Thumbnail {{ course.title }}" class="mt-3 max-h-40 rounded-lg">
               {% endif %}
               <p class="mt-3 whitespace-pre-line">{{ course.description }}</p>

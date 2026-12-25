@@ -5,26 +5,30 @@
 {% block module_content %}
   {% set type_labels = dict(product_types) %}
   <section class="mb-6">
-    <p class="text-sm font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-300">Belajar dan berkarya</p>
+    <p class="katalog-intro text-sm font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-300">Belajar dan berkarya</p>
     <div class="mt-1 flex flex-wrap items-end justify-between gap-3">
       <div>
         <h1 class="page-title font-bold tracking-tight">Katalog Produk</h1>
-        <p class="mt-1 text-muted">Temukan kursus, e-book, dan aset digital untuk kebutuhan Anda.</p>
+        <p class="katalog-intro mt-1 text-muted">Temukan kursus, e-book, dan aset digital untuk kebutuhan Anda.</p>
       </div>
       <a href="{{ url_for('ecommerce.cart') if current_user else url_for('infosys.login', next=url_for('ecommerce.cart')) }}"
          class="btn btn-secondary">Lihat keranjang{% if current_user and cart_item_count %} ({{ cart_item_count }}){% endif %}</a>
     </div>
   </section>
 
-  <form method="get" action="{{ url_for('ecommerce.index') }}"
-        class="card mb-6 p-4" aria-label="Filter katalog">
-    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
-      <label class="lg:col-span-2">
+  {% set active_filters = [filters.category, filters.type, filters.min_price, filters.max_price]|reject('equalto', '')|list|length %}
+  <form method="get" data-katalog-filter action="{{ url_for('ecommerce.index') }}"
+        class="katalog-filter card mb-6 p-4" aria-label="Filter katalog">
+    <div class="katalog-filter-grid grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
+      <label class="katalog-cari lg:col-span-2">
         <span class="mb-1 block text-sm font-semibold">Cari produk</span>
         <input type="search" name="q" value="{{ filters.q }}" placeholder="Nama atau deskripsi"
                class="field w-full rounded-lg border border-line bg-page px-3 py-2 text-ink"
                aria-label="Cari nama atau deskripsi produk">
       </label>
+      <button type="button" class="katalog-toggle btn btn-secondary" aria-expanded="false">
+        {{ icon('filter', 'h-4 w-4') }}Filter{% if active_filters %} ({{ active_filters }}){% endif %}
+      </button>
       <label>
         <span class="mb-1 block text-sm font-semibold">Kategori</span>
         <select name="category" class="field w-full rounded-lg border border-line bg-page px-3 py-2 text-ink">
@@ -64,7 +68,7 @@
         </label>
       </div>
     </div>
-    <div class="mt-4 flex flex-wrap items-center gap-3">
+    <div class="katalog-aksi mt-4 flex flex-wrap items-center gap-3">
       <button type="submit" class="btn btn--primary">{{ icon('filter', 'h-4 w-4') }}Terapkan filter</button>
       <a href="{{ url_for('ecommerce.index') }}" class="link-tap text-sm font-semibold text-muted underline underline-offset-2">Hapus filter</a>
       <p class="ml-auto text-sm text-muted" aria-live="polite">{{ products|length }} produk ditemukan</p>
@@ -114,4 +118,8 @@
       {{ empty_state('Produk tidak ditemukan', 'Coba ubah kata kunci atau rentang harga.', 'Tampilkan semua produk', url_for('ecommerce.index'), 'filter') }}
     </div>
   {% endif %}
+{% endblock %}
+{% block scripts_extra %}
+
+  <script src="{{ url_for('static', filename='js/catalog.js') }}" defer></script>
 {% endblock %}
