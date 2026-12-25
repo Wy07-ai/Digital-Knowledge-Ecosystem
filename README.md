@@ -2,9 +2,7 @@
 
 Tugas Besar IMK · Teknik Informatika, Universitas Bale Bandung.
 
-Platform web dengan 6 aplikasi independen yang memakai satu database SQLite dan satu sistem
-autentikasi. Seluruh aset (Tailwind CSS, font Inter) dilayani dari berkas sendiri, jadi aplikasi
-berjalan **tanpa CDN dan tanpa internet**.
+Platform web berbasis **Flask** dan **SQLite** yang mengintegrasikan 6 aplikasi (**Information System**, **E-Commerce**, **E-Learning**, **E-Tutorial**, **Portal**, dan **Forum**) dalam satu database dan satu sistem autentikasi terpadu. Seluruh aset (Tailwind CSS, font Inter) dilayani dari berkas sendiri, jadi aplikasi berjalan secara offline tanpa CDN dan tanpa internet.
 
 ## Daftar isi
 
@@ -174,8 +172,10 @@ Panduan uji manual: [Auth](docs/UJI_MANUAL_AUTH.md) ·
 [Forum](docs/UJI_MANUAL_FORUM.md) · [Integrasi](docs/UJI_MANUAL_INTEGRASI.md) ·
 [Tema](docs/UJI_MANUAL_TEMA.md) · [Offline](docs/UJI_MANUAL_OFFLINE.md) ·
 [Pencarian (FTS5, konten terkait)](docs/UJI_MANUAL_PENCARIAN.md) ·
-[Navigasi mobile](docs/UJI_MANUAL_NAV_MOBILE.md) ·
-[Header mobile](docs/UJI_MANUAL_HEADER_MOBILE.md) ·
+[Navigasi mobile](docs/UJI_MANUAL_NAV_MOBILE.md) ·
+
+[Header mobile](docs/UJI_MANUAL_HEADER_MOBILE.md) ·
+
 [PWA dan offline](docs/UJI_MANUAL_PWA.md)
 
 Untuk meninjau semua teks tampilan: `python scripts/inventaris_teks.py --cari "kata"` atau
