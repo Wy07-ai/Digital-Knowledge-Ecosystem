@@ -28,7 +28,7 @@ from ..editor.sanitizer import (
 )
 from ..search import related_for
 from ..messages import MSG_CHANGE_FAILED
-from ..module_settings import MSG_SAVE_FAILED, get_setting, msg_saved, set_setting
+from ..module_settings import MSG_SAVE_FAILED, get_setting, set_setting
 from ..utils import (MSG_CSRF, admin_required, csrf_valid, is_safe_next, log_activity, login_required, now_iso,
                      notify, slugify)
 from . import bp
@@ -319,38 +319,17 @@ def saved():
 # --------------------------------------------------------------------------
 # Pengaturan: ukuran font bacaan (UC-ET-05)
 # --------------------------------------------------------------------------
+def set_font_cookie(response, font):
+    """Pasang cookie ukuran huruf untuk Guest (Member memakai pengaturan akun)."""
+    response.set_cookie(FONT_COOKIE, font, max_age=FONT_COOKIE_MAX_AGE, samesite="Lax", httponly=True,
+                        secure=bool(current_app.config.get("SESSION_COOKIE_SECURE")))
+    return response
+
+
 @bp.route("/pengaturan", methods=["GET", "POST"])
 def settings():
-    if request.method == "POST":
-        if not csrf_valid():
-            flash(MSG_CSRF, "error")
-            return redirect(url_for("etutorial.settings"))
-        font = request.form.get("font_size", "").strip()
-        if font not in FONT_LABEL:
-            return render_template(
-                "etutorial/settings.html", page_title="Pengaturan E-Tutorial",
-                font=get_font_size(), choices=FONT_CHOICES,
-                error="Pilih salah satu ukuran huruf yang tersedia.",
-            ), 400
-        response = redirect(url_for("etutorial.settings"))
-        if g.user is not None:
-            try:
-                save_font_size(g.user["id"], font)
-            except sqlite3.Error:
-                get_db().rollback()
-                current_app.logger.exception("Gagal menyimpan font_size user_id=%s", g.user["id"])
-                flash(MSG_SAVE_FAILED, "error")
-                return response
-        else:
-            response.set_cookie(FONT_COOKIE, font, max_age=FONT_COOKIE_MAX_AGE, samesite="Lax", httponly=True,
-                                secure=bool(current_app.config.get("SESSION_COOKIE_SECURE")))
-        flash(msg_saved("E-Tutorial", f"Ukuran huruf bacaan: {FONT_LABEL[font].lower()}."), "success")
-        return response
-
-    return render_template(
-        "etutorial/settings.html", page_title="Pengaturan E-Tutorial",
-        font=get_font_size(), choices=FONT_CHOICES, error=None,
-    )
+    """Alamat lama: ukuran huruf tutorial kini ada di Pengaturan > Tampilan (308 menjaga metode POST)."""
+    return redirect(url_for("main.settings_section", section="tampilan", _anchor="ukuran-huruf-tutorial"), code=308)
 
 
 # --------------------------------------------------------------------------

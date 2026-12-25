@@ -30,7 +30,7 @@ from ..editor import media
 from ..editor.sanitizer import ContentTooLarge, FONT_CHOICES, SIZE_CHOICES, sanitize_html, to_text
 from ..messages import MSG_API_LOGIN_REQUIRED, MSG_DATA_INVALID, MSG_JSON_REQUIRED, MSG_REQUEST_REJECTED
 from ..search import related_for
-from ..module_settings import MSG_SAVE_FAILED, get_setting, msg_saved, set_setting
+from ..module_settings import get_setting, set_setting
 from ..messages import MSG_CHANGE_FAILED
 from ..utils import CSRF_SESSION_KEY, MSG_CSRF, csrf_valid, log_activity, login_required, notify, now_iso
 from . import bp
@@ -771,39 +771,46 @@ def my_threads():
 # --------------------------------------------------------------------------
 # Pengaturan: privasi profil + notifikasi balasan
 # --------------------------------------------------------------------------
-@bp.route("/pengaturan", methods=["GET", "POST"])
-@login_required
-def settings():
+def forum_settings_values(user_id):
+    """Nilai pengaturan Forum untuk Pengaturan terpadu: (privasi, notifikasi_aktif)."""
     db = get_db()
-    uid = g.user["id"]
-    if request.method == "POST":
-        if not _csrf_ok():
-            return redirect(url_for("forum.settings"))
-        privacy = (request.form.get("profile_privacy") or "").strip().lower()
-        notify_value = (request.form.get("notify_reply") or "").strip()
-        if privacy not in lg.PRIVACY_CHOICES or notify_value not in ("1", "0"):
-            flash("Pilihan tidak dikenali. Pilih salah satu opsi yang tersedia.", "error")
-            return redirect(url_for("forum.settings"))
-        try:
-            _save_setting(db, uid, lg.SETTING_PRIVACY, privacy)
-            _save_setting(db, uid, lg.SETTING_NOTIFY, notify_value)
-            log_activity(MODULE_KEY, "forum_settings",
-                         f"Privasi profil: {privacy}; notifikasi balasan: {'aktif' if notify_value == '1' else 'nonaktif'}",
-                         commit=False)
-            db.commit()
-        except sqlite3.Error:
-            db.rollback()
-            current_app.logger.exception("Gagal menyimpan pengaturan Forum user_id=%s", uid)
-            flash(MSG_SAVE_FAILED, "error")
-            return redirect(url_for("forum.settings"))
-        flash(msg_saved("Forum"), "success")
-        return redirect(url_for("forum.settings"))
+    return (lg.normalize_privacy(_get_setting(db, user_id, lg.SETTING_PRIVACY)),
+            lg.notify_enabled(_get_setting(db, user_id, lg.SETTING_NOTIFY)))
 
-    return render_template(
-        "forum/settings.html", page_title="Pengaturan Forum",
-        privacy=lg.normalize_privacy(_get_setting(db, uid, lg.SETTING_PRIVACY)),
-        notify_on=lg.notify_enabled(_get_setting(db, uid, lg.SETTING_NOTIFY)),
-        privacy_choices=[(key, *lg.PRIVACY_LABELS[key]) for key in lg.PRIVACY_CHOICES])
+
+def privacy_choices():
+    return [(key, *lg.PRIVACY_LABELS[key]) for key in lg.PRIVACY_CHOICES]
+
+
+def save_privacy(user_id, privacy):
+    """Simpan privasi profil Forum; mengembalikan False bila nilai tidak dikenal."""
+    privacy = (privacy or "").strip().lower()
+    if privacy not in lg.PRIVACY_CHOICES:
+        return False
+    db = get_db()
+    _save_setting(db, user_id, lg.SETTING_PRIVACY, privacy)
+    log_activity(MODULE_KEY, "forum_settings", f"Privasi profil: {privacy}", commit=False)
+    db.commit()
+    return True
+
+
+def save_notify(user_id, value):
+    """Simpan notifikasi balasan ("1" aktif, "0" nonaktif); False bila nilai tidak dikenal."""
+    value = (value or "").strip()
+    if value not in ("1", "0"):
+        return False
+    db = get_db()
+    _save_setting(db, user_id, lg.SETTING_NOTIFY, value)
+    log_activity(MODULE_KEY, "forum_settings",
+                 f"Notifikasi balasan: {'aktif' if value == '1' else 'nonaktif'}", commit=False)
+    db.commit()
+    return True
+
+
+@bp.route("/pengaturan", methods=["GET", "POST"])
+def settings():
+    """Alamat lama: Forum kini ada di Pengaturan > Notifikasi (balasan) dan Akun (privasi profil)."""
+    return redirect(url_for("main.settings_section", section="notifikasi"), code=308)
 
 
 # --------------------------------------------------------------------------

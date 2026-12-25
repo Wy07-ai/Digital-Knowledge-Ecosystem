@@ -146,7 +146,7 @@ class SecurityHeaderTests(SecurityTestCase):
         self.assert_headers(r)
 
     def test_redirect_juga_diberi_header(self):
-        r = self.client.get("/infosys/profil")
+        r = self.client.get("/pengaturan/akun")
         self.assertEqual(r.status_code, 302)
         self.assert_headers(r)
 
@@ -187,7 +187,7 @@ class SecurityHeaderTests(SecurityTestCase):
     def test_semua_modul_tanpa_skrip_inline_tanpa_nonce(self):
         """Setiap halaman modul (Guest dan Member): tak ada <script> inline yang akan diblokir CSP."""
         c, _ = self.login(self.app)
-        pages = ["/", "/infosys/", "/infosys/profil", "/infosys/keamanan", "/infosys/aktivitas", "/infosys/statistik",
+        pages = ["/", "/infosys/", "/pengaturan/akun", "/pengaturan/keamanan", "/infosys/aktivitas", "/infosys/statistik",
                  "/ecommerce/", "/ecommerce/keranjang", "/elearning/", "/elearning/kelas-saya", "/etutorial/",
                  "/portal/", "/forum/", "/forum/buat", "/dev/ui-test"]
         for client in (self.client, c):

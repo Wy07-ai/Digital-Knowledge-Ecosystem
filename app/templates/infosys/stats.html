@@ -18,7 +18,7 @@
       {{ stat_card('Balasan', stats.posts, 'Balasan yang Anda tulis di forum.' if stats.posts else 'Belum membalas topik.', 'forum', url_for('forum.index')) }}
       {{ stat_card('Kuis lulus', stats.quizzes_passed, 'Kuis kelas yang sudah Anda lulusi.' if stats.quizzes_passed else 'Belum lulus kuis.', 'elearning', url_for('elearning.my_courses')) }}
       {{ stat_card('Artikel Portal', stats.articles, 'Artikel tersedia untuk dibaca.' if stats.articles else 'Belum ada artikel.', 'portal', url_for('portal.index')) }}
-      {{ stat_card('Kategori favorit', stats.fav_categories, 'Kategori Portal yang Anda dahulukan.' if stats.fav_categories else 'Belum memilih kategori favorit.', 'portal', url_for('portal.settings')) }}
+      {{ stat_card('Kategori favorit', stats.fav_categories, 'Kategori Portal yang Anda dahulukan.' if stats.fav_categories else 'Belum memilih kategori favorit.', 'portal', url_for('main.settings_section', section='konten')) }}
       {{ stat_card('Aktivitas tercatat', stats.activities, (stats.logins ~ ' kali masuk.') if stats.logins else 'Belum ada riwayat masuk.', 'infosys', url_for('infosys.activity')) }}
     </div>
 

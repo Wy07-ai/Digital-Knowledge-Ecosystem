@@ -1,0 +1,48 @@
+{% from "infosys/_panel_macros.html" import avatar, panel_field with context %}
+{% from "_components/_icons.html" import icon %}
+<p class="text-sm text-muted">Email <strong>{{ current_user['email'] }}</strong> tidak bisa diubah.</p>
+
+<section class="mt-4 rounded-xl border border-line bg-surface p-5 shadow-sm" aria-labelledby="h-profil">
+  <h3 id="h-profil" class="text-lg font-semibold">Data profil</h3>
+  <form method="post" action="{{ url_for('main.settings_section', section='akun') }}" novalidate data-panel-form="profile" data-focus="{{ focus if pf_errors else '' }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="form" value="profil">
+    <div class="mt-4 flex items-center gap-4" data-avatar-preview>
+      {{ avatar(values.name or current_user['full_name'], values.avatar_url if not pf_errors.get('avatar_url') else '', 'h-20 w-20', 'text-2xl') }}
+      <p class="text-sm text-muted">Pratinjau foto. Tempel tautan gambar di bawah. Bila kosong, inisial nama yang tampil.</p>
+    </div>
+    {{ panel_field('name', 'Nama lengkap', values.name, pf_errors.get('name'), 'text', 'name') }}
+    {{ panel_field('bio', 'Bio', values.bio, pf_errors.get('bio'), rows=4, counter=300, required=False, hint='Ceritakan singkat tentang diri Anda.') }}
+    {{ panel_field('avatar_url', 'Tautan foto profil', values.avatar_url, pf_errors.get('avatar_url'), 'url', 'off', required=False, hint='Alamat gambar berawalan https://. Maksimal 500 karakter.') }}
+    <div class="mt-6 flex flex-wrap gap-3">
+      <button type="submit" class="btn btn-primary" data-submit>Simpan profil</button>
+      <a href="{{ url_for('main.settings_section', section='akun') }}" class="btn btn-secondary">Batalkan perubahan</a>
+    </div>
+  </form>
+</section>
+
+<section id="privasi-forum" class="mt-6 rounded-xl border border-line bg-surface p-5 shadow-sm" aria-labelledby="h-privasi">
+  <h3 id="h-privasi" class="text-lg font-semibold">Privasi profil Forum</h3>
+  <form method="post" action="{{ url_for('main.settings_section', section='akun') }}" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="form" value="privasi">
+    <fieldset aria-describedby="{{ 'privasi-error' if privacy_error else 'help-privacy' }}">
+      <legend class="sr-only">Siapa yang bisa melihat profil Forum Anda</legend>
+      <p id="help-privacy" class="mt-1 text-sm text-muted">Nama Anda tetap tampil pada topik dan balasan. Pengaturan ini hanya untuk halaman profil: bio, tanggal bergabung, dan ringkasan aktivitas.</p>
+      <div class="fm-choices mt-3">
+        {% for key, label, note in privacy_choices %}
+          <label class="fm-choice">
+            <input type="radio" name="profile_privacy" value="{{ key }}" {% if privacy == key %}checked{% endif %}>
+            <span class="fm-choice-face">
+              <span class="fm-tick" aria-hidden="true">{{ icon('check', 'h-4 w-4') }}</span>
+              <span class="fm-choice-name">{{ label }}</span>
+              <span class="fm-choice-note">{{ note }}</span>
+            </span>
+          </label>
+        {% endfor %}
+      </div>
+      {% if privacy_error %}<p id="privasi-error" class="mt-2 text-sm font-medium text-red-700 dark:text-red-300">{{ privacy_error }}</p>{% endif %}
+    </fieldset>
+    <button type="submit" class="btn btn-primary mt-5">Simpan privasi</button>
+  </form>
+</section>

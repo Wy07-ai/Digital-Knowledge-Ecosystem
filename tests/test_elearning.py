@@ -77,7 +77,7 @@ class ElearningTests(unittest.TestCase):
 
     def csrf(self, client=None):
         """Token CSRF sesi (Member harus sudah login); diambil dari formulir Pengaturan."""
-        html = (client or self.client).get("/elearning/pengaturan").get_data(as_text=True)
+        html = (client or self.client).get("/pengaturan/belajar").get_data(as_text=True)
         return re.search(r'name="csrf_token" value="([^"]+)"', html).group(1)
 
     def enroll_direct(self, course_id, user_id=1, source="free"):
@@ -389,13 +389,13 @@ class ElearningTests(unittest.TestCase):
     # ---- UC-EL-07: pengaturan ----
     def test_settings_default_save_and_apply_to_learning_room(self):
         self.login()
-        html = self.client.get("/elearning/pengaturan").get_data(as_text=True)
+        html = self.client.get("/pengaturan/belajar").get_data(as_text=True)
         self.assertRegex(html, r'value="1"\s+class="peer sr-only" checked')
         self.assertIn('value="30"', html)
 
-        response = self.client.post("/elearning/pengaturan", data={
+        response = self.client.post("/pengaturan/belajar", data={
             "csrf_token": self.csrf(), "playback_speed": "1.5", "daily_goal_min": "45"})
-        self.assertEqual(urlsplit(response.location).path, "/elearning/pengaturan")
+        self.assertEqual(urlsplit(response.location).path, "/pengaturan/belajar")
         self.assertEqual(
             sorted(self.sql("SELECT setting_key, setting_value FROM module_settings WHERE module_key = 'elearning'")),
             [("daily_goal_min", "45"), ("playback_speed", "1.5")])
@@ -404,7 +404,7 @@ class ElearningTests(unittest.TestCase):
         room = self.client.get("/elearning/kelas/1/materi/2").get_data(as_text=True)
         self.assertIn('data-speed="1.5"', room)
         # simpan ulang memperbarui, bukan menggandakan baris
-        self.client.post("/elearning/pengaturan", data={
+        self.client.post("/pengaturan/belajar", data={
             "csrf_token": self.csrf(), "playback_speed": "2", "daily_goal_min": "60"})
         self.assertEqual(self.sql("SELECT COUNT(*) FROM module_settings WHERE module_key = 'elearning'")[0][0], 2)
 
@@ -416,16 +416,16 @@ class ElearningTests(unittest.TestCase):
                                       ("1", "9999", "antara 5 dan 480"),
                                       ("1", "abc", "angka bulat"),
                                       ("1", "", "angka bulat")):
-            response = self.client.post("/elearning/pengaturan", data={
+            response = self.client.post("/pengaturan/belajar", data={
                 "csrf_token": token, "playback_speed": speed, "daily_goal_min": goal})
             self.assertEqual(response.status_code, 400, (speed, goal))
             self.assertIn(expected, response.get_data(as_text=True))
         self.assertEqual(self.sql("SELECT COUNT(*) FROM module_settings")[0][0], 0)
 
     def test_settings_require_login_and_csrf(self):
-        self.assertEqual(urlsplit(self.client.get("/elearning/pengaturan").location).path, "/infosys/login")
+        self.assertEqual(urlsplit(self.client.get("/pengaturan/belajar").location).path, "/infosys/login")
         self.login()
-        self.client.post("/elearning/pengaturan", data={"csrf_token": "salah", "playback_speed": "2", "daily_goal_min": "20"})
+        self.client.post("/pengaturan/belajar", data={"csrf_token": "salah", "playback_speed": "2", "daily_goal_min": "20"})
         self.assertEqual(self.sql("SELECT COUNT(*) FROM module_settings")[0][0], 0)
 
     def test_daily_goal_counts_minutes_of_lessons_completed_today(self):

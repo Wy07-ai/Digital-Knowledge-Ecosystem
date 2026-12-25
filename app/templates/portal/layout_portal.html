@@ -8,9 +8,8 @@
     <a href="{{ url_for('portal.index') }}"
        class="pt-nav-link {% if ep in ('portal.index', 'portal.article') %}is-active{% endif %}"
        {% if ep in ('portal.index', 'portal.article') %}aria-current="page"{% endif %}>Artikel</a>
-    <a href="{{ url_for('portal.settings') }}"
-       class="pt-nav-link {% if ep == 'portal.settings' %}is-active{% endif %}"
-       {% if ep == 'portal.settings' %}aria-current="page"{% endif %}>Pengaturan</a>
+    {# Pengaturan Portal ada di halaman Pengaturan > Konten. #}
+    <a href="{{ url_for('main.settings_section', section='konten') }}" class="pt-nav-link" data-settings-link="konten">Pengaturan</a>
     {% if current_user %}
       <a href="{{ url_for('portal.creator_articles') }}"
          class="pt-nav-link {% if ep in ('portal.creator_articles', 'portal.creator_new_article', 'portal.creator_edit_article') %}is-active{% endif %}">Kelola Artikel</a>

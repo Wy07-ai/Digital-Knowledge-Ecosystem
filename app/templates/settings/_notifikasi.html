@@ -1,0 +1,30 @@
+{% from "_components/_icons.html" import icon %}
+<form method="post" action="{{ url_for('main.settings_section', section='notifikasi') }}" novalidate class="rounded-xl border border-line bg-surface p-5 shadow-sm sm:p-6">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <fieldset aria-describedby="help-notify">
+    <legend class="text-sm font-semibold">Notifikasi balasan Forum</legend>
+    <p id="help-notify" class="mt-1 text-sm text-muted">Bila aktif, lonceng di bilah atas memberi tahu Anda saat anggota lain membalas topik Anda. Balasan Anda sendiri tidak dihitung.</p>
+    <div class="fm-choices mt-3">
+      <label class="fm-choice">
+        <input type="radio" name="notify_reply" value="1" {% if notify_on %}checked{% endif %}>
+        <span class="fm-choice-face">
+          <span class="fm-tick" aria-hidden="true">{{ icon('check', 'h-4 w-4') }}</span>
+          <span class="fm-choice-name">Aktif</span>
+          <span class="fm-choice-note">Beri tahu saya saat ada balasan baru.</span>
+        </span>
+      </label>
+      <label class="fm-choice">
+        <input type="radio" name="notify_reply" value="0" {% if not notify_on %}checked{% endif %}>
+        <span class="fm-choice-face">
+          <span class="fm-tick" aria-hidden="true">{{ icon('check', 'h-4 w-4') }}</span>
+          <span class="fm-choice-name">Nonaktif</span>
+          <span class="fm-choice-note">Jangan kirim notifikasi balasan.</span>
+        </span>
+      </label>
+    </div>
+  </fieldset>
+  <div class="mt-6 flex flex-wrap gap-3">
+    <button type="submit" class="btn btn-primary">Simpan pengaturan</button>
+    <a href="{{ url_for('forum.index') }}" class="btn btn-secondary">Kembali ke diskusi</a>
+  </div>
+</form>

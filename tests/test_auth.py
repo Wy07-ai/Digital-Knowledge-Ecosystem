@@ -155,7 +155,7 @@ class LoginTests(AuthTestCase):
         self.assertIn('value="demo@dke.test"', html)        # email tetap terisi
         self.assertNotIn("salah-banget", html)
         self.assertEqual(self.q("SELECT COUNT(*) c FROM activity_logs WHERE action='login'")[0]["c"], 0)
-        self.assertEqual(self.client.get("/infosys/profil").status_code, 302)   # masih Guest
+        self.assertEqual(self.client.get("/pengaturan/akun").status_code, 302)   # masih Guest
 
     def test_unknown_email_gets_same_message(self):
         r = self.post_login("tidakada@mail.test", "apasaja123")
@@ -197,24 +197,24 @@ class LoginTests(AuthTestCase):
 
 class ProtectedPageTests(AuthTestCase):
     def test_guest_is_redirected_to_login_with_next_then_returned(self):
-        r = self.client.get("/infosys/profil")
+        r = self.client.get("/pengaturan/akun")
         self.assertEqual(r.status_code, 302)
         loc = urlsplit(r.headers["Location"])
         self.assertEqual(loc.path, "/infosys/login")
-        self.assertEqual(parse_qs(loc.query)["next"], ["/infosys/profil"])
+        self.assertEqual(parse_qs(loc.query)["next"], ["/pengaturan/akun"])
         page = self.client.get(r.headers["Location"])
-        self.assertIn('name="next" value="/infosys/profil"', page.get_data(as_text=True))
+        self.assertIn('name="next" value="/pengaturan/akun"', page.get_data(as_text=True))
         self.assertIn("Masuk dulu untuk membuka halaman ini", page.get_data(as_text=True))   # toast peringatan
-        r = self.post_login("demo@dke.test", "Demo12345", next_url="/infosys/profil")
-        self.assertEqual(r.headers["Location"], "/infosys/profil")
-        self.assertEqual(self.client.get("/infosys/profil").status_code, 200)
+        r = self.post_login("demo@dke.test", "Demo12345", next_url="/pengaturan/akun")
+        self.assertEqual(r.headers["Location"], "/pengaturan/akun")
+        self.assertEqual(self.client.get("/pengaturan/akun").status_code, 200)
 
     def test_query_string_survives_round_trip(self):
-        r = self.client.get("/infosys/profil?tab=log&page=2")
+        r = self.client.get("/pengaturan/akun?tab=log&page=2")
         nxt = parse_qs(urlsplit(r.headers["Location"]).query)["next"]
-        self.assertEqual(nxt, ["/infosys/profil?tab=log&page=2"])
+        self.assertEqual(nxt, ["/pengaturan/akun?tab=log&page=2"])
         r = self.post_login("demo@dke.test", "Demo12345", next_url=nxt[0])
-        self.assertEqual(r.headers["Location"], "/infosys/profil?tab=log&page=2")
+        self.assertEqual(r.headers["Location"], "/pengaturan/akun?tab=log&page=2")
 
     def test_open_redirect_is_blocked_on_get_and_post(self):
         evil = ["https://evil.example/x", "//evil.example", "/\\evil.example", "///evil.example",
@@ -230,7 +230,7 @@ class ProtectedPageTests(AuthTestCase):
                 self.assertEqual(r.headers["Location"], "/")     # jatuh ke Beranda, bukan situs lain
 
     def test_safe_local_paths_are_allowed(self):
-        for target in ("/forum/", "/ecommerce/?q=buku", "/infosys/profil"):
+        for target in ("/forum/", "/ecommerce/?q=buku", "/pengaturan/akun"):
             with self.subTest(next=target):
                 c = self.app.test_client()
                 r = self.post_login("demo@dke.test", "Demo12345", next_url=target, client=c)
@@ -247,20 +247,20 @@ class LogoutTests(AuthTestCase):
         self.assertEqual(len(self.q("SELECT * FROM activity_logs WHERE action='logout'")), 1)
         with c.session_transaction() as s:
             self.assertNotIn("user_id", s)
-        self.assertEqual(c.get("/infosys/profil").status_code, 302)     # kembali menjadi Guest
+        self.assertEqual(c.get("/pengaturan/akun").status_code, 302)     # kembali menjadi Guest
         self.assertIn("Anda sudah keluar", c.get("/").get_data(as_text=True))
 
     def test_get_logout_does_nothing(self):
         c = self.logged_in_client()
         r = c.get("/infosys/logout")
         self.assertEqual(r.status_code, 302)
-        self.assertEqual(c.get("/infosys/profil").status_code, 200)
+        self.assertEqual(c.get("/pengaturan/akun").status_code, 200)
         self.assertEqual(len(self.q("SELECT * FROM activity_logs WHERE action='logout'")), 0)
 
     def test_post_without_csrf_does_nothing(self):
         c = self.logged_in_client()
         c.post("/infosys/logout")
-        self.assertEqual(c.get("/infosys/profil").status_code, 200)
+        self.assertEqual(c.get("/pengaturan/akun").status_code, 200)
 
     def test_topbar_has_post_logout_form_for_member_and_login_link_for_guest(self):
         c = self.logged_in_client()

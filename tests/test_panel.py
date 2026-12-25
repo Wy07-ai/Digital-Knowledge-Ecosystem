@@ -58,15 +58,15 @@ class PanelTestCase(unittest.TestCase):
         self.assertEqual(r.status_code, status, path)
         return r.get_data(as_text=True)
 
-    def token(self, path="/infosys/profil"):
+    def token(self, path="/pengaturan/akun"):
         return re.search(r'name="csrf_token" value="([^"]+)"', self.html(path)).group(1)
 
     def post_profile(self, **data):
         data.setdefault("csrf_token", self.token())
-        return self.client.post("/infosys/profil", data=data)
+        return self.client.post("/pengaturan/akun", data=data)
 
     def post_password(self, current, new, confirm, **extra):
-        return self.client.post("/infosys/profil/sandi", data={
+        return self.client.post("/pengaturan/keamanan", data={
             "csrf_token": extra.get("csrf_token") or self.token(), "current_password": current,
             "new_password": new, "confirm_password": confirm})
 
@@ -84,14 +84,14 @@ class PanelTestCase(unittest.TestCase):
 
 class AksesTest(PanelTestCase):
     def test_semua_tab_butuh_login(self):
-        for path in ("/infosys/profil", "/infosys/log", "/infosys/statistik", "/infosys/keamanan"):
+        for path in ("/pengaturan/akun", "/infosys/log", "/infosys/statistik", "/pengaturan/keamanan"):
             r = self.client.get(path)
             self.assertEqual(r.status_code, 302, path)
             self.assertIn("/infosys/login?next=", r.headers["Location"])
 
     def test_post_tanpa_login_dialihkan(self):
-        self.assertEqual(self.client.post("/infosys/profil", data={"name": "x"}).status_code, 302)
-        self.assertEqual(self.client.post("/infosys/profil/sandi", data={}).status_code, 302)
+        self.assertEqual(self.client.post("/pengaturan/akun", data={"name": "x"}).status_code, 302)
+        self.assertEqual(self.client.post("/pengaturan/keamanan", data={}).status_code, 302)
 
     def test_guest_di_halaman_utama_melihat_ajakan_masuk(self):
         html = self.html("/infosys/")
@@ -99,9 +99,10 @@ class AksesTest(PanelTestCase):
         self.assertNotIn("cp-tabs", html)
 
     def test_sidebar_lima_tab_dan_tab_aktif(self):
+        """Profil dan Keamanan pindah ke Pengaturan terpadu, jadi sidebar memuat satu tab Pengaturan (menuju Akun)."""
         self.login()
         html = self.html("/infosys/log")
-        for label in ("Ringkasan", "Profil", "Log Aktivitas", "Statistik Semua Aplikasi", "Pengaturan Keamanan"):
+        for label in ("Ringkasan", "Log Aktivitas", "Statistik Semua Aplikasi", "Pengaturan", "Konten Saya"):
             self.assertIn(label, html)
         self.assertEqual(len(re.findall(r'class="cp-tab[ "]', html)), 5)
         sidebar = re.search(r'<nav class="cp-tabs".*?</nav>', html, re.S).group(0)
@@ -139,7 +140,7 @@ class ProfilTest(PanelTestCase):
 
     def test_form_terisi_dari_database(self):
         self.sql("UPDATE users SET bio = 'Halo dunia', avatar_url = 'https://img.test/a.png' WHERE id = 1")
-        html = self.html("/infosys/profil")
+        html = self.html("/pengaturan/akun")
         self.assertIn('value="Rina Putri"', html)
         self.assertIn("Halo dunia", html)
         self.assertIn('src="https://img.test/a.png"', html)
@@ -200,12 +201,12 @@ class ProfilTest(PanelTestCase):
 
     def test_xss_di_nama_dan_bio_di_escape(self):
         self.post_profile(name="<script>alert(1)</script>", bio="<img src=x onerror=alert(1)>", avatar_url="")
-        html = self.html("/infosys/profil")
+        html = self.html("/pengaturan/akun")
         self.assertNotIn("<script>alert(1)</script>", html)
         self.assertNotIn("<img src=x onerror", html)
 
     def test_csrf_salah_ditolak(self):
-        r = self.client.post("/infosys/profil", data={"csrf_token": "salah", "name": "Hacker", "bio": "", "avatar_url": ""})
+        r = self.client.post("/pengaturan/akun", data={"csrf_token": "salah", "name": "Hacker", "bio": "", "avatar_url": ""})
         self.assertEqual(r.status_code, 302)
         self.assertEqual(self.sql("SELECT full_name FROM users WHERE id = 1")[0]["full_name"], "Rina Putri")
 
@@ -231,7 +232,7 @@ class KataSandiTest(PanelTestCase):
         self.assertIn("Kata sandi berhasil diubah.", self.flashes(self.client.get(r.headers["Location"])))
         self.assertEqual(len(self.sql("SELECT 1 FROM activity_logs WHERE user_id = 1 AND action = 'change_password'")), 1)
         self.assertEqual(len(self.sql("SELECT 1 FROM notifications WHERE user_id = 1 AND message LIKE 'Kata sandi diubah%'")), 1)
-        self.assertEqual(self.client.get("/infosys/profil").status_code, 200)    # tetap masuk
+        self.assertEqual(self.client.get("/pengaturan/akun").status_code, 200)    # tetap masuk
 
     def test_kata_sandi_lama_salah(self):
         r = self.post_password("SalahSalah1", "SandiBaru99", "SandiBaru99")
@@ -431,14 +432,14 @@ class KeamananTest(PanelTestCase):
         self.login()
 
     def test_empty_state_tanpa_riwayat(self):
-        html = self.html("/infosys/keamanan")
+        html = self.html("/pengaturan/keamanan")
         self.assertIn("Belum ada riwayat masuk", html)
 
     def test_hanya_login_milik_sendiri(self):
         self.add_logs(1, 3, "infosys", "login", "10.0.0.1")
         self.add_logs(2, 4, "infosys", "login", "10.9.9.9")
         self.add_logs(1, 2, "forum", "reply", "10.7.7.7")        # bukan login
-        html = self.html("/infosys/keamanan")
+        html = self.html("/pengaturan/keamanan")
         self.assertIn("dari 3 riwayat masuk", html)
         self.assertIn("10.0.0.1", html)
         self.assertNotIn("10.9.9.9", html)
@@ -446,22 +447,22 @@ class KeamananTest(PanelTestCase):
 
     def test_paginasi_riwayat_login(self):
         self.add_logs(1, 13, "infosys", "login")
-        self.assertIn("dari 13 riwayat masuk", self.html("/infosys/keamanan"))
-        p2 = self.html("/infosys/keamanan?halaman=2")
+        self.assertIn("dari 13 riwayat masuk", self.html("/pengaturan/keamanan"))
+        p2 = self.html("/pengaturan/keamanan?halaman=2")
         self.assertIn("Menampilkan 11&ndash;13 dari 13 riwayat masuk", p2)
         self.assertNotIn("Terbaru", p2)
 
     def test_peringatan_bila_banyak_ip(self):
         self.add_logs(1, 1, "infosys", "login", "10.0.0.1")
-        self.assertNotIn('data-note="ip"', self.html("/infosys/keamanan"))
+        self.assertNotIn('data-note="ip"', self.html("/pengaturan/keamanan"))
         self.add_logs(1, 1, "infosys", "login", "10.0.0.2")
-        self.assertIn('data-note="ip"', self.html("/infosys/keamanan"))
+        self.assertIn('data-note="ip"', self.html("/pengaturan/keamanan"))
 
     def test_login_nyata_tercatat_dan_tampil(self):
         guest = self.app.test_client()
         token = re.search(r'name="csrf_token" value="([^"]+)"', guest.get("/infosys/login").get_data(as_text=True)).group(1)
         guest.post("/infosys/login", data={"email": "rina@dke.test", "password": "Rina12345", "csrf_token": token})
-        html = guest.get("/infosys/keamanan").get_data(as_text=True)
+        html = guest.get("/pengaturan/keamanan").get_data(as_text=True)
         self.assertIn("dari 1 riwayat masuk", html)
         self.assertIn("Terbaru", html)
 
@@ -469,10 +470,17 @@ class KeamananTest(PanelTestCase):
 class NavigasiTest(PanelTestCase):
     def test_breadcrumb_dua_jenjang_di_semua_tab(self):
         self.login()
-        for path in ("/infosys/profil", "/infosys/log", "/infosys/statistik", "/infosys/keamanan"):
+        for path in ("/infosys/log", "/infosys/statistik"):
             html = self.html(path)
             self.assertEqual(re.search(r'<a href="([^"]+)"[^>]*data-back-link', html).group(1), "/infosys/", path)
             self.assertEqual(len(re.findall(r'class="bc-item', html)), 2, path)
+
+    def test_breadcrumb_pengaturan_tiga_jenjang(self):
+        self.login()
+        for path in ("/pengaturan/akun", "/pengaturan/keamanan"):
+            html = self.html(path)
+            self.assertEqual(re.search(r'<a href="([^"]+)"[^>]*data-back-link', html).group(1), "/pengaturan", path)
+            self.assertEqual(len(re.findall(r'class="bc-item', html)), 3, path)
 
 
 if __name__ == "__main__":

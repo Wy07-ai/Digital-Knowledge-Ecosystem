@@ -9,7 +9,7 @@ from ..db import get_db
 from ..editor import media
 from ..editor.access import editor_required
 from ..editor.media import UploadError
-from ..module_settings import MSG_SAVE_FAILED, get_setting, msg_saved, set_setting
+from ..module_settings import MSG_SAVE_FAILED, get_setting, set_setting
 from ..messages import (
     MSG_ADDED_TO_CART,
     MSG_CART_COURSE_OWNED,
@@ -599,49 +599,22 @@ def checkout():
     )
 
 
-@bp.route("/pengaturan", methods=["GET", "POST"])
-@login_required
-def settings():
-    values = _ecommerce_settings(g.user["id"])
+def read_settings_form(form):
+    """Baca dan validasi form Belanja. Mengembalikan (nilai, galat). Dipakai Pengaturan terpadu."""
     errors = {}
-    if request.method == "POST":
-        if not csrf_valid():
-            flash(MSG_CSRF, "error")
-            return redirect(url_for("ecommerce.settings"))
-        address = request.form.get("address", "").strip()
-        payment_method = request.form.get("payment_method", "").strip()
-        if len(address) > MAX_ADDRESS_LENGTH:
-            errors["address"] = f"Alamat maksimal {MAX_ADDRESS_LENGTH} karakter."
-        if payment_method not in dict(PAYMENT_METHODS):
-            errors["payment_method"] = "Pilih metode pembayaran favorit."
-        if errors:
-            return render_template(
-                "ecommerce/settings.html",
-                page_title="Pengaturan E-Commerce",
-                values={"address": address, "payment_method": payment_method},
-                payment_methods=PAYMENT_METHODS,
-                errors=errors,
-            ), 400
-        try:
-            _save_ecommerce_settings(g.user["id"], address, payment_method)
-        except sqlite3.Error:
-            get_db().rollback()
-            current_app.logger.exception(
-                "Gagal menyimpan pengaturan E-Commerce untuk user_id=%s",
-                g.user["id"],
-            )
-            flash(MSG_SAVE_FAILED, "error")
-            return redirect(url_for("ecommerce.settings"))
-        flash(msg_saved("E-Commerce"), "success")
-        return redirect(url_for("ecommerce.settings"))
+    address = form.get("address", "").strip()
+    payment_method = form.get("payment_method", "").strip()
+    if len(address) > MAX_ADDRESS_LENGTH:
+        errors["address"] = f"Alamat maksimal {MAX_ADDRESS_LENGTH} karakter."
+    if payment_method not in dict(PAYMENT_METHODS):
+        errors["payment_method"] = "Pilih metode pembayaran favorit."
+    return {"address": address, "payment_method": payment_method}, errors
 
-    return render_template(
-        "ecommerce/settings.html",
-        page_title="Pengaturan E-Commerce",
-        values=values,
-        payment_methods=PAYMENT_METHODS,
-        errors=errors,
-    )
+
+@bp.route("/pengaturan", methods=["GET", "POST"])
+def settings():
+    """Alamat lama: pengaturan E-Commerce kini ada di Pengaturan > Belanja (308 menjaga metode POST)."""
+    return redirect(url_for("main.settings_section", section="belanja"), code=308)
 
 
 @bp.route("/pesanan")

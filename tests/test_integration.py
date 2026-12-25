@@ -120,7 +120,7 @@ class NotificationTest(IntegrationCase):
         rows = (
             (1, "forum", "Balasan baru: Ada jawaban", "/forum/thread/1", 0, "2026-11-14T03:00:00+00:00"),
             (1, "ecommerce", "Pesanan berhasil dibuat", None, 0, "2026-11-13T03:00:00+00:00"),
-            (1, "infosys", "Kata sandi diubah", "/infosys/keamanan", 1, "2026-11-12T03:00:00+00:00"),
+            (1, "infosys", "Kata sandi diubah", "/pengaturan/keamanan", 1, "2026-11-12T03:00:00+00:00"),
             (2, "forum", "Milik Budi", "/forum/", 0, "2026-11-14T04:00:00+00:00"),
         )
         for r in rows:
@@ -273,15 +273,15 @@ class SettingsUniformityTest(IntegrationCase):
         self.login(1)
 
     CASES = (
-        ("ecommerce", "/ecommerce/pengaturan", {"address": "Jl. Mawar 1", "payment_method": "transfer"},
+        ("ecommerce", "/pengaturan/belanja", {"address": "Jl. Mawar 1", "payment_method": "transfer"},
          "ecommerce_settings", {"shipping_address": "Jl. Mawar 1"}),
-        ("elearning", "/elearning/pengaturan", {"playback_speed": "1.5", "daily_goal_min": "45"},
+        ("elearning", "/pengaturan/belajar", {"playback_speed": "1.5", "daily_goal_min": "45"},
          "elearning_settings", {"playback_speed": "1.5", "daily_goal_min": "45"}),
-        ("etutorial", "/etutorial/pengaturan", {"font_size": "lg"},
+        ("etutorial", "/pengaturan/tampilan", {"font_size": "lg"},
          "etutorial_settings", {"font_size": "lg"}),
-        ("portal", "/portal/pengaturan", {"categories": "teknologi"},
+        ("portal", "/pengaturan/konten", {"categories": "teknologi"},
          "portal_preferences", {"preferred_categories": "teknologi"}),
-        ("forum", "/forum/pengaturan", {"profile_privacy": "members", "notify_reply": "0"},
+        ("forum", "/pengaturan/notifikasi", {"profile_privacy": "members", "notify_reply": "0"},
          "forum_settings", {"profile_privacy": "members", "notify_reply": "0"}),
     )
 
@@ -311,9 +311,9 @@ class SettingsUniformityTest(IntegrationCase):
             self.assertIn(action, ACTION_LABELS)
 
     def test_pengaturan_milik_pengguna_lain_tidak_terbaca(self):
-        self.post_form("/etutorial/pengaturan", {"font_size": "lg"})
+        self.post_form("/pengaturan/tampilan", {"font_size": "lg"})
         self.login(2)
-        self.assertIn('value="md"', self.html("/etutorial/pengaturan"))   # Budi tetap bawaan
+        self.assertIn('value="md"', self.html("/pengaturan/tampilan"))   # Budi tetap bawaan
 
 
 # --------------------------------------------------------------------------
@@ -337,7 +337,7 @@ class NavigationCoverageTest(IntegrationCase):
         self.sql("INSERT INTO categories (id, module_key, name, slug) VALUES (1,'ecommerce','Umum','umum')")
         self.sql("INSERT INTO products (id, category_id, name, slug, price) VALUES (1,1,'Paket Python','paket-python',100000)")
         self.login(1)
-        for path in ("/ecommerce/keranjang", "/ecommerce/pengaturan", "/ecommerce/pesanan", "/ecommerce/produk/paket-python"):
+        for path in ("/ecommerce/keranjang", "/pengaturan/belanja", "/ecommerce/pesanan", "/ecommerce/produk/paket-python"):
             html = self.html(path)
             self.assertIn('aria-label="Jejak halaman"', html, path)
         self.assertIn("Paket Python", self.html("/ecommerce/produk/paket-python").split('aria-label="Jejak halaman"')[1][:900])

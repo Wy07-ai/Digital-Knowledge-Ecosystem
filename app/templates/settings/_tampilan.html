@@ -1,0 +1,50 @@
+{% from "_components/_icons.html" import icon %}
+{% from "_components/settings_panel.html" import body as settings_body, reset_button with context %}
+<div class="settings-page-card">
+  {% call settings_body('sp', current_user is not none, settings.landing_mode) %}
+    {# Ukuran huruf tutorial tepat di bawah Ukuran teks: dua pengaturan yang mirip, jadi bedanya dijelaskan di sini. #}
+    <div class="settings-group" id="ukuran-huruf-tutorial" data-et-font-card>
+      <p class="settings-label" id="et-font-label">Ukuran huruf tutorial</p>
+      <p class="settings-hint" id="et-font-diff" data-font-diff>
+        Beda dengan Ukuran teks di atas: Ukuran teks mengubah seluruh DKE, sedangkan ukuran huruf tutorial hanya mengubah isi langkah dan blok kode di E-Tutorial. Keduanya berlaku bersamaan.
+      </p>
+      {% if not current_user %}
+        <p class="settings-hint" role="status">Anda belum masuk, jadi pilihan ini hanya tersimpan di peramban ini. <a href="{{ login_url() }}" class="font-semibold underline underline-offset-2">Masuk</a> agar ikut ke perangkat lain.</p>
+      {% endif %}
+      <form method="post" action="{{ url_for('main.settings_section', section='tampilan') }}" novalidate data-et-font-form>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <fieldset aria-describedby="{{ 'font-error' if font_error else 'et-font-diff' }}">
+          <legend class="sr-only">Ukuran huruf tutorial</legend>
+          <div class="et-choices mt-3" role="radiogroup" aria-labelledby="et-font-label">
+            {% for key, label in font_choices %}
+              <label class="et-choice">
+                <input type="radio" name="font_size" value="{{ key }}" {% if font == key %}checked{% endif %}>
+                <span class="et-choice-face">
+                  <span class="et-choice-sample et-sample-{{ key }}" aria-hidden="true">Aa</span>
+                  <span class="et-choice-name">{{ label }}</span>
+                  <span class="et-choice-note">{{ {'sm': '14 px', 'md': '16 px', 'lg': '20 px'}[key] }}</span>
+                </span>
+              </label>
+            {% endfor %}
+          </div>
+          {% if font_error %}<p id="font-error" class="mt-2 text-sm font-medium text-red-700 dark:text-red-300">{{ font_error }}</p>{% endif %}
+        </fieldset>
+        <p class="mb-2 mt-4 text-sm font-semibold">Pratinjau</p>
+        <div class="et-reader et-preview rounded-xl border border-line bg-page p-4" data-et-preview data-font="{{ font }}">
+          <p class="et-step-label font-semibold et-text">Langkah 2</p>
+          <h4 class="et-step-title mt-1 font-bold leading-snug">Pasang Flask</h4>
+          <div class="et-body mt-2">
+            <p>Pasang Flask dengan pip, lalu pastikan terpasang dengan menampilkan informasi paketnya.</p>
+          </div>
+          <figure class="et-code mt-4">
+            <figcaption class="et-code-head"><span class="et-code-lang">bash</span></figcaption>
+            <pre tabindex="0" role="region" aria-label="Contoh kode pratinjau"><code>pip install Flask
+pip show flask</code></pre>
+          </figure>
+        </div>
+        <button type="submit" class="btn btn-primary mt-4">Simpan ukuran huruf tutorial</button>
+      </form>
+    </div>
+  {% endcall %}
+  <div class="settings-page-foot">{{ reset_button() }}</div>
+</div>

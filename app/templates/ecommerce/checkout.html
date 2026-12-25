@@ -20,7 +20,7 @@
         {% if errors.get('address') %}
           <p id="checkout-address-error" class="mt-1 text-sm font-medium text-red-700 dark:text-red-300">{{ errors.address }}</p>
         {% else %}
-          <p id="checkout-address-help" class="mt-1 text-sm text-muted">Kelola alamat yang akan terisi otomatis di halaman <a href="{{ url_for('ecommerce.settings') }}" class="font-semibold underline">Pengaturan</a>.</p>
+          <p id="checkout-address-help" class="mt-1 text-sm text-muted">Kelola alamat yang akan terisi otomatis di halaman <a href="{{ url_for('main.settings_section', section='belanja') }}" class="font-semibold underline">Pengaturan</a>.</p>
         {% endif %}
       </div>
 
@@ -40,7 +40,7 @@
             </label>
           {% endfor %}
         </div>
-        <p class="mt-3 text-sm text-muted">Metode favorit bisa diatur di <a href="{{ url_for('ecommerce.settings') }}" class="font-semibold underline">Pengaturan</a>.</p>
+        <p class="mt-3 text-sm text-muted">Metode favorit bisa diatur di <a href="{{ url_for('main.settings_section', section='belanja') }}" class="font-semibold underline">Pengaturan</a>.</p>
       </fieldset>
     </section>
 

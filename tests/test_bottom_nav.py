@@ -143,7 +143,7 @@ class PenandaAktifTest(BottomNavCase):
     def test_halaman_information_system(self):
         self.login()
         self.assertEqual(self.current_labels("/infosys/"), ["Akun"])
-        self.assertEqual(self.current_labels("/infosys/profil"), ["Akun"])
+        self.assertEqual(self.current_labels("/pengaturan/akun"), ["Akun"])
 
     def test_halaman_masuk_guest_menandai_akun(self):
         self.assertEqual(self.current_labels("/infosys/login"), ["Akun"])

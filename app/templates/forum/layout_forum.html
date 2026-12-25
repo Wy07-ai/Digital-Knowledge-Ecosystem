@@ -16,8 +16,8 @@
        {% if discuss %}aria-current="page"{% endif %}>Diskusi</a>
     <a href="{{ url_for('forum.my_threads') }}" class="fm-nav-link {% if ep == 'forum.my_threads' %}is-active{% endif %}"
        {% if ep == 'forum.my_threads' %}aria-current="page"{% endif %}>Topik Saya</a>
-    <a href="{{ url_for('forum.settings') }}" class="fm-nav-link {% if ep == 'forum.settings' %}is-active{% endif %}"
-       {% if ep == 'forum.settings' %}aria-current="page"{% endif %}>Pengaturan</a>
+    {# Pengaturan Forum ada di halaman Pengaturan > Notifikasi (balasan) dan Akun (privasi profil). #}
+    <a href="{{ url_for('main.settings_section', section='notifikasi') }}" class="fm-nav-link" data-settings-link="notifikasi">Pengaturan</a>
   </nav>
   {% block module_content %}{% endblock %}
 {% endblock %}

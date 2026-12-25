@@ -25,7 +25,7 @@
     <li>
       {# Member ke Information System; Guest ke halaman masuk (membawa ?next= halaman sekarang, sama seperti tombol Masuk). #}
       <a href="{{ url_for('infosys.index') if current_user else login_url() }}" class="bottom-nav-item"
-         {% if request.blueprint == 'infosys' %}aria-current="page"{% endif %}>
+         {% if request.blueprint == 'infosys' or request.endpoint == 'main.settings_section' %}aria-current="page"{% endif %}>
         {{ icon('user', 'h-6 w-6') }}<span class="bottom-nav-label">Akun</span>
       </a>
     </li>

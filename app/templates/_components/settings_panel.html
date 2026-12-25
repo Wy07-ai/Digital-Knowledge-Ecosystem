@@ -30,6 +30,9 @@
       <button type="button" role="radio" aria-checked="false" data-display-size="xlarge"><span class="settings-aa settings-aa--xlarge" aria-hidden="true">A</span><span>Sangat besar</span></button>
     </div>
   </div>
+  {# Sisipan opsional ({% call body(...) %}): halaman Pengaturan memakainya agar ukuran huruf tutorial
+     tepat di bawah Ukuran teks. Dialog tidak memakai sisipan ini. #}
+  {% if caller is defined %}{{ caller() }}{% endif %}
 
   <div class="settings-group" role="radiogroup" aria-labelledby="{{ pid }}-density-label">
     <p id="{{ pid }}-density-label" class="settings-label">Kerapatan</p>

@@ -58,7 +58,7 @@
       <p class="text-sm text-muted">Contoh langsung dengan data dari database (hierarki dibaca dari <code>app/navigation.py</code>):</p>
       <div class="mt-3 flex flex-wrap gap-3">
         <a class="btn btn--primary text-sm" href="{{ url_for('main.nav_demo_lesson', course_id=1, order_no=1) }}">Buka halaman bersarang (3 jenjang)</a>
-        <a class="btn btn--secondary text-sm" href="{{ url_for('infosys.profile') }}">Profil &amp; Pengaturan (2 jenjang, perlu masuk)</a>
+        <a class="btn btn--secondary text-sm" href="{{ url_for('main.settings_section', section='akun') }}">Pengaturan &gt; Akun (2 jenjang, perlu masuk)</a>
       </div>
     </div>
   </section>

@@ -217,7 +217,7 @@ class CacheableMarkTest(PwaCase):
             with self.subTest(path=path):
                 self.assertIsNone(self.client.get(path).headers.get(CACHEABLE_HEADER))
         self.login()
-        for path in ("/infosys/", "/infosys/profil", "/ecommerce/pesanan", "/ecommerce/keranjang", "/forum/saya"):
+        for path in ("/infosys/", "/pengaturan/akun", "/ecommerce/pesanan", "/ecommerce/keranjang", "/forum/saya"):
             with self.subTest(path=path, member=True):
                 self.assertIsNone(self.client.get(path).headers.get(CACHEABLE_HEADER))
 

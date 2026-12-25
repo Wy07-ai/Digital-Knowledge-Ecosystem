@@ -167,7 +167,7 @@ class QuizFlowTests(unittest.TestCase):
         self.sql("INSERT INTO enrollments (user_id, course_id, source) VALUES (?, ?, 'free')", (user_id, course_id))
 
     def token(self, client=None):
-        html = (client or self.client).get("/elearning/pengaturan").get_data(as_text=True)
+        html = (client or self.client).get("/pengaturan/belajar").get_data(as_text=True)
         return re.search(r'name="csrf_token" value="([^"]+)"', html).group(1)
 
     def submit(self, answers, course_id=1, client=None, token=None, extra=None):

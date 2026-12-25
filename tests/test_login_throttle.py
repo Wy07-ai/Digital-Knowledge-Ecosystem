@@ -236,8 +236,8 @@ class PasswordChangeThrottleTests(ThrottleTestCase):
         return client
 
     def change(self, client, current):
-        return client.post("/infosys/profil/sandi", data={
-            "csrf_token": self.token("/infosys/profil", client), "current_password": current,
+        return client.post("/pengaturan/keamanan", data={
+            "csrf_token": self.token("/pengaturan/akun", client), "current_password": current,
             "new_password": "SandiBaru99", "confirm_password": "SandiBaru99"})
 
     def test_terkunci_setelah_lima_kali_salah_walau_cookie_dibuang(self):
@@ -262,8 +262,8 @@ class PasswordChangeThrottleTests(ThrottleTestCase):
         for _ in range(5):
             self.change(c, "SalahSalah1")
         other = self.as_user(2)
-        r = other.post("/infosys/profil/sandi", data={
-            "csrf_token": self.token("/infosys/profil", other), "current_password": "Budi12345",
+        r = other.post("/pengaturan/keamanan", data={
+            "csrf_token": self.token("/pengaturan/akun", other), "current_password": "Budi12345",
             "new_password": "SandiBaru99", "confirm_password": "SandiBaru99"})
         self.assertEqual(r.status_code, 302)
 

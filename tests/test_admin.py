@@ -122,7 +122,7 @@ class AccessControlTests(AdminTestCase):
 
     def test_non_admin_mendapat_403_di_semua_rute_post_dan_data_tidak_berubah(self):
         client = self.login("rina@dke.test")
-        token = self.token(client, "/infosys/profil")
+        token = self.token(client, "/pengaturan/akun")
         before = self.snapshot()
         for path in [p for p in ADMIN_ROUTES if "/hapus" in p or "/nonaktifkan" in p or "/aktifkan" in p]:
             with self.subTest(path=path):
@@ -132,11 +132,11 @@ class AccessControlTests(AdminTestCase):
         self.assertEqual(len(self.admin_logs()), 0)
 
     def test_non_admin_tidak_melihat_tab_admin(self):
-        html = self.login("rina@dke.test").get("/infosys/profil").get_data(as_text=True)
+        html = self.login("rina@dke.test").get("/infosys/").get_data(as_text=True)
         self.assertNotIn("/infosys/admin", html)
 
     def test_admin_melihat_tab_admin(self):
-        html = self.login("admin@dke.test").get("/infosys/profil").get_data(as_text=True)
+        html = self.login("admin@dke.test").get("/infosys/").get_data(as_text=True)
         self.assertIn('href="/infosys/admin"', html)
 
     def test_peran_diperiksa_dari_database_bukan_dari_cookie(self):
@@ -180,7 +180,7 @@ class ContentModerationTests(AdminTestCase):
         self.assertEqual(member.get("/infosys/admin/konten").status_code, 403)
         path = "/infosys/admin/konten/thread/10/hide"
         self.assertEqual(member.get(path).status_code, 403)
-        token = self.token(member, "/infosys/profil")
+        token = self.token(member, "/pengaturan/akun")
         self.assertEqual(member.post(path, data={"csrf_token": token, "reason": "Alasan"}).status_code, 403)
         self.assertEqual(self.sql("SELECT moderation_status FROM threads WHERE id = 10"), [("visible",)])
 

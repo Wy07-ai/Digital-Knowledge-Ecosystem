@@ -284,14 +284,14 @@ class LanjutkanDanLandingTests(LauncherTestCase):
         self.login()
 
     def test_tombol_lanjutkan_modul_dan_halaman_terakhir(self):
-        self.settings(last_module="infosys", last_path="/infosys/profil")
+        self.settings(last_module="infosys", last_path="/infosys/log")
         html = self.html("/")
         self.assertIn("data-resume", html)
-        self.assertIn('href="/infosys/profil"', html)
+        self.assertIn('href="/infosys/log"', html)
         text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", re.search(r"data-resume.*?</a>", html, re.S).group(0)))
         self.assertIn("Lanjutkan:", text)
         self.assertIn("Information System", text)
-        self.assertIn("Profil &amp; Pengaturan", html)
+        self.assertIn("Log Aktivitas", html)
 
     def test_lanjutkan_ke_halaman_utama_modul_bila_path_kosong(self):
         self.settings(last_module="forum")
@@ -300,38 +300,38 @@ class LanjutkanDanLandingTests(LauncherTestCase):
 
     def test_lanjutkan_disembunyikan_untuk_data_tidak_valid(self):
         for module, path in (("tidak-ada", "/forum/"), ("forum", "https://evil.example/"), ("forum", "//evil.example"),
-                             ("forum", "/forum/halaman-yang-tidak-ada"), ("forum", "/infosys/profil")):
+                             ("forum", "/forum/halaman-yang-tidak-ada"), ("forum", "/infosys/log")):
             self.settings(last_module=module, last_path=path)
             self.assertNotIn("data-resume", self.html("/"), (module, path))
 
     def test_mode_launcher_tidak_mengalihkan(self):
-        self.settings(landing_mode="launcher", last_module="infosys", last_path="/infosys/profil")
+        self.settings(landing_mode="launcher", last_module="infosys", last_path="/infosys/log")
         r = self.client.get("/")
         self.assertEqual(r.status_code, 200)
         self.assertIn("data-resume", r.get_data(as_text=True))
 
     def test_mode_last_module_mengalihkan_sekali_lalu_beranda_tetap_bisa_dibuka(self):
-        self.settings(landing_mode="last_module", last_module="infosys", last_path="/infosys/profil")
+        self.settings(landing_mode="last_module", last_module="infosys", last_path="/infosys/log")
         first = self.client.get("/")
         self.assertEqual(first.status_code, 302)
-        self.assertTrue(first.headers["Location"].endswith("/infosys/profil"))
+        self.assertTrue(first.headers["Location"].endswith("/infosys/log"))
         # tombol DKE (Beranda) di Top-Bar tidak boleh memantul kembali ke modul
         second = self.client.get("/")
         self.assertEqual(second.status_code, 200)
         self.assertIn("Halo, Rina", second.get_data(as_text=True))
 
     def test_pesan_toast_saat_melanjutkan(self):
-        self.settings(landing_mode="last_module", last_module="infosys", last_path="/infosys/profil")
+        self.settings(landing_mode="last_module", last_module="infosys", last_path="/infosys/log")
         html = self.client.get("/", follow_redirects=True).get_data(as_text=True)
         self.assertIn("Melanjutkan: Information System", html)
 
     def test_membuka_halaman_lain_dulu_membatalkan_pengalihan(self):
-        self.settings(landing_mode="last_module", last_module="infosys", last_path="/infosys/profil")
+        self.settings(landing_mode="last_module", last_module="infosys", last_path="/infosys/log")
         self.assertEqual(self.client.get("/forum/").status_code, 200)
         self.assertEqual(self.client.get("/").status_code, 200)
 
     def test_login_baru_mengalihkan_lagi(self):
-        self.settings(landing_mode="last_module", last_module="infosys", last_path="/infosys/profil")
+        self.settings(landing_mode="last_module", last_module="infosys", last_path="/infosys/log")
         self.client.get("/forum/")
         self.client.get("/")                       # sesi lama sudah mendarat
         other = self.app.test_client()             # sesi baru (login ulang)
@@ -339,14 +339,14 @@ class LanjutkanDanLandingTests(LauncherTestCase):
         self.assertEqual(other.get("/").status_code, 302)
 
     def test_alur_login_sungguhan_mengalihkan_ke_modul_terakhir(self):
-        self.settings(landing_mode="last_module", last_module="infosys", last_path="/infosys/profil")
+        self.settings(landing_mode="last_module", last_module="infosys", last_path="/infosys/log")
         guest = self.app.test_client()
         token = re.search(r'name="csrf_token" value="([^"]+)"', guest.get("/infosys/login").get_data(as_text=True)).group(1)
         r = guest.post("/infosys/login", data={"email": "rina@dke.test", "password": "Rina12345", "csrf_token": token})
         self.assertEqual(r.status_code, 302)               # login -> Beranda ("/")
         r = guest.get(r.headers["Location"])
         self.assertEqual(r.status_code, 302)               # Beranda -> halaman terakhir
-        self.assertTrue(r.headers["Location"].endswith("/infosys/profil"))
+        self.assertTrue(r.headers["Location"].endswith("/infosys/log"))
 
     def test_guest_tidak_pernah_dialihkan(self):
         guest = self.app.test_client()
@@ -390,7 +390,7 @@ class NavigasiTests(LauncherTestCase):
         self.assertEqual(re.search(r'<a href="([^"]+)"[^>]*data-back-link', html).group(1), "/elearning/")
 
     def test_halaman_nyata_dua_jenjang(self):
-        html = self.html("/infosys/profil")
+        html = self.html("/infosys/log")
         self.assertEqual(re.search(r'<a href="([^"]+)"[^>]*data-back-link', html).group(1), "/infosys/")
         self.assertEqual(len(re.findall(r'class="bc-item', html)), 2)
         self.assertNotIn("bc-ellipsis", html)      # dua jenjang tidak perlu diringkas

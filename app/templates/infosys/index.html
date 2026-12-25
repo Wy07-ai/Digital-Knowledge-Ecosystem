@@ -28,13 +28,13 @@
       <h2 class="truncate text-lg font-semibold">{{ current_user['full_name'] }}</h2>
       <p class="truncate text-sm text-muted">{{ current_user['email'] }}</p>
       {% if current_user['bio'] %}<p class="mt-1 whitespace-pre-line break-words text-sm">{{ current_user['bio'] }}</p>
-      {% else %}<p class="mt-1 text-sm text-muted">Bio belum diisi. <a class="font-semibold text-primary underline underline-offset-2" href="{{ url_for('infosys.profile') }}">Lengkapi profil</a></p>{% endif %}
+      {% else %}<p class="mt-1 text-sm text-muted">Bio belum diisi. <a class="font-semibold text-primary underline underline-offset-2" href="{{ url_for('main.settings_section', section='akun') }}">Lengkapi profil</a></p>{% endif %}
       <p class="mt-2 text-sm text-muted">
         Anggota sejak {{ current_user['created_at']|waktu }} &middot;
         {% if previous_login %}Terakhir masuk {{ previous_login|waktu }}{% else %}Ini pertama kalinya Anda masuk{% endif %}
       </p>
     </div>
-    <a href="{{ url_for('infosys.profile') }}" class="btn btn-secondary">Ubah profil</a>
+    <a href="{{ url_for('main.settings_section', section='akun') }}" class="btn btn-secondary">Ubah profil</a>
   </section>
 
   <section class="mt-6" aria-labelledby="h-ringkas">

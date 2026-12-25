@@ -111,7 +111,7 @@ memang memakainya.
 | foto profil | Gambar pengguna | Profil | avatar |
 | tingkat | Pemula/Menengah/Lanjut pada kelas dan tutorial | Filter, detail kelas | level |
 | tema | Terang, Gelap, Ikuti perangkat (nilai internal `system`) | Pengaturan | skin, Sistem |
-| Pengaturan | Satu panel untuk semua pengaturan DKE, dikelompokkan: Tampilan (tema, ukuran teks, kerapatan), Aksesibilitas (kurangi animasi, kontras tinggi), Tata letak dan navigasi (Tampilan Mobile, halaman awal). Tombol roda gigi di desktop, Menu lainnya di layar sempit; halaman penuh di /pengaturan | bilah atas, Menu lainnya, Akun (jalan pintas) | Pengaturan tampilan, settings, preferensi, display, appearance |
+| Pengaturan | Satu panel untuk semua pengaturan DKE, dikelompokkan: Tampilan (tema, ukuran teks, kerapatan), Aksesibilitas (kurangi animasi, kontras tinggi), Tata letak dan navigasi (Tampilan Mobile, halaman awal). Tombol roda gigi di desktop, Menu lainnya di layar sempit; halaman penuh di /pengaturan, yang juga memuat bagian Akun, Keamanan, Notifikasi, Belajar, Belanja, dan Konten | bilah atas, Menu lainnya, Akun (jalan pintas) | Pengaturan tampilan, settings, preferensi, display, appearance |
 | ukuran teks | Kecil (87,5%), Normal (100%), Besar (112,5%), Sangat besar (125%) | Pengaturan > Tampilan | font size, zoom, tombol T |
 | kerapatan | Nyaman atau Ringkas: jarak antar-elemen | Pengaturan > Tampilan | density, padat |
 | Kurangi animasi | Sakelar yang mematikan geser otomatis dan transisi besar | Pengaturan > Aksesibilitas | reduce motion |

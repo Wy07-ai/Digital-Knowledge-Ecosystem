@@ -80,13 +80,13 @@ class PortalTests(unittest.TestCase):
         return (client or self.client).get(path).get_data(as_text=True)
 
     def csrf(self, client=None):
-        html = (client or self.client).get("/portal/pengaturan").get_data(as_text=True)
+        html = (client or self.client).get("/pengaturan/konten").get_data(as_text=True)
         return re.search(r'name="csrf_token" value="([^"]+)"', html).group(1)
 
     def save_prefs(self, slugs, action="save", token=None, client=None):
         token = token if token is not None else self.csrf(client)
         return (client or self.client).post(
-            "/portal/pengaturan", data={"csrf_token": token, "action": action, "categories": slugs})
+            "/pengaturan/konten", data={"csrf_token": token, "action": action, "categories": slugs})
 
     def add_articles(self, count, category_id=1, start=100):
         rows = [(start + i, category_id, 3, f"Massal {start + i}", f"massal-{start + i}", "Kutipan.", "Isi.", None,
@@ -375,14 +375,14 @@ class PortalTests(unittest.TestCase):
 
     # ---- UC-PT-04: preferensi kategori ----
     def test_settings_requires_login_and_returns_after_login(self):
-        response = self.client.get("/portal/pengaturan")
+        response = self.client.get("/pengaturan/konten")
         self.assertEqual(response.status_code, 302)
         self.assertIn("/infosys/login", response.headers["Location"])
         self.assertIn("next=", response.headers["Location"])
 
     def test_settings_lists_only_portal_categories(self):
         self.login()
-        html = self.get("/portal/pengaturan")
+        html = self.get("/pengaturan/konten")
         for name in ("Teknologi", "Pendidikan", "Karier", "Kesehatan"):
             self.assertIn(name, html)
         self.assertNotIn("Python", html)
@@ -402,7 +402,7 @@ class PortalTests(unittest.TestCase):
         self.save_prefs(["teknologi"])
         self.save_prefs(["pendidikan"])
         self.assertEqual(self.sql("SELECT COUNT(*) FROM module_settings")[0][0], 1)
-        html = self.get("/portal/pengaturan")
+        html = self.get("/pengaturan/konten")
         self.assertEqual(self.checked_slugs(html), ["pendidikan"])
         self.assertIn("Saat ini diutamakan: Pendidikan.", html)
 
@@ -433,7 +433,7 @@ class PortalTests(unittest.TestCase):
         self.assertEqual(self.sql("SELECT COUNT(*) FROM module_settings")[0][0], 0)
 
     def test_guest_cannot_post_settings(self):
-        response = self.client.post("/portal/pengaturan", data={"categories": ["teknologi"]})
+        response = self.client.post("/pengaturan/konten", data={"categories": ["teknologi"]})
         self.assertEqual(response.status_code, 302)
         self.assertEqual(self.sql("SELECT COUNT(*) FROM module_settings")[0][0], 0)
 
@@ -444,7 +444,7 @@ class PortalTests(unittest.TestCase):
         self.save_prefs(["teknologi"])
         other = self.app.test_client()
         self.login(2, other)
-        self.assertEqual(self.checked_slugs(self.get("/portal/pengaturan", other)), [])
+        self.assertEqual(self.checked_slugs(self.get("/pengaturan/konten", other)), [])
         self.assertEqual(self.sql("SELECT setting_value FROM module_settings WHERE module_key = 'etutorial'"),
                          [("lg",)])
 

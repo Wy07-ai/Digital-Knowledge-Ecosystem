@@ -40,7 +40,7 @@
             {% endif %}
           </div>
           <p class="mt-2 text-sm text-muted">Kecepatan putar: {{ speed_label(el_settings.speed) }}.
-            <a href="{{ url_for('elearning.settings') }}" class="font-semibold el-text underline underline-offset-2">Ubah di Pengaturan</a></p>
+            <a href="{{ url_for('main.settings_section', section='belajar') }}" class="font-semibold el-text underline underline-offset-2">Ubah di Pengaturan</a></p>
         {% else %}
           <div class="rounded-xl border border-dashed border-line bg-surface p-6 text-center" role="status">
             <p class="font-semibold">Video belum bisa ditampilkan.</p>

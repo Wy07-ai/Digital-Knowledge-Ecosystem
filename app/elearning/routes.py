@@ -27,7 +27,7 @@ from ..editor.access import editor_required
 from ..editor import media
 from ..editor.media import UploadError
 from ..search import related_for
-from ..module_settings import MSG_SAVE_FAILED, get_setting, msg_saved, set_setting
+from ..module_settings import MSG_SAVE_FAILED, get_setting, set_setting
 from ..messages import (
     MSG_ALREADY_ENROLLED, MSG_API_LOGIN_REQUIRED, MSG_DATA_INVALID, MSG_JSON_REQUIRED,
     MSG_NOT_ENROLLED, MSG_REQUEST_REJECTED,
@@ -938,49 +938,28 @@ def quiz_result(course_id, attempt_id):
 # --------------------------------------------------------------------------
 # Pengaturan: kecepatan video dan target belajar (UC-EL-07)
 # --------------------------------------------------------------------------
-@bp.route("/pengaturan", methods=["GET", "POST"])
-@login_required
-def settings():
-    user_id = g.user["id"]
-    values = get_settings(user_id)
+def read_settings_form(form):
+    """Baca dan validasi form Belajar. Mengembalikan (nilai_untuk_form, galat, goal_int_atau_None).
+    Dipakai halaman Pengaturan terpadu (app/main/settings_hub.py)."""
     errors = {}
-    if request.method == "POST":
-        if not csrf_valid():
-            flash(MSG_CSRF, "error")
-            return redirect(url_for("elearning.settings"))
-        speed = request.form.get("playback_speed", "").strip()
-        goal_raw = request.form.get("daily_goal_min", "").strip()
-        if speed not in SPEED_CHOICES:
-            errors["playback_speed"] = "Pilih salah satu kecepatan yang tersedia."
-        goal = None
-        if not goal_raw.isdigit():
-            errors["daily_goal_min"] = f"Isi target dengan angka bulat antara {GOAL_MIN} dan {GOAL_MAX} menit."
-        else:
-            goal = int(goal_raw)
-            if not GOAL_MIN <= goal <= GOAL_MAX:
-                errors["daily_goal_min"] = f"Target belajar antara {GOAL_MIN} dan {GOAL_MAX} menit per hari."
-        if errors:
-            return render_template(
-                "elearning/settings.html", page_title="Pengaturan E-Learning",
-                values={"speed": speed, "goal": goal_raw}, errors=errors,
-                speeds=SPEED_CHOICES, speed_label=speed_label,
-                goal_min=GOAL_MIN, goal_max=GOAL_MAX, goal_step=GOAL_STEP,
-            ), 400
-        try:
-            save_settings(user_id, speed, goal)
-        except sqlite3.Error:
-            get_db().rollback()
-            current_app.logger.exception("Gagal menyimpan pengaturan E-Learning user_id=%s", user_id)
-            flash(MSG_SAVE_FAILED, "error")
-            return redirect(url_for("elearning.settings"))
-        flash(msg_saved("E-Learning"), "success")
-        return redirect(url_for("elearning.settings"))
+    speed = form.get("playback_speed", "").strip()
+    goal_raw = form.get("daily_goal_min", "").strip()
+    if speed not in SPEED_CHOICES:
+        errors["playback_speed"] = "Pilih salah satu kecepatan yang tersedia."
+    goal = None
+    if not goal_raw.isdigit():
+        errors["daily_goal_min"] = f"Isi target dengan angka bulat antara {GOAL_MIN} dan {GOAL_MAX} menit."
+    else:
+        goal = int(goal_raw)
+        if not GOAL_MIN <= goal <= GOAL_MAX:
+            errors["daily_goal_min"] = f"Target belajar antara {GOAL_MIN} dan {GOAL_MAX} menit per hari."
+    return {"speed": speed, "goal": goal_raw}, errors, goal
 
-    return render_template(
-        "elearning/settings.html", page_title="Pengaturan E-Learning",
-        values=values, errors=errors, speeds=SPEED_CHOICES, speed_label=speed_label,
-        goal_min=GOAL_MIN, goal_max=GOAL_MAX, goal_step=GOAL_STEP,
-    )
+
+@bp.route("/pengaturan", methods=["GET", "POST"])
+def settings():
+    """Alamat lama: pengaturan E-Learning kini ada di Pengaturan > Belajar (308 menjaga metode POST)."""
+    return redirect(url_for("main.settings_section", section="belajar"), code=308)
 
 
 # --------------------------------------------------------------------------

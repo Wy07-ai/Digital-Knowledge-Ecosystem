@@ -19,23 +19,16 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from .. import DEFAULT_SETTINGS, MODULE_BY_KEY
 from ..db import get_db
-from ..messages import MSG_FORM_INVALID
-from ..utils import MSG_CSRF, csrf_valid, log_activity, login_required, notify, now_iso, safe_next
+from ..utils import MSG_CSRF, csrf_valid, log_activity, login_required, now_iso, safe_next
 from . import bp, panel, throttle
 from .validation import (
     MSG_ACCOUNT_INACTIVE,
-    MSG_CURRENT_WRONG,
     MSG_EMAIL_TAKEN,
     MSG_LOGIN_FAILED,
     MSG_LOGIN_THROTTLED,
-    MSG_PASSWORD_LOCKED,
-    normalize_avatar_url,
-    normalize_bio,
     normalize_email,
     normalize_name,
     validate_login,
-    validate_password_change,
-    validate_profile,
     validate_register,
 )
 
@@ -70,12 +63,12 @@ def _find_user_by_email(email):
 # --------------------------------------------------------------------------
 
 PANEL_TABS = (
-    # (kunci, endpoint, label, ikon)
-    ("ringkasan", "infosys.index", "Ringkasan", "infosys"),
-    ("profil", "infosys.profile", "Profil", "user"),
-    ("log", "infosys.activity", "Log Aktivitas", "list"),
-    ("statistik", "infosys.stats", "Statistik Semua Aplikasi", "chart"),
-    ("keamanan", "infosys.security", "Pengaturan Keamanan", "shield"),
+    # (kunci, endpoint, label, ikon, argumen URL)
+    ("ringkasan", "infosys.index", "Ringkasan", "infosys", {}),
+    ("log", "infosys.activity", "Log Aktivitas", "list", {}),
+    ("statistik", "infosys.stats", "Statistik Semua Aplikasi", "chart", {}),
+    # Profil, kata sandi, dan riwayat masuk pindah ke Pengaturan (bagian Akun dan Keamanan).
+    ("pengaturan", "main.settings_section", "Pengaturan", "settings", {"section": "akun"}),
 )
 
 
@@ -134,105 +127,19 @@ def index():
 
 
 # --------------------------------------------------------------------------
-# UC-IS-04 Profil dan UC-IS-05 Ubah kata sandi
+# UC-IS-04 Profil dan UC-IS-05 Ubah kata sandi: kini bagian Pengaturan terpadu
+#   Profil      -> Pengaturan > Akun       (app/main/settings_hub.py)
+#   Kata sandi  -> Pengaturan > Keamanan   (throttle dan validasi tetap dari paket ini)
+# Alamat lama dialihkan permanen; 308 menjaga metode, jadi form lama yang masih terbuka tetap sampai.
 # --------------------------------------------------------------------------
-def _profile_values():
-    u = g.user
-    return {"name": u["full_name"], "bio": u["bio"] or "", "avatar_url": u["avatar_url"] or ""}
-
-
-def _render_profile(values=None, pf_errors=None, pw_errors=None, focus=None, status=200):
-    return _panel("infosys/profile.html", "profil", "Profil & Pengaturan", status,
-                  values=values or _profile_values(), pf_errors=pf_errors or {},
-                  pw_errors=pw_errors or {}, focus=focus)
-
-
 @bp.route("/profil", methods=["GET", "POST"])
-@login_required
 def profile():
-    if request.method == "GET":
-        return _render_profile()
-
-    if not csrf_valid():
-        flash(MSG_CSRF, "error")
-        return redirect(url_for("infosys.profile"))
-
-    values = {"name": normalize_name(request.form.get("name")),
-              "bio": normalize_bio(request.form.get("bio")),
-              "avatar_url": normalize_avatar_url(request.form.get("avatar_url"))}
-    errors = validate_profile(values["name"], values["bio"], values["avatar_url"])
-    if errors:
-        flash(MSG_FORM_INVALID, "error")
-        return _render_profile(values, pf_errors=errors, status=400,
-                               focus=_first_error_field(errors, ("name", "bio", "avatar_url")))
-
-    current = _profile_values()
-    changed = [label for key, label in (("name", "nama"), ("bio", "bio"), ("avatar_url", "avatar"))
-               if values[key] != current[key]]
-    if not changed:
-        flash("Tidak ada perubahan untuk disimpan.", "info")
-        return redirect(url_for("infosys.profile"))
-
-    db = get_db()
-    try:
-        db.execute("UPDATE users SET full_name = ?, bio = ?, avatar_url = ? WHERE id = ?",
-                   (values["name"], values["bio"] or None, values["avatar_url"] or None, _uid()))
-        log_activity(MODULE, "update_profile", "Profil diperbarui: " + ", ".join(changed),
-                     commit=False)
-        db.commit()
-    except sqlite3.Error:
-        db.rollback()
-        flash("Profil belum bisa disimpan. Coba lagi sebentar lagi.", "error")
-        return _render_profile(values, status=503)
-
-    flash("Profil berhasil disimpan.", "success")
-    return redirect(url_for("infosys.profile"))
+    return redirect(url_for("main.settings_section", section="akun"), code=308)
 
 
 @bp.route("/profil/sandi", methods=["POST"])
-@login_required
 def change_password():
-    if not csrf_valid():
-        flash(MSG_CSRF, "error")
-        return redirect(url_for("infosys.profile"))
-
-    current = request.form.get("current_password", "")
-    new = request.form.get("new_password", "")
-    confirm = request.form.get("confirm_password", "")
-    errors = validate_password_change(current, new, confirm)
-
-    # Pembatas yang sama dengan login (throttle.py): hitungan dari activity_logs per akun dan per IP,
-    # jadi tidak bisa dilewati dengan membuang cookie.
-    if not errors and throttle.password_change_blocked(_uid()):
-        errors["current_password"] = MSG_PASSWORD_LOCKED
-    elif not errors and not check_password_hash(g.user["password_hash"], current):
-        errors["current_password"] = MSG_CURRENT_WRONG
-        log_activity(MODULE, "password_change_failed", "Kata sandi saat ini salah")
-
-    if errors:
-        locked = throttle.password_change_blocked(_uid())   # termasuk kegagalan yang baru dicatat
-        flash(MSG_PASSWORD_LOCKED if locked else MSG_FORM_INVALID, "error")
-        # Kata sandi tidak pernah dikirim balik ke HTML.
-        return _render_profile(pw_errors=errors, status=429 if locked else 400,
-                               focus=_first_error_field(
-                                   errors, ("current_password", "new_password", "confirm_password")))
-
-    db = get_db()
-    try:
-        db.execute("UPDATE users SET password_hash = ? WHERE id = ?",
-                   (generate_password_hash(new), _uid()))
-        log_activity(MODULE, "change_password", "Kata sandi diubah", commit=False)
-        notify(_uid(), "Kata sandi diubah",
-               "Jika bukan Anda yang melakukannya, segera ubah kata sandi lagi.",
-               link=url_for("infosys.security"), module=MODULE, commit=False)
-        db.commit()
-    except sqlite3.Error:
-        db.rollback()
-        flash("Kata sandi belum bisa diubah. Coba lagi sebentar lagi.", "error")
-        return _render_profile(status=503)
-
-    flash("Kata sandi berhasil diubah.", "success")
-    return redirect(url_for("infosys.profile"))
+    return redirect(url_for("main.settings_section", section="keamanan", _anchor="sandi"), code=308)
 
 
 # --------------------------------------------------------------------------
@@ -265,19 +172,13 @@ def stats():
 
 
 # --------------------------------------------------------------------------
-# UC-IS-08 Pengaturan keamanan (riwayat login)
+# UC-IS-08 Keamanan (riwayat login): kini Pengaturan > Keamanan; ?halaman= ikut dibawa
 # --------------------------------------------------------------------------
 @bp.route("/keamanan")
-@login_required
 def security():
-    db, uid = get_db(), _uid()
-    total = panel.count_logs(db, uid, action="login")
-    info = panel.paginate(total, panel.parse_page(request.args.get("halaman")))
-    rows = panel.fetch_logs(db, uid, info["per_page"], info["offset"], action="login")
-    ips = {r["ip_address"] for r in rows if r["ip_address"]}
-    return _panel("infosys/security.html", "keamanan", "Pengaturan Keamanan", rows=rows,
-                  total=total, many_ips=len(ips) > 1,
-                  pager=_pagination_ctx("infosys.security", info))
+    page = panel.parse_page(request.args.get("halaman"))
+    return redirect(url_for("main.settings_section", section="keamanan", **({"halaman": page} if page > 1 else {})),
+                    code=301)
 
 
 # --------------------------------------------------------------------------

@@ -77,7 +77,7 @@ class EtutorialTests(unittest.TestCase):
             session["user_id"] = user_id
 
     def csrf(self, client=None):
-        html = (client or self.client).get("/etutorial/pengaturan").get_data(as_text=True)
+        html = (client or self.client).get("/pengaturan/tampilan").get_data(as_text=True)
         return re.search(r'name="csrf_token" value="([^"]+)"', html).group(1)
 
     def get(self, path):
@@ -341,14 +341,14 @@ class EtutorialTests(unittest.TestCase):
     def test_member_font_saved_in_module_settings(self):
         self.login()
         token = self.csrf()
-        r = self.client.post("/etutorial/pengaturan", data={"csrf_token": token, "font_size": "lg"})
+        r = self.client.post("/pengaturan/tampilan", data={"csrf_token": token, "font_size": "lg"})
         self.assertEqual(r.status_code, 302)
         self.assertEqual(
             self.sql("SELECT module_key, setting_key, setting_value FROM module_settings WHERE user_id = 1"),
             [("etutorial", "font_size", "lg")])
         self.assertIn('data-font="lg"', self.get("/etutorial/tutorial/flask-pertama"))
         # ubah lagi -> baris diperbarui, bukan digandakan
-        self.client.post("/etutorial/pengaturan", data={"csrf_token": token, "font_size": "sm"})
+        self.client.post("/pengaturan/tampilan", data={"csrf_token": token, "font_size": "sm"})
         self.assertEqual(
             self.sql("SELECT setting_value FROM module_settings WHERE user_id = 1 AND module_key = 'etutorial'"),
             [("sm",)])
@@ -357,7 +357,7 @@ class EtutorialTests(unittest.TestCase):
     def test_font_setting_is_per_user_and_does_not_touch_other_modules(self):
         self.sql("INSERT INTO module_settings (user_id, module_key, setting_key, setting_value) VALUES (1, 'elearning', 'daily_goal_min', '30')")
         self.login(1)
-        self.client.post("/etutorial/pengaturan", data={"csrf_token": self.csrf(), "font_size": "lg"})
+        self.client.post("/pengaturan/tampilan", data={"csrf_token": self.csrf(), "font_size": "lg"})
         self.assertEqual(self.sql("SELECT COUNT(*) FROM module_settings WHERE module_key = 'elearning'")[0][0], 1)
         other = self.app.test_client()
         self.login(2, other)
@@ -365,14 +365,14 @@ class EtutorialTests(unittest.TestCase):
 
     def test_invalid_font_rejected_and_not_stored(self):
         self.login()
-        r = self.client.post("/etutorial/pengaturan", data={"csrf_token": self.csrf(), "font_size": "xxl"})
+        r = self.client.post("/pengaturan/tampilan", data={"csrf_token": self.csrf(), "font_size": "xxl"})
         self.assertEqual(r.status_code, 400)
         self.assertIn("Pilih salah satu ukuran huruf", r.get_data(as_text=True))
         self.assertEqual(self.sql("SELECT COUNT(*) FROM module_settings")[0][0], 0)
 
     def test_font_post_requires_csrf(self):
         self.login()
-        self.client.post("/etutorial/pengaturan", data={"csrf_token": "salah", "font_size": "lg"})
+        self.client.post("/pengaturan/tampilan", data={"csrf_token": "salah", "font_size": "lg"})
         self.assertEqual(self.sql("SELECT COUNT(*) FROM module_settings")[0][0], 0)
 
     def test_stored_garbage_value_falls_back_to_medium(self):
@@ -384,14 +384,14 @@ class EtutorialTests(unittest.TestCase):
 
     def test_guest_font_uses_cookie_not_database(self):
         token = self.csrf()
-        r = self.client.post("/etutorial/pengaturan", data={"csrf_token": token, "font_size": "lg"})
+        r = self.client.post("/pengaturan/tampilan", data={"csrf_token": token, "font_size": "lg"})
         self.assertEqual(r.status_code, 302)
         self.assertIn("dke_et_font=lg", r.headers.get("Set-Cookie", ""))
         self.assertEqual(self.sql("SELECT COUNT(*) FROM module_settings")[0][0], 0)
         self.assertIn('data-font="lg"', self.get("/etutorial/tutorial/flask-pertama"))
 
     def test_settings_page_has_three_choices_and_preview(self):
-        html = self.get("/etutorial/pengaturan")
+        html = self.get("/pengaturan/tampilan")
         for label in ("Kecil", "Sedang", "Besar"):
             self.assertIn(label, html)
         self.assertEqual(html.count('name="font_size"'), 3)

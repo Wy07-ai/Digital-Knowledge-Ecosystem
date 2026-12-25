@@ -16,7 +16,7 @@
     {% if p.is_self and p.privacy != 'public' %}
       <p class="mt-4 rounded-lg border border-line bg-surface px-4 py-3 text-sm" role="status">
         Profil Anda diatur <strong class="font-semibold">{{ 'hanya untuk anggota' if p.privacy == 'members' else 'privat' }}</strong>.
-        <a href="{{ url_for('forum.settings') }}" class="font-semibold underline underline-offset-2">Ubah pengaturan privasi</a>
+        <a href="{{ url_for('main.settings_section', section='akun', _anchor='privasi-forum') }}" class="font-semibold underline underline-offset-2">Ubah pengaturan privasi</a>
       </p>
     {% endif %}
     {% if p.bio %}<div class="fm-prose mt-5"><p>{{ p.bio }}</p></div>{% endif %}

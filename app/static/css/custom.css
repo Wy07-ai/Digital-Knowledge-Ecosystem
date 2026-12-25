@@ -2052,3 +2052,6 @@ html[data-contrast='high'] .settings-seg > button[aria-checked='true'] { backgro
 }
 .offline-banner[hidden] { display: none; }
 
+
+/* ---------- 19. Pesan galat inline: atribut hidden harus menang atas class flex ---------- */
+[data-error-for][hidden] { display: none; }

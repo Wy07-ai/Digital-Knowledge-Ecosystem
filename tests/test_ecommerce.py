@@ -73,9 +73,9 @@ class EcommerceTests(unittest.TestCase):
 
     def save_ecommerce_settings(self, address="Jl. Melati No. 10, Bandung", payment="transfer"):
         self.login()
-        token = self.token(path="/ecommerce/pengaturan")
+        token = self.token(path="/pengaturan/belanja")
         return self.client.post(
-            "/ecommerce/pengaturan",
+            "/pengaturan/belanja",
             data={"csrf_token": token, "address": address, "payment_method": payment},
         )
 
@@ -206,7 +206,7 @@ class EcommerceTests(unittest.TestCase):
     def test_ecommerce_settings_prefill_checkout_and_checkout_creates_order(self):
         self.add_course_to_cart(qty=2)
         saved = self.save_ecommerce_settings(payment="e-wallet")
-        self.assertEqual(urlsplit(saved.location).path, "/ecommerce/pengaturan")
+        self.assertEqual(urlsplit(saved.location).path, "/pengaturan/belanja")
 
         checkout = self.client.get("/ecommerce/checkout")
         html = checkout.get_data(as_text=True)

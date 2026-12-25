@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{# Layout modul E-Tutorial: tab modul (Daftar Tutorial, Tersimpan, Pengaturan) + aksen violet #7C3AED.
+{# Layout modul E-Tutorial: tab modul (Daftar Tutorial, Tersimpan, tautan Pengaturan) + aksen violet #7C3AED.
    Halaman tutorial satu kolom mempersempit lebar lewat blok main_class (lihat tutorial.html). #}
 {% block content %}
   {% set ep = request.endpoint %}
@@ -10,9 +10,8 @@
     <a href="{{ url_for('etutorial.saved') }}"
        class="et-nav-link {% if ep == 'etutorial.saved' %}is-active{% endif %}"
        {% if ep == 'etutorial.saved' %}aria-current="page"{% endif %}>Tersimpan</a>
-    <a href="{{ url_for('etutorial.settings') }}"
-       class="et-nav-link {% if ep == 'etutorial.settings' %}is-active{% endif %}"
-       {% if ep == 'etutorial.settings' %}aria-current="page"{% endif %}>Pengaturan</a>
+    {# Pengaturan E-Tutorial (ukuran huruf tutorial) ada di halaman Pengaturan > Tampilan. #}
+    <a href="{{ url_for('main.settings_section', section='tampilan', _anchor='ukuran-huruf-tutorial') }}" class="et-nav-link" data-settings-link="tampilan">Pengaturan</a>
     {% if current_user %}
       <a href="{{ url_for('etutorial.creator_tutorials') }}"
          class="et-nav-link {% if ep in ('etutorial.creator_tutorials', 'etutorial.creator_new_tutorial', 'etutorial.creator_edit_tutorial', 'etutorial.creator_new_step', 'etutorial.creator_edit_step', 'etutorial.creator_move_step') %}is-active{% endif %}">Kelola Tutorial</a>

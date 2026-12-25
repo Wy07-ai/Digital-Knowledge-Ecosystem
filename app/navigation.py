@@ -157,6 +157,11 @@ def _member_name(args):
     return row["full_name"] if row else "Anggota"
 
 
+def _settings_label(args):
+    from .main.settings_hub import section_label  # impor tertunda: blueprint main mengimpor modul ini lewat app
+    return section_label(args.get("section"))
+
+
 # --------------------------------------------------------------------------
 # Tabel hierarki
 # --------------------------------------------------------------------------
@@ -164,8 +169,10 @@ def _member_name(args):
 node("main.index", "Beranda")
 node("main.search", "Pencarian", parent="main.index")
 node("main.settings_page", "Pengaturan", parent="main.index")
+node("main.settings_section", lambda args: _settings_label(args), parent="main.settings_page")
 
-# Halaman yang sudah ada.
+# Halaman yang sudah ada. Profil dan Keamanan kini bagian Pengaturan (/pengaturan/akun dan /pengaturan/keamanan);
+# rute lama infosys.profile dan infosys.security hanya mengalihkan, tetapi tetap didaftarkan agar tes cakupan lulus.
 node("infosys.profile", "Profil & Pengaturan", parent="infosys.index")
 node("infosys.activity", "Log Aktivitas", parent="infosys.index")
 node("infosys.stats", "Statistik Semua Aplikasi", parent="infosys.index")

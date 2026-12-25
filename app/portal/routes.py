@@ -32,8 +32,8 @@ from ..editor.sanitizer import (
     ContentTooLarge, FONT_CHOICES, MEDIA_NAME_RE, MEDIA_URL_PREFIX, SIZE_CHOICES, sanitize_html, to_text,
 )
 from ..search import related_for
-from ..module_settings import MSG_SAVE_FAILED, get_setting, msg_saved, set_setting
-from ..utils import (MSG_CSRF, admin_required, csrf_valid, log_activity, login_required, now_iso, notify,
+from ..module_settings import MSG_SAVE_FAILED, get_setting, set_setting
+from ..utils import (MSG_CSRF, admin_required, csrf_valid, log_activity, now_iso, notify,
                      slugify)
 from . import bp
 
@@ -393,42 +393,9 @@ def article(slug):
 # Pengaturan: preferensi kategori (UC-PT-04, Member)
 # --------------------------------------------------------------------------
 @bp.route("/pengaturan", methods=["GET", "POST"])
-@login_required
 def settings():
-    db = get_db()
-    categories = get_categories(db)
-    valid = {c["slug"] for c in categories}
-
-    if request.method == "POST":
-        if not csrf_valid():
-            flash(MSG_CSRF, "error")
-            return redirect(url_for("portal.settings"))
-        action = request.form.get("action", "save")
-        if action not in ("save", "reset"):
-            abort(400)
-        # Slug yang tidak dikenal (formulir lama atau diubah manual) diabaikan; urutan mengikuti kategori.
-        submitted = {s.strip().lower() for s in request.form.getlist("categories")}
-        chosen = [] if action == "reset" else [c["slug"] for c in categories if c["slug"] in submitted]
-        try:
-            save_preferred(g.user["id"], chosen)
-        except sqlite3.Error:
-            db.rollback()
-            current_app.logger.exception("Gagal menyimpan preferensi Portal user_id=%s", g.user["id"])
-            flash(MSG_SAVE_FAILED, "error")
-            return redirect(url_for("portal.settings"))
-        if chosen:
-            names = ", ".join(c["name"] for c in categories if c["slug"] in chosen)
-            flash(msg_saved("Portal", f"Beranda Portal kini mendahulukan: {names}."), "success")
-        else:
-            flash("Preferensi dihapus. Beranda Portal kembali diurutkan dari yang terbaru.", "success")
-        return redirect(url_for("portal.settings"))
-
-    return render_template(
-        "portal/settings.html",
-        page_title="Pengaturan Portal",
-        categories=categories,
-        preferred=get_preferred(valid),
-    )
+    """Alamat lama: kategori favorit Portal kini ada di Pengaturan > Konten (308 menjaga metode POST)."""
+    return redirect(url_for("main.settings_section", section="konten"), code=308)
 
 
 # --------------------------------------------------------------------------

@@ -42,7 +42,7 @@ arsitektur dan keamanan ada di [`ARSITEKTUR_DAN_KEAMANAN.md`](ARSITEKTUR_DAN_KEA
 | `/infosys/register` | GET, POST | Registrasi: membuat `users` + `user_settings` + log `register` dalam satu transaksi |
 | `/infosys/login`    | GET, POST | Login; mendukung `?next=<halaman asal>`; mencatat `activity_logs` dan `last_login_at` |
 | `/infosys/logout`   | POST      | Logout (mencatat `activity_logs`); GET hanya mengarahkan ke Beranda |
-| `/infosys/profil`   | GET, POST | Tab Profil di Akun Saya (lihat bagian [Akun Saya](#akun-saya-information-system-fase-2-uc-is-0408)) |
+| `/infosys/profil`   | GET, POST | Dialihkan (308) ke `/pengaturan/akun`; profil kini bagian [Pengaturan terpadu](#pengaturan-satu-halaman-dengan-sidebar-bagian) |
 
 - Validasi inline (Blueprint 5.5) ada di `app/infosys/validation.py` (server) dan `static/js/auth.js` (peramban); aturannya harus sama.
 - Kata sandi: `werkzeug.security.generate_password_hash`; kredensial salah memberi pesan sama untuk email tak dikenal dan kata sandi salah.
@@ -61,10 +61,10 @@ paksa, sidebar menjadi deretan tab horizontal yang bisa digeser (`custom.css` ba
 | Tab | URL | Isi |
 |-----|-----|-----|
 | Ringkasan | `/infosys/` | Kartu akun, 4 statistik singkat, 5 aktivitas terbaru. Guest melihat ajakan masuk |
-| Profil | `/infosys/profil` | Ubah nama, bio (maks. 300), `avatar_url` (https, maks. 500) dengan pratinjau; form terpisah **Ganti kata sandi** (`POST /infosys/profil/sandi`) |
+| Profil | `/pengaturan/akun` (lama: `/infosys/profil`, dialihkan) | Ubah nama, bio (maks. 300), `avatar_url` (https, maks. 500) dengan pratinjau. Form **Ganti kata sandi** pindah ke `/pengaturan/keamanan` (lama: `/infosys/profil/sandi`, dialihkan 308) |
 | Log Aktivitas | `/infosys/log?modul=&halaman=` | Tabel dengan filter aplikasi dan paginasi 10 baris per halaman |
 | Statistik Semua Aplikasi | `/infosys/statistik` | 6 kartu: pesanan, kelas diikuti, rata-rata progres, tutorial tersimpan, thread, balasan; progres per kelas |
-| Pengaturan Keamanan | `/infosys/keamanan?halaman=` | Riwayat login (waktu + IP) dengan paginasi, peringatan bila ada lebih dari satu IP, tautan ganti kata sandi |
+| Keamanan | `/pengaturan/keamanan?halaman=` (lama: `/infosys/keamanan`, dialihkan) | Ganti kata sandi, riwayat login (waktu + IP) dengan paginasi, peringatan bila ada lebih dari satu IP |
 
 **Aturan penting**
 
@@ -165,7 +165,7 @@ Uji: `python -m unittest tests.test_quiz`; panduan manual: [`UJI_MANUAL_KUIS.md`
 | `/elearning/kelas/<id>/kuis` | Mengerjakan kuis, satu soal per layar (UC-EL-05), hanya peserta terdaftar |
 | `POST /elearning/kelas/<id>/kuis/kumpul` | Kumpulkan jawaban; dinilai di server, lalu redirect ke hasil; token CSRF |
 | `/elearning/kelas/<id>/kuis/hasil/<attempt_id>` | Skor, lulus/belum, pembahasan tiap soal, tombol Coba Lagi (UC-EL-06); hanya pemilik percobaan |
-| `/elearning/pengaturan` | Kecepatan video dan target belajar (UC-EL-07) |
+| `/elearning/pengaturan` | Dialihkan (308) ke `/pengaturan/belajar`: kecepatan video dan target belajar (UC-EL-07) |
 
 **CMS Kelas Kreator** (`/elearning/kreator/kelas`): semua pengguna yang masuk dan admin dapat membuat
 kelas, mengatur harga dan thumbnail, mengelola materi, lalu menerbitkannya langsung setelah memiliki minimal satu
@@ -194,7 +194,7 @@ Uji: `python -m unittest tests.test_etutorial tests.test_content_cms_tutorial_po
 - **Detail artikel** (`/portal/artikel/<slug>`): waktu baca (kolom `read_minutes`, bila kosong diperkirakan dari panjang teks), penulis (bila kosong "Redaksi DKE"), tanggal (WIB), jumlah views, dan hingga 3 **artikel terkait** dari kategori yang sama.
 - **CMS kreator** (`/portal/kreator/artikel`): semua pengguna yang masuk dan admin dapat membuat dan mengedit artikelnya, menyunting judul/ringkasan/kategori, mengunggah thumbnail, serta menulis isi dan menyisipkan gambar lewat Editor Konten Terpadu. Artikel dapat diterbitkan langsung; draf tidak tampil di Portal, detail publik, kategori, atau pencarian.
 - **Views**: bertambah lewat `UPDATE articles SET views = views + 1` (atomik). Bawaan: satu kali per sesi peramban untuk tiap artikel supaya muat ulang tidak menggelembungkan angka; HEAD dan 404 tidak dihitung. Untuk menghitung tiap kunjungan, set `COUNT_ONCE_PER_SESSION = False` di `app/portal/routes.py`.
-- **Preferensi kategori** (`/portal/pengaturan`, Member): disimpan di `module_settings` (`portal` / `preferred_categories` = slug dipisah koma). Pengaruhnya pada beranda tanpa filter: artikel featured dari kategori favorit dipilih lebih dulu, kartu kategori favorit tampil lebih dulu (lalu terbaru), dan chip favorit diberi bintang + teks "(favorit)". Preferensi hanya **mengurutkan**, tidak ada artikel yang disembunyikan. Guest diarahkan ke login (UC-PT-04 khusus Member).
+- **Preferensi kategori** (`/pengaturan/konten`, Member; alamat lama `/portal/pengaturan` dialihkan): disimpan di `module_settings` (`portal` / `preferred_categories` = slug dipisah koma). Pengaruhnya pada beranda tanpa filter: artikel featured dari kategori favorit dipilih lebih dulu, kartu kategori favorit tampil lebih dulu (lalu terbaru), dan chip favorit diberi bintang + teks "(favorit)". Preferensi hanya **mengurutkan**, tidak ada artikel yang disembunyikan. Guest diarahkan ke login (UC-PT-04 khusus Member).
 - **Gambar**: semua `<img>` memakai `loading="lazy"`, `decoding="async"`, `width`/`height` (cegah layout bergeser), dan teks `alt` ("Sampul artikel: <judul>"). Sampul lokal ada di `static/img/portal/` (SVG ringan, satu per artikel + `default.svg`); `cover_url` boleh berisi jalur relatif static atau URL http(s), nilai lain (mis. `javascript:`) diganti sampul bawaan. `static/js/portal.js` mengganti gambar yang gagal dimuat dengan sampul bawaan.
 - **Keamanan**: metadata artikel lewat autoescape Jinja; isi HTML dibersihkan saat disimpan dan ditampilkan dengan sanitizer allowlist Editor Konten Terpadu.
 
@@ -211,7 +211,7 @@ Uji: `python -m unittest tests.test_portal tests.test_content_cms_tutorial_porta
 - **Kepemilikan dan moderasi**: hanya penulis yang dapat mengubah topik/balasannya (403 untuk pengguna lain). Pemilik dapat menghapus topik lewat konfirmasi hanya jika belum ada balasan; balasan anak dinaikkan ke induk balasan yang dihapus agar kontribusi tetap ada. Admin tetap memoderasi konten lewat Information System.
 - **Waktu pembaruan**: waktu dibuat tetap dipertahankan; pengeditan menampilkan waktu diperbarui pada topik maupun balasan. Migrasi skema 10 menambahkan metadata pembaruan balasan.
 - **Thread Saya** (`/forum/saya`, Member): daftar thread milik sendiri, jumlah dan jumlah Solved.
-- **Pengaturan** (`/forum/pengaturan`, Member): *privasi profil* (Publik / Hanya anggota / Privat) dan *notifikasi balasan* (Aktif / Nonaktif), disimpan di `module_settings` (`forum` / `profile_privacy` dan `notify_reply`). Privasi mengatur halaman profil Forum `/forum/pengguna/<id>` (bio, tanggal bergabung, ringkasan); nama penulis tetap tampil di thread dan balasannya, email tidak pernah ditampilkan.
+- **Pengaturan** (Member; alamat lama `/forum/pengaturan` dialihkan): *privasi profil* (di `/pengaturan/akun`) (Publik / Hanya anggota / Privat) dan *notifikasi balasan* (Aktif / Nonaktif), disimpan di `module_settings` (`forum` / `profile_privacy` dan `notify_reply`). Privasi mengatur halaman profil Forum `/forum/pengguna/<id>` (bio, tanggal bergabung, ringkasan); nama penulis tetap tampil di thread dan balasannya, email tidak pernah ditampilkan.
 - **Notifikasi**: balasan dari anggota lain membuat baris `notifications` untuk penulis thread (tautan langsung ke balasannya) bila ia mengizinkan; belum diatur dianggap diizinkan. Balasan dari penulis thread sendiri tidak membuat notifikasi. Semuanya dalam satu transaksi dengan penyimpanan balasan.
 - **Keamanan**: judul dan metadata melalui autoescape Jinja; isi editor disanitasi saat disimpan dan dirender ulang lewat `content_html()` (tanpa `|safe` pada template). API unggah/pratinjau memeriksa sesi, asal permintaan, dan CSRF; unggahan memakai validasi gambar, nama acak, kuota, serta penyajian media bersama. SQL memakai parameter; kepemilikan dan hak moderasi diperiksa di server.
 - **Aksesibilitas**: tombol dan chip minimal 44 px; teks putih memakai teal `#0F766E` (5,47:1) karena putih di atas `#0D9488` hanya 3,74:1; status tidak hanya warna; fokus terlihat; dukungan Dark Mode dan Mobile View.
@@ -363,7 +363,7 @@ node("elearning.lesson", _lesson_title, parent="elearning.course_detail")
 ```
 
 Contoh langsung 3 jenjang (E-Learning > judul kelas > Materi N): http://127.0.0.1:5000/dev/ui-test/navigasi/kelas/1/materi/1
-(ikut dimatikan oleh `DKE_UI_TEST=0`). Contoh nyata 2 jenjang: Information System > Profil & Pengaturan.
+(ikut dimatikan oleh `DKE_UI_TEST=0`). Contoh nyata: Information System > Log Aktivitas (2 jenjang) dan Beranda > Pengaturan > Akun (3 jenjang).
 
 ## Integrasi lintas modul (notifikasi, Smart Landing, statistik, pengaturan)
 
@@ -411,7 +411,7 @@ python seed.py
 
 Bila `DKE_ADMIN_PASSWORD` kosong, `seed.py` tetap berhasil dan membuat kata sandi **acak** untuk admin yang dicetak
 **satu kali** di terminal, tepat saat akun dibuat. Catat saat itu juga; kata sandi tidak disimpan di mana pun dan tidak
-akan ditampilkan lagi. Setelah masuk, ganti lewat Information System > Pengaturan Keamanan. Lupa kata sandi admin dari
+akan ditampilkan lagi. Setelah masuk, ganti lewat Pengaturan > Keamanan. Lupa kata sandi admin dari
 seed acak: jalankan `python seed.py --reset` (menghapus semua data) dengan `DKE_ADMIN_PASSWORD` terisi.
 
 **Akun demo (peringatan).** `Demo12345` tertulis di repositori ini, jadi siapa pun bisa mencobanya. Pakai **hanya untuk
@@ -424,9 +424,33 @@ Akun budi/citra/dewi/eko@dke.test hanya pelengkap konten forum dan tidak bisa di
 Uji: `python -m unittest tests.test_seed`.
 
 
-## Pengaturan (satu panel untuk desktop dan mobile)
+## Pengaturan (satu halaman dengan sidebar bagian)
 
-Semua pengaturan ada di SATU panel yang dibuka dari tombol roda gigi (desktop) atau Menu lainnya (layar sempit); halaman penuhnya `/pengaturan`.
+Pengaturan yang dulu terpencar di 8 tempat (panel umum, tab Pengaturan di lima aplikasi, Profil, Keamanan) kini ada di satu halaman,
+`/pengaturan/<bagian>` (kode: `app/main/settings_hub.py`, templat: `main/settings_hub.html` dan `settings/_<bagian>.html`).
+Hanya Tampilan yang terbuka untuk Guest; bagian lain mengarahkan Guest ke halaman masuk lalu kembali.
+
+| Bagian | Isi | Pengaturan lama |
+|---|---|---|
+| Akun | Nama, bio, foto profil; privasi profil Forum | `/infosys/profil`; `/forum/pengaturan` (privasi) |
+| Keamanan | Ganti kata sandi, riwayat masuk | `/infosys/profil/sandi`; `/infosys/keamanan` |
+| Tampilan | Panel pengaturan umum (tema, ukuran teks, kerapatan, aksesibilitas, tata letak, halaman awal) dan **ukuran huruf tutorial** | panel roda gigi; `/etutorial/pengaturan` |
+| Notifikasi | Notifikasi balasan Forum | `/forum/pengaturan` (notifikasi) |
+| Belajar | Kecepatan video, target belajar harian (E-Learning) | `/elearning/pengaturan` |
+| Belanja | Alamat penerima, metode pembayaran favorit | `/ecommerce/pengaturan` |
+| Konten | Kategori favorit Portal | `/portal/pengaturan` |
+
+- **Ukuran teks dan ukuran huruf tutorial** ada berdekatan di Tampilan: Ukuran teks mengubah seluruh DKE; ukuran huruf tutorial hanya isi langkah dan blok kode
+  di E-Tutorial. Keduanya berbasis rem sehingga berlaku bersamaan. Bagian Belajar menyediakan tautan ke pengaturan ini.
+- **Alamat lama dialihkan permanen dengan 308** (metode POST ikut terjaga): `/infosys/profil` dan `/infosys/profil/sandi`, `/infosys/keamanan` (301, `?halaman=` ikut),
+  `/ecommerce/pengaturan`, `/elearning/pengaturan`, `/etutorial/pengaturan`, `/portal/pengaturan`, `/forum/pengaturan`.
+- **Tab Pengaturan di tiap aplikasi** kini tautan ke bagian terkait (E-Commerce > Belanja, E-Learning > Belajar, E-Tutorial > Tampilan, Portal > Konten, Forum > Notifikasi).
+- Validasi, penyimpanan, dan log aktivitas tidak ditulis ulang: hub memanggil fungsi milik aplikasi (`read_settings_form`, `save_settings`, `save_notify`, dst.).
+- Sidebar Control Panel Information System: tab Profil dan Pengaturan Keamanan diganti satu tab **Pengaturan** (menuju Akun).
+
+### Panel umum (dialog) untuk desktop dan mobile
+
+Semua pengaturan ada di SATU panel yang dibuka dari tombol roda gigi (desktop) atau Menu lainnya (layar sempit); halaman penuhnya `/pengaturan` (bagian Tampilan).
 Tombol "T" dan kontrol tersebar (tombol mengambang, menu tema, bagian di Akun dan Beranda) sudah dihapus.
 
 | Kategori | Pengaturan | Penyimpanan |
@@ -436,8 +460,11 @@ Tombol "T" dan kontrol tersebar (tombol mengambang, menu tema, bagian di Akun da
 | Tata letak dan navigasi | Tampilan Mobile (`dke-view`), Saat membuka DKE: Beranda atau Aplikasi terakhir (hanya Member, `landing_mode`) | sama |
 
 Cara kerja: `settings_panel.html` (isi, satu salinan) di dalam `settings_dialog.html` (`<dialog>` modal: fokus terkunci, Esc menutup) atau halaman
-`main/settings.html`. `settings.js` membuka dialog, mengelola panah keyboard dan halaman awal; `display.js` dan `theme.js` menerapkan serta menyimpan
+`main/settings_hub.html` (bagian Tampilan). `settings.js` membuka dialog, mengelola panah keyboard dan halaman awal; `display.js` dan `theme.js` menerapkan serta menyimpan
 nilainya (anti-kedip di `prefs-init.js`). Panduan uji: `docs/UJI_MANUAL_PENGATURAN.md`.
+
+Pesan galat inline (`[data-error-for]`) memakai atribut `hidden` saat tidak ada galat. Class `flex` Tailwind pernah menimpa atribut itu sehingga ikon merah tampil
+di semua kolom; aturan `[data-error-for][hidden] { display: none; }` di `custom.css` (bagian 19) mencegahnya.
 
 
 ## Editor Konten

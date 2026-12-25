@@ -222,7 +222,7 @@ class ForumTestCase(unittest.TestCase):
         return (client or self.client).get(path).get_data(as_text=True)
 
     def csrf(self, client=None):
-        html = (client or self.client).get("/forum/pengaturan").get_data(as_text=True)
+        html = (client or self.client).get("/pengaturan/notifikasi").get_data(as_text=True)
         return re.search(r'name="csrf_token" value="([^"]+)"', html).group(1)
 
     def post(self, path, data=None, client=None, token=True, **kwargs):
@@ -343,7 +343,7 @@ class ListTests(ForumTestCase):
         self.assertIn("halaman=2", page1)
 
     def test_guest_sees_login_redirects_for_member_pages(self):
-        for path in ("/forum/buat", "/forum/saya", "/forum/pengaturan"):
+        for path in ("/forum/buat", "/forum/saya", "/pengaturan/notifikasi"):
             response = self.client.get(path)
             self.assertEqual(response.status_code, 302, path)
             self.assertIn("/infosys/login", response.headers["Location"])
@@ -930,58 +930,78 @@ class MyThreadsTests(ForumTestCase):
 
 # --------------------------------------------------------------------------
 class SettingsTests(ForumTestCase):
-    def save(self, privacy="public", notify="1", **kw):
-        return self.post("/forum/pengaturan", {"profile_privacy": privacy, "notify_reply": notify}, **kw)
+    """Pengaturan Forum kini tersebar di halaman Pengaturan terpadu: privasi di Akun, notifikasi balasan di Notifikasi."""
+    def save_privacy(self, privacy="public", **kw):
+        return self.post("/pengaturan/akun", {"form": "privasi", "profile_privacy": privacy}, **kw)
+
+    def save_notify(self, notify="1", **kw):
+        return self.post("/pengaturan/notifikasi", {"notify_reply": notify}, **kw)
 
     def test_defaults(self):
         self.as_user(2)
-        html = self.get("/forum/pengaturan")
-        self.assertRegex(html, r'name="profile_privacy" value="public"\s+checked')
-        self.assertRegex(html, r'name="notify_reply" value="1"\s+checked')
+        self.assertRegex(self.get("/pengaturan/akun"), r'name="profile_privacy" value="public"\s+checked')
+        self.assertRegex(self.get("/pengaturan/notifikasi"), r'name="notify_reply" value="1"\s+checked')
 
     def test_save_both_settings(self):
         self.as_user(2)
-        response = self.save("private", "0")
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.save_privacy("private").status_code, 302)
+        self.assertEqual(self.save_notify("0").status_code, 302)
         self.assertEqual(self.setting(2, "profile_privacy"), "private")
         self.assertEqual(self.setting(2, "notify_reply"), "0")
-        html = self.get("/forum/pengaturan")
-        self.assertRegex(html, r'name="profile_privacy" value="private"\s+checked')
-        self.assertRegex(html, r'name="notify_reply" value="0"\s+checked')
+        self.assertRegex(self.get("/pengaturan/akun"), r'name="profile_privacy" value="private"\s+checked')
+        self.assertRegex(self.get("/pengaturan/notifikasi"), r'name="notify_reply" value="0"\s+checked')
         self.assertIn("forum_settings", [r[0] for r in self.sql("SELECT action FROM activity_logs WHERE user_id=2")])
+
+    def test_each_form_saves_only_its_own_setting(self):
+        self.as_user(2)
+        self.save_privacy("members")
+        self.assertEqual(self.setting(2, "profile_privacy"), "members")
+        self.assertIsNone(self.setting(2, "notify_reply"))
+        self.save_notify("0")
+        self.assertEqual(self.setting(2, "profile_privacy"), "members")
 
     def test_update_is_upsert_not_duplicate(self):
         self.as_user(2)
-        self.save("members", "1")
-        self.save("private", "0")
+        self.save_privacy("members")
+        self.save_notify("1")
+        self.save_privacy("private")
+        self.save_notify("0")
         self.assertEqual(self.sql("SELECT COUNT(*) FROM module_settings WHERE user_id=2 AND module_key='forum'")[0][0], 2)
 
     def test_invalid_values_rejected(self):
         self.as_user(2)
-        self.save("ngawur", "1")
-        self.save("public", "mungkin")
-        self.save("", "")
+        self.assertEqual(self.save_privacy("ngawur").status_code, 400)
+        self.save_privacy("")
+        self.save_notify("mungkin")
+        self.save_notify("")
         self.assertEqual(self.sql("SELECT COUNT(*) FROM module_settings WHERE user_id=2")[0][0], 0)
 
     def test_csrf_required(self):
         self.as_user(2)
-        self.save("private", "0", token=False)
+        self.save_privacy("private", token=False)
+        self.save_notify("0", token=False)
         self.assertEqual(self.sql("SELECT COUNT(*) FROM module_settings")[0][0], 0)
 
     def test_settings_are_per_user(self):
         self.as_user(2)
-        self.save("private", "0")
+        self.save_privacy("private")
+        self.save_notify("0")
         self.assertIsNone(self.setting(1, "profile_privacy"))
-        self.assertRegex(self.get("/forum/pengaturan", client=self.client_for(1)), r'name="profile_privacy" value="public"\s+checked')
+        self.assertRegex(self.get("/pengaturan/akun", client=self.client_for(1)), r'name="profile_privacy" value="public"\s+checked')
 
     def test_notify_setting_changes_notifications(self):
         self.as_user(1)
-        self.save("public", "0")
+        self.save_notify("0")
         self.reply(1, "Balasan setelah dimatikan", client=self.client_for(2))
         self.assertEqual(self.sql("SELECT COUNT(*) FROM notifications")[0][0], 0)
-        self.save("public", "1")
+        self.save_notify("1")
         self.reply(1, "Balasan setelah dinyalakan", client=self.client_for(2))
         self.assertEqual(self.sql("SELECT COUNT(*) FROM notifications")[0][0], 1)
+
+    def test_old_forum_settings_address_redirects(self):
+        self.as_user(2)
+        r = self.client_for(2).get("/forum/pengaturan")
+        self.assertEqual((r.status_code, r.headers["Location"]), (308, "/pengaturan/notifikasi"))
 
 
 class ProfilePrivacyTests(ForumTestCase):
@@ -1018,7 +1038,7 @@ class ProfilePrivacyTests(ForumTestCase):
 
     def test_privacy_change_takes_effect_through_settings_page(self):
         owner = self.client_for(1)
-        self.post("/forum/pengaturan", {"profile_privacy": "private", "notify_reply": "1"}, client=owner)
+        self.post("/pengaturan/akun", {"form": "privasi", "profile_privacy": "private"}, client=owner)
         self.assertIn("Profil ini privat", self.get("/forum/pengguna/1", client=self.client_for(None)))
 
     def test_missing_or_inactive_user_404(self):
@@ -1190,8 +1210,8 @@ class NavigationAndIntegrationTests(ForumTestCase):
         html = self.get("/forum/")
         self.assertRegex(html, r'href="/forum/"\s+class="fm-nav-link is-active"')
         self.assertIn("Topik Saya", html)
-        self.assertRegex(self.get("/forum/pengaturan", client=self.client_for(1)),
-                         r'href="/forum/pengaturan"\s+class="fm-nav-link is-active"')
+        # Tab Pengaturan kini hanya tautan ke Pengaturan > Notifikasi, bukan halaman milik Forum.
+        self.assertRegex(html, r'href="/pengaturan/notifikasi"\s+class="fm-nav-link"')
 
     def test_launcher_widget_counts_unread_forum_notifications(self):
         self.reply(1, "Balasan memicu widget", client=self.client_for(2))
@@ -1201,7 +1221,7 @@ class NavigationAndIntegrationTests(ForumTestCase):
     def test_activity_log_labels_are_friendly(self):
         owner = self.client_for(2)
         self.reply(1, "Balasan untuk label", client=owner)
-        self.post("/forum/pengaturan", {"profile_privacy": "public", "notify_reply": "1"}, client=owner)
+        self.post("/pengaturan/notifikasi", {"profile_privacy": "public", "notify_reply": "1"}, client=owner)
         html = self.get("/infosys/log", client=owner)
         self.assertIn("Balas topik", html)
         self.assertIn("Ubah pengaturan Forum", html)

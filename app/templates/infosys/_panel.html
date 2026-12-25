@@ -16,8 +16,8 @@
       </div>
     </div>
     <nav class="cp-tabs" aria-label="Tab Akun Saya">
-      {% for key, endpoint, label, ico in PANEL_TABS %}
-        <a href="{{ url_for(endpoint) }}" class="cp-tab{{ ' is-active' if key == tab }}" {% if key == tab %}aria-current="page"{% endif %}>
+      {% for key, endpoint, label, ico, url_args in PANEL_TABS %}
+        <a href="{{ url_for(endpoint, **url_args) }}" class="cp-tab{{ ' is-active' if key == tab }}" {% if key == tab %}aria-current="page"{% endif %}>
           {{ icon(ico, 'h-5 w-5 flex-none') }}<span>{{ label }}</span>
         </a>
       {% endfor %}

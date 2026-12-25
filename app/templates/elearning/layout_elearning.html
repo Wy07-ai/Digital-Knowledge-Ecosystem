@@ -15,9 +15,8 @@
       <a href="{{ url_for('elearning.quiz_history') }}"
          class="el-nav-link {% if ep == 'elearning.quiz_history' %}is-active{% endif %}"
          {% if ep == 'elearning.quiz_history' %}aria-current="page"{% endif %}>Riwayat Kuis</a>
-      <a href="{{ url_for('elearning.settings') }}"
-         class="el-nav-link {% if ep == 'elearning.settings' %}is-active{% endif %}"
-         {% if ep == 'elearning.settings' %}aria-current="page"{% endif %}>Pengaturan</a>
+      {# Pengaturan E-Learning ada di halaman Pengaturan > Belajar. #}
+      <a href="{{ url_for('main.settings_section', section='belajar') }}" class="el-nav-link" data-settings-link="belajar">Pengaturan</a>
       <a href="{{ url_for('elearning.creator_courses') }}"
          class="el-nav-link {% if ep in ('elearning.creator_courses', 'elearning.creator_new_course', 'elearning.creator_edit_course') %}is-active{% endif %}"
          {% if ep in ('elearning.creator_courses', 'elearning.creator_new_course', 'elearning.creator_edit_course') %}aria-current="page"{% endif %}>Kelola Kelas</a>

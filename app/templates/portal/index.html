@@ -32,7 +32,7 @@
   {% if preferred_names %}
     <p class="mb-4 text-sm text-muted">
       Urutan disesuaikan dengan kategori favorit Anda: <strong class="font-semibold text-ink">{{ preferred_names|join(', ') }}</strong>.
-      <a href="{{ url_for('portal.settings') }}" class="font-semibold pt-text underline underline-offset-2">Ubah preferensi</a>
+      <a href="{{ url_for('main.settings_section', section='konten') }}" class="font-semibold pt-text underline underline-offset-2">Ubah preferensi</a>
     </p>
   {% endif %}
 
