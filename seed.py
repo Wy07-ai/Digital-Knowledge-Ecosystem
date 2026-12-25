@@ -41,7 +41,7 @@ import migrate
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 SCHEMA_PATH = os.path.join(BASE_DIR, "schema.sql")
-DEFAULT_DB = os.path.join(BASE_DIR, "instance", "dke.db")
+DEFAULT_DB = os.environ.get("DATABASE_PATH") or os.path.join(BASE_DIR, "instance", "dke.db")
 
 # Jangkar waktu tetap: seluruh stempel waktu dihitung mundur dari sini.
 ANCHOR = datetime(2026, 11, 13, 9, 0, 0, tzinfo=timezone.utc)

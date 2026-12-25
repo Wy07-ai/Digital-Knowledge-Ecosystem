@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: digital-knowledge-ecosystem
+    runtime: python
+    buildCommand: pip install -r requirements.txt && python seed.py --migrate
+    startCommand: gunicorn run:app
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_PATH
+        value: /var/data/dke.db
+      - key: UPLOAD_FOLDER
+        value: /var/data/uploads
+      - key: DKE_UI_TEST
+        value: "0"
+      - key: DKE_BEHIND_PROXY
+        value: "1"
+    disks:
+      - name: dke-data
+        mountPath: /var/data
+        sizeGB: 1

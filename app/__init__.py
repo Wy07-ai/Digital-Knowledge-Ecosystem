@@ -17,12 +17,12 @@ from .utils import csrf_token, current_login_url, notification_summary, safe_url
 DEV_SECRET_KEY = "dev-only-ganti-di-produksi"
 
 SECRET_KEY_HELP = """\
-SECRET_KEY belum aman: DKE_SECRET_KEY tidak diisi (atau masih nilai bawaan) padahal mode debug mati.
+SECRET_KEY belum aman: SECRET_KEY atau DKE_SECRET_KEY tidak diisi (atau masih nilai bawaan) padahal mode debug mati.
 Kunci ini menandatangani cookie sesi; siapa pun yang mengetahuinya bisa login sebagai pengguna mana pun.
 
 Buat kunci acak, lalu isi sebelum menjalankan aplikasi:
     python -c "import secrets; print(secrets.token_hex(32))"
-    export DKE_SECRET_KEY=<hasil perintah di atas>      # PowerShell: $env:DKE_SECRET_KEY="<hasil>"
+    export SECRET_KEY=<hasil perintah di atas>          # lokal juga bisa memakai DKE_SECRET_KEY
     python run.py
 
 Hanya untuk pengembangan di komputer sendiri (kunci bawaan boleh, debugger aktif):
@@ -73,12 +73,13 @@ NO_TRACK_ENDPOINTS = {"infosys.login", "infosys.register", "infosys.logout"}
 def create_app(test_config=None):
     app = Flask(__name__, instance_relative_config=True)
     app.config.from_mapping(
-        # Wajib diisi lewat DKE_SECRET_KEY kecuali mode debug (lihat _check_secret_key).
-        SECRET_KEY=os.environ.get("DKE_SECRET_KEY", "").strip() or DEV_SECRET_KEY,
-        DATABASE=os.path.join(app.instance_path, "dke.db"),
+        # Wajib diisi lewat SECRET_KEY (Render) atau DKE_SECRET_KEY (kompatibilitas lokal).
+        SECRET_KEY=(os.environ.get("SECRET_KEY", "").strip()
+                    or os.environ.get("DKE_SECRET_KEY", "").strip() or DEV_SECRET_KEY),
+        DATABASE=os.environ.get("DATABASE_PATH") or os.path.join(app.instance_path, "dke.db"),
         # Editor Konten: berkas gambar unggahan (metadata ada di tabel media_files, BUKAN blob di SQLite).
         # Batas: EDITOR_MAX_IMAGE_BYTES (5 MB), EDITOR_USER_QUOTA_BYTES (50 MB), EDITOR_UPLOADS_PER_10_MIN (30).
-        UPLOAD_FOLDER=os.path.join(app.instance_path, "uploads"),
+        UPLOAD_FOLDER=os.environ.get("UPLOAD_FOLDER") or os.path.join(app.instance_path, "uploads"),
         # Halaman uji komponen (/dev/ui-test). Matikan di produksi: DKE_UI_TEST=0
         UI_TEST_PAGE=os.environ.get("DKE_UI_TEST", "1") == "1",
         # Cookie sesi, ProxyFix, dan header keamanan (lihat app/security.py): DKE_HTTPS, DKE_BEHIND_PROXY, DKE_PROXY_HOPS
