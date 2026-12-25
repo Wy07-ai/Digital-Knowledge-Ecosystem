@@ -95,6 +95,19 @@
       {% endif %}
     </article>
 
+    {% if progress %}
+      {% set is_done = current in progress.done %}
+      <div class="mt-5">
+        <p class="text-sm text-muted">{{ progress.done|length }} dari {{ total }} langkah selesai</p>
+        <progress class="dke-progress" max="100" value="{{ progress.percent }}" aria-label="Langkah selesai"></progress>
+        <form class="mt-3" method="post" action="{{ url_for('etutorial.complete_step', slug=tutorial.slug, step_no=current) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="{{ 'undo' if is_done else 'done' }}">
+          <button type="submit" class="btn btn-secondary">{{ icon('check', 'h-5 w-5') }}{{ 'Batalkan tanda selesai' if is_done else 'Tandai selesai' }}</button>
+        </form>
+      </div>
+    {% endif %}
+
     {# ---- Sebelumnya / Berikutnya ---- #}
     <div class="et-nav-row mt-6">
       {% if current > 1 %}
@@ -113,7 +126,7 @@
       {% endif %}
     </div>
 
-    {% if current == total %}
+    {% if current == total and (not progress or progress.done|length == total) %}
       <section class="et-done mt-6 rounded-xl border border-line bg-surface p-5" aria-labelledby="selesai-judul">
         <h2 id="selesai-judul" class="font-bold">Tutorial selesai</h2>
         <p class="mt-1 text-muted">Ini langkah terakhir. Coba ulangi tanpa menyalin kode untuk menguji pemahaman Anda.</p>

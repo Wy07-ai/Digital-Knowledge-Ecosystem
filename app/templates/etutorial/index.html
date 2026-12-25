@@ -48,7 +48,7 @@
     <p class="mb-3 text-sm text-muted" aria-live="polite">Menampilkan {{ tutorials|length }} dari {{ total_count }} tutorial.</p>
     <div class="card-grid grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
       {% for t in tutorials %}
-        {{ tutorial_card(t, saved=t.id in saved_ids) }}
+        {{ tutorial_card(t, saved=t.id in saved_ids, progress=progress_map.get(t.id)) }}
       {% endfor %}
     </div>
   {% elif total_count %}

@@ -63,6 +63,7 @@ EXPECTED_TABLES = [
     "articles",
     "threads", "posts",
     "content_documents", "media_files", "product_images", "creator_permissions", "product_files",
+    "tutorial_step_progress", "tutorial_last_step", "learning_paths", "learning_path_items",
 ]
 
 
@@ -1446,11 +1447,42 @@ def _search_index_matches(conn):
     return all(actual.get(kind, 0) == n for kind, n in expected.items())
 
 
+PATHS = [
+    ("web-developer-pemula", "Web Developer Pemula", "Dari mengenal web sampai bertanya di forum.",
+     ("html", "javascript")),
+    ("data-dan-python", "Dasar Data dan Python", "Belajar Python, lalu menyimpan data dengan SQL.",
+     ("python", "sql")),
+]
+
+
+def seed_paths(conn):
+    """Jalur contoh dari konten yang ada. Aman diulang; jalur yang sudah ada tidak diubah."""
+    for slug, title, summary, words in PATHS:
+        if conn.execute("SELECT 1 FROM learning_paths WHERE slug = ?", (slug,)).fetchone():
+            continue
+        items = []
+        for kind, table, limit in (("article", "articles", 1), ("course", "courses", 2), ("tutorial", "tutorials", 2)):
+            found = []
+            for word in words:
+                row = conn.execute(f"SELECT id FROM {table} WHERE slug LIKE ? ORDER BY id LIMIT 1",
+                                   (f"%{word}%",)).fetchone()
+                if row and row[0] not in found:
+                    found.append(row[0])
+            if kind == "article" and not found:
+                found = [r[0] for r in conn.execute("SELECT id FROM articles ORDER BY id LIMIT 1")]
+            items += [(kind, item_id) for item_id in found[:limit]]
+        items.append(("forum", None))
+        path_id = conn.execute("INSERT INTO learning_paths (title, slug, summary) VALUES (?, ?, ?)",
+                               (title, slug, summary)).lastrowid
+        conn.executemany("INSERT INTO learning_path_items VALUES (?, ?, ?, ?)",
+                         [(path_id, n, kind, item_id) for n, (kind, item_id) in enumerate(items, 1)])
+
+
 def run_checks(conn):
     """Pemeriksaan kewajaran data. Mengembalikan jumlah pemeriksaan yang gagal."""
     tables = set(migrate.user_tables(conn))      # tanpa tabel virtual FTS5 dan bayangannya
     checks = [
-        ("28 tabel (23 Blueprint + 5 CMS, media, file produk, dan izin kreator)", tables == set(EXPECTED_TABLES)),
+        ("32 tabel (23 Blueprint + CMS, progres, dan jalur belajar)", tables == set(EXPECTED_TABLES)),
         ("kategori ada untuk 5 modul berkonten",
          scalar(conn, "SELECT COUNT(DISTINCT module_key) FROM categories") == 5),
         ("12 produk, minimal 1 bertipe kursus dengan course_id valid",
@@ -1597,6 +1629,7 @@ def main(argv=None):
         seed_articles(conn, cats, users[ADMIN_EMAIL])
         seed_forum(conn, cats, users)
         seed_activity(conn, users, courses, products, tutorials)
+        seed_paths(conn)
         conn.commit()
     except Exception:
         conn.rollback()

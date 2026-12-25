@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Jalur Belajar{% endblock %}
+{% block content %}
+<h1 class="text-2xl font-bold">Jalur Belajar</h1>
+<p class="mt-1 text-muted">Urutan artikel, kelas, tutorial, dan diskusi untuk satu tujuan.</p>
+<div class="mt-5 grid gap-4 md:grid-cols-2">
+  {% for p in paths %}
+  <article class="rounded-xl border border-line bg-surface p-4">
+    <h2 class="text-lg font-bold"><a class="link-tap hover:underline" href="{{ url_for('main.path_detail', slug=p.slug) }}">{{ p.title }}</a></h2>
+    <p class="mt-1 text-sm text-muted">{{ p.summary }}</p>
+  {% if current_user %}
+    <p class="mt-3 text-sm text-muted">{{ p.done }} dari {{ p.total }} kelas dan tutorial selesai</p>
+    <progress class="dke-progress" max="100" value="{{ p.percent }}" aria-label="Progres {{ p.title }}"></progress>
+  {% else %}
+    <p class="mt-3 text-sm text-muted"><a class="underline" href="{{ login_url() }}">Masuk</a> untuk melacak progres.</p>
+  {% endif %}
+  </article>
+  {% else %}
+  <p class="text-muted">Belum ada jalur belajar.</p>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -76,6 +76,11 @@ def _article_title(args):
     return row["title"] if row else "Artikel"
 
 
+def _path_title(args):
+    row = get_db().execute("SELECT title FROM learning_paths WHERE slug = ?", (args["slug"],)).fetchone()
+    return row["title"] if row else "Jalur"
+
+
 def _tutorial_title(args):
     row = get_db().execute(
         "SELECT title FROM tutorials WHERE slug = ? AND publication_status = 'approved' "
@@ -168,6 +173,8 @@ def _settings_label(args):
 # Beranda dan Pencarian: Beranda > Pencarian (Beranda bukan modul, jadi perlu node sendiri sebagai akar).
 node("main.index", "Beranda")
 node("main.search", "Pencarian", parent="main.index")
+node("main.paths", "Jalur Belajar", parent="main.index")
+node("main.path_detail", _path_title, parent="main.paths")
 node("main.settings_page", "Pengaturan", parent="main.index")
 node("main.settings_section", lambda args: _settings_label(args), parent="main.settings_page")
 

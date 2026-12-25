@@ -28,6 +28,7 @@ from ..editor.sanitizer import (
 )
 from ..search import related_for
 from ..messages import MSG_CHANGE_FAILED
+from ..progress import tutorial_progress
 from ..module_settings import MSG_SAVE_FAILED, get_setting, set_setting
 from ..utils import (MSG_CSRF, admin_required, csrf_valid, is_safe_next, log_activity, login_required, now_iso,
                      notify, slugify)
@@ -204,6 +205,7 @@ def index():
         all_cat_count=sum(1 for t in everything if matches(t, None, difficulty)),
         all_diff_count=sum(1 for t in everything if matches(t, category, None)),
         saved_ids=saved_ids,
+        progress_map=_progress_map(tutorials),
         format_minutes=format_minutes,
     )
 
@@ -213,6 +215,55 @@ def index():
 # --------------------------------------------------------------------------
 def _bookmarked(tut):
     return g.user is not None and is_bookmarked(g.user["id"], tut["id"])
+
+
+def _progress_map(tutorials):
+    if g.user is None:
+        return {}
+    return {t["id"]: tutorial_progress(g.user["id"], t["id"]) for t in tutorials}
+
+
+def _remember_step(tutorial_id, step_id):
+    """Best-effort: halaman baca tetap terbuka walau penyimpanan gagal."""
+    db = get_db()
+    try:
+        db.execute("INSERT INTO tutorial_last_step (user_id, tutorial_id, step_id) VALUES (?, ?, ?) "
+                   "ON CONFLICT (user_id, tutorial_id) DO UPDATE SET step_id = excluded.step_id",
+                   (g.user["id"], tutorial_id, step_id))
+        db.commit()
+    except sqlite3.Error:
+        db.rollback()
+        current_app.logger.warning("Gagal mencatat langkah terakhir tutorial=%s", tutorial_id)
+
+
+@bp.route("/tutorial/<slug>/langkah/<int:step_no>/selesai", methods=["POST"])
+@login_required
+def complete_step(slug, step_no):
+    tut = get_tutorial(slug)
+    if tut is None:
+        abort(404)
+    steps = get_steps(tut["id"])
+    if not 1 <= step_no <= len(steps):
+        abort(404)
+    target = url_for("etutorial.tutorial", slug=slug, step_no=step_no)
+    if not csrf_valid():
+        flash(MSG_CSRF, "error")
+        return redirect(target)
+    action = request.form.get("action")
+    if action not in ("done", "undo"):
+        abort(400)
+    db = get_db()
+    try:
+        sql = ("INSERT OR IGNORE INTO tutorial_step_progress (user_id, step_id) VALUES (?, ?)" if action == "done"
+               else "DELETE FROM tutorial_step_progress WHERE user_id = ? AND step_id = ?")
+        db.execute(sql, (g.user["id"], steps[step_no - 1]["id"]))
+        db.commit()
+        flash("Langkah ditandai selesai." if action == "done" else "Tanda selesai dibatalkan.", "success")
+    except sqlite3.Error:
+        db.rollback()
+        current_app.logger.exception("Gagal menyimpan progres tutorial=%s", tut["id"])
+        flash(MSG_CHANGE_FAILED, "error")
+    return redirect(target)
 
 
 @bp.route("/tutorial/<slug>", defaults={"step_no": 1})
@@ -234,6 +285,12 @@ def tutorial(slug, step_no):
         return redirect(url_for("etutorial.tutorial", slug=slug, step_no=max(1, min(step_no, total))))
 
     step = dict(steps[step_no - 1])
+    progress = None
+    if g.user is not None:
+        # /tutorial/<slug> tanpa nomor hanya pintu masuk; yang dicatat adalah halaman langkah.
+        if "/langkah/" in request.path:
+            _remember_step(tut["id"], step["id"])
+        progress = tutorial_progress(g.user["id"], tut["id"])
     step["paragraphs"] = paragraphs(step["body"])
     step["language"] = clean_language(step["code_language"])
     return render_template(
@@ -245,6 +302,7 @@ def tutorial(slug, step_no):
         total=total,
         current=step_no,
         percent=round(step_no * 100 / total),
+        progress=progress,
         bookmarked=_bookmarked(tut),
         font=get_font_size(),
         format_minutes=format_minutes,
@@ -310,9 +368,10 @@ def saved():
         ) + " ORDER BY datetime(b.created_at) DESC, t.id DESC",
         (g.user["id"],),
     ).fetchall()
+    tutorials = [_tutorial_view(r) for r in rows]
     return render_template(
         "etutorial/saved.html", page_title="Tersimpan",
-        tutorials=[_tutorial_view(r) for r in rows], format_minutes=format_minutes,
+        tutorials=tutorials, progress_map=_progress_map(tutorials), format_minutes=format_minutes,
     )
 
 
