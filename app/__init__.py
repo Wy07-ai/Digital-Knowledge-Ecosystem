@@ -71,15 +71,21 @@ NO_TRACK_ENDPOINTS = {"infosys.login", "infosys.register", "infosys.logout"}
 
 
 def create_app(test_config=None):
-    app = Flask(__name__, instance_relative_config=True)
+    is_vercel = os.environ.get("VERCEL") == "1"
+    instance_path = os.environ.get("INSTANCE_PATH")
+    if not instance_path and is_vercel:
+        instance_path = "/tmp/dke-instance"
+    app = Flask(__name__, instance_relative_config=True, instance_path=instance_path)
+    default_database = ("/tmp/dke.db" if is_vercel else os.path.join(app.instance_path, "dke.db"))
+    default_uploads = ("/tmp/dke-uploads" if is_vercel else os.path.join(app.instance_path, "uploads"))
     app.config.from_mapping(
         # Wajib diisi lewat SECRET_KEY (Render) atau DKE_SECRET_KEY (kompatibilitas lokal).
         SECRET_KEY=(os.environ.get("SECRET_KEY", "").strip()
                     or os.environ.get("DKE_SECRET_KEY", "").strip() or DEV_SECRET_KEY),
-        DATABASE=os.environ.get("DATABASE_PATH") or os.path.join(app.instance_path, "dke.db"),
+        DATABASE=os.environ.get("DATABASE_PATH") or default_database,
         # Editor Konten: berkas gambar unggahan (metadata ada di tabel media_files, BUKAN blob di SQLite).
         # Batas: EDITOR_MAX_IMAGE_BYTES (5 MB), EDITOR_USER_QUOTA_BYTES (50 MB), EDITOR_UPLOADS_PER_10_MIN (30).
-        UPLOAD_FOLDER=os.environ.get("UPLOAD_FOLDER") or os.path.join(app.instance_path, "uploads"),
+        UPLOAD_FOLDER=os.environ.get("UPLOAD_FOLDER") or default_uploads,
         # Halaman uji komponen (/dev/ui-test). Matikan di produksi: DKE_UI_TEST=0
         UI_TEST_PAGE=os.environ.get("DKE_UI_TEST", "1") == "1",
         # Cookie sesi, ProxyFix, dan header keamanan (lihat app/security.py): DKE_HTTPS, DKE_BEHIND_PROXY, DKE_PROXY_HOPS
@@ -90,6 +96,8 @@ def create_app(test_config=None):
     _check_secret_key(app)
 
     os.makedirs(app.instance_path, exist_ok=True)
+    os.makedirs(os.path.dirname(os.path.abspath(app.config["DATABASE"])), exist_ok=True)
+    os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
     db.init_app(app)
 
     _register_blueprints(app)
