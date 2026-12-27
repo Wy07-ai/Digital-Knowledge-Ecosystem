@@ -3,6 +3,8 @@
 Jalankan:  python -m unittest discover -s tests -v
 Dua pengguna (Rina dan Budi) berbagi satu database supaya terbukti data tidak bocor antar akun.
 """
+import csv
+import io
 import json
 import os
 import re
@@ -86,7 +88,7 @@ class PanelTestCase(unittest.TestCase):
 class AksesTest(PanelTestCase):
     def test_semua_tab_butuh_login(self):
         for path in ("/pengaturan/akun", "/infosys/log", "/infosys/statistik", "/infosys/statistik/data",
-                     "/pengaturan/keamanan"):
+                     "/infosys/log/ekspor", "/infosys/statistik/ekspor", "/pengaturan/keamanan"):
             r = self.client.get(path)
             self.assertEqual(r.status_code, 302, path)
             self.assertIn("/infosys/login?next=", r.headers["Location"])
@@ -470,6 +472,77 @@ class StatistikTest(PanelTestCase):
         html = self.html("/infosys/statistik")
         self.assertIn("Belum ada materi", html)
         self.assertIn('data-stat-value>-<', html)
+
+
+class EksporTest(PanelTestCase):
+    def _csv(self, path):
+        r = self.client.get(path)
+        self.assertEqual(r.status_code, 200, path)
+        self.assertEqual(r.mimetype, "text/csv")
+        self.assertIn("attachment;", r.headers["Content-Disposition"])
+        self.assertEqual(r.headers["Cache-Control"], "no-store")
+        text = r.get_data(as_text=True)
+        self.assertTrue(text.startswith("\ufeff"))
+        return list(csv.reader(io.StringIO(text.lstrip("\ufeff"))))
+
+    def test_tombol_unduh_ada_di_log_dan_statistik(self):
+        self.login()
+        log = self.html("/infosys/log")
+        stats = self.html("/infosys/statistik")
+        self.assertIn('data-export="log"', log)
+        self.assertIn("/infosys/log/ekspor", log)
+        self.assertIn('data-export="statistik"', stats)
+        self.assertIn("/infosys/statistik/ekspor", stats)
+
+    def test_csv_log_hanya_milik_akun_yang_masuk(self):
+        self.sql("INSERT INTO activity_logs (user_id, module_key, action, detail, ip_address, created_at) "
+                 "VALUES (1,'forum','reply','rahasia rina','1.1.1.1','2026-11-01T01:00:00+00:00'),"
+                 "(2,'ecommerce','checkout','rahasia budi','2.2.2.2','2026-11-02T01:00:00+00:00'),"
+                 "(1,'infosys','login','=masuk rina','1.1.1.1','2026-11-03T01:00:00+00:00')")
+        self.login(1)
+        rows = self._csv("/infosys/log/ekspor?user_id=2&halaman=2")
+        self.assertEqual(rows[0], ["Waktu", "Aplikasi", "Aktivitas", "Detail", "IP"])
+        self.assertEqual([row[3] for row in rows[1:]], ["'=masuk rina", "rahasia rina"])
+        self.assertEqual(rows[1][1], "Information System")
+        self.assertEqual(rows[1][2], "Masuk")
+        self.assertNotIn("rahasia budi", str(rows))
+        self.assertNotIn("2.2.2.2", str(rows))
+        filtered = self.html("/infosys/log?modul=forum")
+        self.assertIn("/infosys/log/ekspor?modul=forum", filtered)
+        forum = self._csv("/infosys/log/ekspor?modul=forum&user_id=2")
+        self.assertEqual([row[3] for row in forum[1:]], ["rahasia rina"])
+        self.assertEqual(self.client.get("/infosys/log/ekspor?modul=forum").headers["Content-Disposition"],
+                         'attachment; filename="log-aktivitas-forum.csv"')
+        semua = self._csv("/infosys/log/ekspor?modul=tidak-ada")
+        self.assertEqual(len(semua), 3)
+        self.login(2)
+        budi = self._csv("/infosys/log/ekspor")
+        self.assertEqual([row[3] for row in budi[1:]], ["rahasia budi"])
+        self.assertNotIn("rahasia rina", str(budi))
+
+    def test_csv_statistik_hanya_milik_akun_yang_masuk(self):
+        StatistikTest.seed_content(self)
+        self.sql("INSERT INTO orders (id, order_code, user_id, total, status) "
+                 "VALUES (1,'DKE-1',1,100000,'paid'),(2,'DKE-2',1,50000,'cancelled'),(3,'DKE-3',2,999000,'paid')")
+        self.sql("INSERT INTO enrollments (user_id, course_id) VALUES (1,1),(1,2),(2,1)")
+        for lid in (11, 12):
+            self.sql("INSERT INTO lesson_progress (user_id, lesson_id) VALUES (1,?)", (lid,))
+        for lid in (11, 12, 13, 14):
+            self.sql("INSERT INTO lesson_progress (user_id, lesson_id) VALUES (2,?)", (lid,))
+        self.login(1)
+        rows = self._csv("/infosys/statistik/ekspor?user_id=2")
+        data = {(row[0], row[1]): row[2] for row in rows[1:]}
+        self.assertEqual(data[("ringkasan", "Jumlah pesanan")], "2")
+        self.assertEqual(data[("ringkasan", "Total belanja")], "100000")
+        self.assertEqual(data[("progres", "Python Dasar")], "50")
+        self.assertEqual(data[("progres", "Desain UI")], "0")
+        self.assertNotIn("999000", str(rows))
+        self.login(2)
+        budi = {(row[0], row[1]): row[2] for row in self._csv("/infosys/statistik/ekspor")[1:]}
+        self.assertEqual(budi[("ringkasan", "Jumlah pesanan")], "1")
+        self.assertEqual(budi[("ringkasan", "Total belanja")], "999000")
+        self.assertEqual(budi[("progres", "Python Dasar")], "100")
+        self.assertNotIn("Desain UI", budi)
 
 
 class KeamananTest(PanelTestCase):

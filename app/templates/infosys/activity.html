@@ -6,6 +6,11 @@
 {% block panel %}
   <h1 class="text-3xl font-bold tracking-tight">Log Aktivitas</h1>
   <p class="mt-1 text-muted">Riwayat tindakan akun Anda, dari yang terbaru. Hanya Anda yang bisa melihatnya.</p>
+  <div class="mt-4 flex flex-wrap items-center gap-3">
+    <a class="btn btn-secondary" data-export="log"
+       href="{{ url_for('infosys.export_activity', modul=module) if module else url_for('infosys.export_activity') }}">Unduh CSV</a>
+    <p class="text-sm text-muted">Berkas hanya berisi data akun Anda{% if module %}, untuk aplikasi yang dipilih{% endif %}.</p>
+  </div>
 
   {% if all_total == 0 %}
     {{ empty_state('Belum ada aktivitas', 'Aktivitas Anda di semua aplikasi akan tercatat di sini.', 'Jelajahi aplikasi', url_for('main.index'), 'list') }}

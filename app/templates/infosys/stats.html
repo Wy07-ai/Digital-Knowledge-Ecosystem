@@ -30,6 +30,10 @@
   {%- endmacro %}
   <h1 class="text-3xl font-bold tracking-tight">Statistik Semua Aplikasi</h1>
   <p class="mt-1 text-muted">Angka dari keenam aplikasi DKE untuk akun Anda. Jumlah artikel Portal bersifat umum.</p>
+  <div class="mt-4 flex flex-wrap items-center gap-3">
+    <a class="btn btn-secondary" data-export="statistik" href="{{ url_for('infosys.export_stats') }}">Unduh CSV</a>
+    <p class="text-sm text-muted">Berkas hanya berisi data akun Anda.</p>
+  </div>
 
   {% if stats.is_empty %}
     {{ empty_state('Belum ada statistik', 'Angka akan muncul setelah Anda berbelanja, mengikuti kelas, menyimpan tutorial, atau berdiskusi di forum.', 'Jelajahi aplikasi', url_for('main.index'), 'chart') }}

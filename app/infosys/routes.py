@@ -9,13 +9,15 @@ UC-IS-07 Ringkasan   : GET      /infosys/
 UC-IS-04 Profil      : GET/POST /infosys/profil          (nama, bio, avatar_url)
 UC-IS-05 Kata sandi  : POST     /infosys/profil/sandi
 UC-IS-06 Log         : GET      /infosys/log?modul=&halaman=
+                       GET      /infosys/log/ekspor       (CSV, hanya akun yang sedang masuk)
 UC-IS-07 Statistik   : GET      /infosys/statistik
                        GET      /infosys/statistik/data   (JSON grafik, hanya akun yang sedang masuk)
+                       GET      /infosys/statistik/ekspor (CSV, hanya akun yang sedang masuk)
 UC-IS-08 Keamanan    : GET      /infosys/keamanan?halaman=   (riwayat login)
 """
 import sqlite3
 
-from flask import flash, g, jsonify, redirect, render_template, request, session, url_for
+from flask import Response, flash, g, jsonify, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .. import DEFAULT_SETTINGS, MODULE_BY_KEY
@@ -97,6 +99,13 @@ def _panel(template, tab, title, status=200, **ctx):
     return render_template(template, tab=tab, page_title=title, **ctx), status
 
 
+def _csv_download(text, filename):
+    resp = Response("\ufeff" + text, mimetype="text/csv; charset=utf-8")
+    resp.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 def _url_with(endpoint, **params):
     return url_for(endpoint, **{k: v for k, v in params.items() if v not in (None, "", 1)})
 
@@ -160,6 +169,15 @@ def activity():
                   pager=_pagination_ctx("infosys.activity", info, modul=module))
 
 
+@bp.route("/log/ekspor")
+@login_required
+def export_activity():
+    raw = (request.args.get("modul") or "").strip()
+    module = raw if raw in MODULE_BY_KEY else None
+    filename = f"log-aktivitas-{module}.csv" if module else "log-aktivitas.csv"
+    return _csv_download(panel.logs_csv(get_db(), _uid(), module), filename)
+
+
 # --------------------------------------------------------------------------
 # UC-IS-07 Statistik lintas modul
 # --------------------------------------------------------------------------
@@ -179,6 +197,12 @@ def stats_data():
     resp = jsonify(panel.chart_data(get_db(), _uid()))
     resp.headers["Cache-Control"] = "no-store"
     return resp
+
+
+@bp.route("/statistik/ekspor")
+@login_required
+def export_stats():
+    return _csv_download(panel.stats_csv(get_db(), _uid()), "statistik.csv")
 
 
 # --------------------------------------------------------------------------

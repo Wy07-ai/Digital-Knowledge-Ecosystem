@@ -4,6 +4,8 @@ ATURAN KEAMANAN: setiap fungsi di sini menerima `user_id` dari sesi (g.user["id"
 dari query string/form, dan SETIAP kueri memakai `WHERE user_id = ?`. Dengan begitu tidak ada
 jalur untuk membaca data milik pengguna lain (IDOR).
 """
+import csv
+import io
 from datetime import datetime, timedelta, timezone
 
 from .. import MODULE_BY_KEY, MODULES
@@ -259,6 +261,67 @@ def user_stats(db, user_id):
     }
     stats["is_empty"] = not any(stats[k] for k in ("orders", "courses", "bookmarks", "threads", "posts"))
     return stats, courses
+
+
+def _csv_cell(value):
+    text = "-" if value is None or value == "" else str(value)
+    if text.lstrip()[:1] in ("=", "+", "-", "@"):
+        return "'" + text
+    return text
+
+
+def _csv_text(rows):
+    buf = io.StringIO()
+    writer = csv.writer(buf, lineterminator="\r\n")
+    for row in rows:
+        writer.writerow([_csv_cell(cell) for cell in row])
+    return buf.getvalue()
+
+
+def logs_csv(db, user_id, module=None):
+    """CSV seluruh log akun ini (bukan satu halaman). `module` hanya kunci aplikasi yang sah."""
+    rows = [["Waktu", "Aplikasi", "Aktivitas", "Detail", "IP"]]
+    sql = ("SELECT module_key, action, detail, ip_address, created_at "
+           "FROM activity_logs WHERE user_id = ?")
+    params = [user_id]
+    if module:
+        sql += " AND module_key = ?"
+        params.append(module)
+    sql += " ORDER BY created_at DESC, id DESC"
+    for row in db.execute(sql, params):
+        name = MODULE_BY_KEY.get(row["module_key"], {}).get("name") or "-"
+        rows.append([
+            format_time(row["created_at"]),
+            name,
+            action_label(row["action"]),
+            row["detail"],
+            row["ip_address"],
+        ])
+    return _csv_text(rows)
+
+
+def stats_csv(db, user_id):
+    """CSV angka, progres kelas, dan aktivitas aplikasi milik satu akun."""
+    stats, courses = user_stats(db, user_id)
+    rows = [["bagian", "label", "nilai"]]
+    summary = (
+        ("Jumlah pesanan", stats["orders"]),
+        ("Total belanja", stats["spent"]),
+        ("Kelas diikuti", stats["courses"]),
+        ("Rata-rata progres", "-" if stats["avg_progress"] is None else stats["avg_progress"]),
+        ("Tutorial tersimpan", stats["bookmarks"]),
+        ("Topik dibuat", stats["threads"]),
+        ("Balasan", stats["posts"]),
+        ("Kuis lulus", stats["quizzes_passed"]),
+        ("Kategori favorit", stats["fav_categories"]),
+        ("Aktivitas tercatat", stats["activities"]),
+        ("Riwayat masuk", stats["logins"]),
+    )
+    rows.extend(["ringkasan", label, value] for label, value in summary)
+    for course in courses:
+        rows.append(["progres", course["title"], "-" if course["percent"] is None else course["percent"]])
+    rows.extend(["aktivitas", module["name"], count] for module, count in module_activity(db, user_id))
+    return _csv_text(rows)
 
 
 def initials(name):
