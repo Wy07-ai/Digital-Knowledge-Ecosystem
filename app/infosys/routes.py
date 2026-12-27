@@ -10,11 +10,12 @@ UC-IS-04 Profil      : GET/POST /infosys/profil          (nama, bio, avatar_url)
 UC-IS-05 Kata sandi  : POST     /infosys/profil/sandi
 UC-IS-06 Log         : GET      /infosys/log?modul=&halaman=
 UC-IS-07 Statistik   : GET      /infosys/statistik
+                       GET      /infosys/statistik/data   (JSON grafik, hanya akun yang sedang masuk)
 UC-IS-08 Keamanan    : GET      /infosys/keamanan?halaman=   (riwayat login)
 """
 import sqlite3
 
-from flask import flash, g, redirect, render_template, request, session, url_for
+from flask import flash, g, jsonify, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .. import DEFAULT_SETTINGS, MODULE_BY_KEY
@@ -165,10 +166,19 @@ def activity():
 @bp.route("/statistik")
 @login_required
 def stats():
-    db = get_db()
-    stats_, courses = panel.user_stats(db, _uid())
+    db, uid = get_db(), _uid()
+    stats_, courses = panel.user_stats(db, uid)
     return _panel("infosys/stats.html", "statistik", "Statistik Semua Aplikasi",
-                  stats=stats_, courses=courses, activity=panel.module_activity(db, _uid()))
+                  stats=stats_, courses=courses, activity=panel.module_activity(db, uid),
+                  charts=panel.chart_data(db, uid))
+
+
+@bp.route("/statistik/data")
+@login_required
+def stats_data():
+    resp = jsonify(panel.chart_data(get_db(), _uid()))
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 # --------------------------------------------------------------------------

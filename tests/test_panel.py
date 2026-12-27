@@ -3,6 +3,7 @@
 Jalankan:  python -m unittest discover -s tests -v
 Dua pengguna (Rina dan Budi) berbagi satu database supaya terbukti data tidak bocor antar akun.
 """
+import json
 import os
 import re
 import shutil
@@ -84,7 +85,8 @@ class PanelTestCase(unittest.TestCase):
 
 class AksesTest(PanelTestCase):
     def test_semua_tab_butuh_login(self):
-        for path in ("/pengaturan/akun", "/infosys/log", "/infosys/statistik", "/pengaturan/keamanan"):
+        for path in ("/pengaturan/akun", "/infosys/log", "/infosys/statistik", "/infosys/statistik/data",
+                     "/pengaturan/keamanan"):
             r = self.client.get(path)
             self.assertEqual(r.status_code, 302, path)
             self.assertIn("/infosys/login?next=", r.headers["Location"])
@@ -375,6 +377,7 @@ class StatistikTest(PanelTestCase):
         html = self.html("/infosys/statistik")
         self.assertIn("Belum ada statistik", html)
         self.assertNotIn("data-stat-card", html)
+        self.assertNotIn("data-chart=", html)
 
     def test_kartu_dan_angka_milik_sendiri(self):
         self.seed_content()
@@ -416,6 +419,49 @@ class StatistikTest(PanelTestCase):
         self.assertIn("Muncul setelah Anda mengikuti kelas.", html)
         self.assertIn('data-empty="courses"', html)
         self.assertIn('data-stat-value>-<', html)
+
+    def _seed_rina(self):
+        self.seed_content()
+        self.sql("INSERT INTO orders (id, order_code, user_id, total, status) VALUES (1,'DKE-1',1,100000,'paid'),(2,'DKE-2',1,50000,'cancelled'),(3,'DKE-3',2,999000,'paid')")
+        self.sql("INSERT INTO enrollments (user_id, course_id) VALUES (1,1),(1,2),(2,1)")
+        for lid in (11, 12, 21, 22, 23, 24):
+            self.sql("INSERT INTO lesson_progress (user_id, lesson_id) VALUES (1,?)", (lid,))
+        for lid in (11, 12, 13, 14):
+            self.sql("INSERT INTO lesson_progress (user_id, lesson_id) VALUES (2,?)", (lid,))
+        self.sql("INSERT INTO posts (thread_id, user_id, body) VALUES (3,1,'x'),(3,1,'y'),(1,1,'z'),(3,2,'q')")
+        self.sql("INSERT INTO activity_logs (user_id, module_key, action) VALUES (1,'forum','reply'),(2,'ecommerce','checkout')")
+
+    def test_grafik_memuat_data_akun_yang_masuk(self):
+        self._seed_rina()
+        self.login(1)
+        html = self.html("/infosys/statistik")
+        self.assertGreaterEqual(len(re.findall(r'data-chart="', html)), 3)
+        self.assertIn("/static/vendor/chart.umd.min.js", html)
+        self.assertIn("/static/js/stats-charts.js", html)
+        self.assertNotIn("cdn.jsdelivr.net", html)
+        self.assertNotIn("999.000", html)
+        payload = json.loads(re.search(r'id="stats-chart-data">(.*?)</script>', html, re.S).group(1))
+        self.assertEqual(dict(zip(payload["progress"]["labels"], payload["progress"]["values"])),
+                         {"Python Dasar": 50, "Desain UI": 100})
+        self.assertEqual(payload["orders"]["values"], [1, 0, 1])
+        self.assertEqual(payload["forum"]["values"], [2, 3])
+        self.assertEqual(payload["modules"]["values"][payload["modules"]["labels"].index("Forum")], 1)
+        self.assertEqual(payload["modules"]["values"][payload["modules"]["labels"].index("E-Commerce")], 0)
+        self.assertEqual(payload["progress"]["colors"], ["#4F46E5"])
+        api = self.client.get("/infosys/statistik/data?user_id=2")
+        self.assertEqual(api.status_code, 200)
+        self.assertEqual(api.headers["Cache-Control"], "no-store")
+        self.assertEqual(api.get_json(), payload)
+
+    def test_endpoint_grafik_tidak_membocorkan_akun_lain(self):
+        self._seed_rina()
+        self.login(2)
+        body = self.client.get("/infosys/statistik/data").get_json()
+        self.assertEqual(dict(zip(body["progress"]["labels"], body["progress"]["values"])), {"Python Dasar": 100})
+        self.assertEqual(body["orders"]["values"], [1, 0, 0])
+        self.assertEqual(body["forum"]["values"], [1, 1])
+        self.assertEqual(body["modules"]["values"][body["modules"]["labels"].index("E-Commerce")], 1)
+        self.assertNotIn("Desain UI", body["progress"]["labels"])
 
     def test_kelas_tanpa_materi_tidak_merusak_rata_rata(self):
         self.sql("INSERT INTO courses (id, title, slug) VALUES (9,'Kosong','kosong')")

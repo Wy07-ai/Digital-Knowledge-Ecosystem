@@ -6,7 +6,7 @@ jalur untuk membaca data milik pengguna lain (IDOR).
 """
 from datetime import datetime, timedelta, timezone
 
-from .. import MODULES
+from .. import MODULE_BY_KEY, MODULES
 from ..module_settings import get_setting
 
 PER_PAGE = 10
@@ -185,6 +185,51 @@ def module_activity(db, user_id):
     """Jumlah log aktivitas akun ini untuk KEENAM modul (0 bila belum ada): [(modul, jumlah)]."""
     counts = module_counts(db, user_id)
     return [(m, counts.get(m["key"], 0)) for m in MODULES]
+
+
+_ORDER_SERIES = (
+    ("paid", "Lunas", "#047857"),
+    ("pending", "Menunggu", "#F59E0B"),
+    ("cancelled", "Dibatalkan", "#64748B"),
+)
+
+
+def _chart_series(key, labels, values, colors, unit="", maximum=None, accent=False):
+    labels, values = list(labels), [int(v) for v in values]
+    return {
+        "id": key,
+        "labels": labels,
+        "values": values,
+        "colors": list(colors),
+        "unit": unit,
+        "max": maximum,
+        "accent": accent,
+        "points": [{"label": label, "value": value} for label, value in zip(labels, values)],
+    }
+
+
+def chart_data(db, user_id):
+    """Deret grafik milik satu pengguna. `user_id` hanya dari sesi, tidak pernah dari permintaan."""
+    courses = [c for c in course_progress(db, user_id) if c["percent"] is not None]
+    by_status = {r["status"]: r["n"] for r in db.execute(
+        "SELECT status, COUNT(*) AS n FROM orders WHERE user_id = ? GROUP BY status", (user_id,))}
+    threads = db.execute("SELECT COUNT(*) FROM threads WHERE user_id = ?", (user_id,)).fetchone()[0]
+    posts = db.execute("SELECT COUNT(*) FROM posts WHERE user_id = ?", (user_id,)).fetchone()[0]
+    activity = module_activity(db, user_id)
+    forum = MODULE_BY_KEY["forum"]["accent"]
+    return {
+        "progress": _chart_series(
+            "progress", [c["title"] for c in courses], [c["percent"] for c in courses],
+            [MODULE_BY_KEY["infosys"]["accent"]], "%", 100, accent=True),
+        "orders": _chart_series(
+            "orders", [label for _, label, _c in _ORDER_SERIES],
+            [by_status.get(key, 0) for key, _label, _c in _ORDER_SERIES],
+            [color for _key, _label, color in _ORDER_SERIES], "pesanan"),
+        "forum": _chart_series("forum", ["Topik dibuat", "Balasan"], [threads, posts], [forum, "#115E59"]),
+        "modules": _chart_series(
+            "modules", [m["name"] for m, _n in activity], [n for _m, n in activity],
+            [m["accent"] for m, _n in activity], "aktivitas"),
+    }
 
 
 def user_stats(db, user_id):

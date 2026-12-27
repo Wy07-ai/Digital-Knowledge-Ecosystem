@@ -22,7 +22,8 @@ CACHEABLE_HEADER = "X-DKE-Cacheable"
 NO_USER_ENDPOINTS = frozenset({"static", "main.service_worker", "main.web_manifest", "main.offline"})
 
 # Berkas statis yang disimpan saat service worker dipasang (semuanya publik).
-PRECACHE_DIRS = (("css", (".css",)), ("fonts", (".woff2",)), ("js", (".js",)), (os.path.join("img", "pwa"), (".png", ".svg")))
+PRECACHE_DIRS = (("css", (".css",)), ("fonts", (".woff2",)), ("js", (".js",)), ("vendor", (".js",)),
+                  (os.path.join("img", "pwa"), (".png", ".svg")))
 
 
 def _static_files(app):

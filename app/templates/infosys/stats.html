@@ -3,6 +3,31 @@
 {% from "infosys/_panel_macros.html" import stat_card, badge_module with context %}
 {% block title %}Statistik Semua Aplikasi{% endblock %}
 {% block panel %}
+  {% macro chart_card(key, title, hint) -%}
+  {% set series = charts[key] %}
+  <article class="min-w-0 rounded-xl border border-line bg-surface p-4" data-chart-card="{{ key }}">
+    <h3 class="font-semibold">{{ title }}</h3>
+    <p class="mt-1 text-sm text-muted">{{ hint }}</p>
+    {% if series.labels %}
+      <div class="stat-chart">
+        <canvas data-chart="{{ key }}" role="img" aria-label="{{ title }}"></canvas>
+      </div>
+      <div class="stat-chart-keys">
+        {% for point in series.points %}
+          <button type="button" data-chart-key="{{ key }}" data-index="{{ loop.index0 }}" aria-pressed="true"
+                  class="stat-chart-key{% if series.accent %} stat-chart-key--accent{% endif %}"
+                  {% if not series.accent and series.colors %}style="--swatch: {{ series.colors[loop.index0] if series.colors|length > loop.index0 else series.colors[0] }}"{% endif %}>
+            <span class="stat-chart-swatch" aria-hidden="true"></span>
+            <span>{{ point.label }}</span>
+            <span class="tabular-nums">{% if series.unit == '%' %}{{ point.value }}%{% else %}{{ point.value }}{% endif %}</span>
+          </button>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="mt-3 rounded-xl border border-dashed border-line p-4 text-center text-sm text-muted" data-chart-empty="{{ key }}">Belum ada angka untuk grafik ini.</p>
+    {% endif %}
+  </article>
+  {%- endmacro %}
   <h1 class="text-3xl font-bold tracking-tight">Statistik Semua Aplikasi</h1>
   <p class="mt-1 text-muted">Angka dari keenam aplikasi DKE untuk akun Anda. Jumlah artikel Portal bersifat umum.</p>
 
@@ -21,6 +46,18 @@
       {{ stat_card('Kategori favorit', stats.fav_categories, 'Kategori Portal yang Anda dahulukan.' if stats.fav_categories else 'Belum memilih kategori favorit.', 'portal', url_for('main.settings_section', section='konten')) }}
       {{ stat_card('Aktivitas tercatat', stats.activities, (stats.logins ~ ' kali masuk.') if stats.logins else 'Belum ada riwayat masuk.', 'infosys', url_for('infosys.activity')) }}
     </div>
+
+    <section class="mt-6" aria-labelledby="h-grafik" data-stats-charts>
+      <h2 id="h-grafik" class="text-lg font-semibold">Grafik aktivitas</h2>
+      <p class="mt-1 text-sm text-muted">Arahkan atau pilih tombol di bawah grafik untuk menyorot angkanya.</p>
+      <div class="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {{ chart_card('progress', 'Progres belajar', 'Persen materi selesai pada kelas yang diikuti.') }}
+        {{ chart_card('orders', 'Jumlah pesanan', 'Pesanan Anda menurut status pembayaran.') }}
+        {{ chart_card('forum', 'Aktivitas forum', 'Topik dan balasan yang Anda tulis.') }}
+        {{ chart_card('modules', 'Aktivitas per aplikasi', 'Catatan aktivitas pada tiap aplikasi.') }}
+      </div>
+      <script type="application/json" id="stats-chart-data">{{ charts|tojson }}</script>
+    </section>
 
     <section class="mt-6" aria-labelledby="h-modul">
       <h2 id="h-modul" class="text-lg font-semibold">Aktivitas per aplikasi</h2>
@@ -58,4 +95,11 @@
       {% endif %}
     </section>
   {% endif %}
+{% endblock %}
+{% block scripts_extra %}
+{% if not stats.is_empty %}
+<script defer src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+<script defer src="{{ url_for('static', filename='js/stats-charts.js') }}"></script>
+{% endif %}
+<script defer src="{{ url_for('static', filename='js/panel.js') }}"></script>
 {% endblock %}
