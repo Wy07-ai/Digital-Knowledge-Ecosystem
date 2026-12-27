@@ -390,6 +390,62 @@ class EcommerceTests(unittest.TestCase):
         self.add_post(1)
         self.assertEqual(self.sql("SELECT COUNT(*) FROM cart_items")[0][0], 0)
 
+    def test_status_pesanan_berubah_dan_faktur_hanya_milik_sendiri(self):
+        self.login()
+        self.sql(
+            "INSERT INTO orders (id, order_code, user_id, total, status, payment_method, recipient_name, address) "
+            "VALUES (1, 'DKE-20261101-0001', 1, 79000, 'pending', 'transfer', 'Demo Pengguna', 'Jl. Melati')"
+        )
+        self.sql("INSERT INTO order_items (order_id, product_id, unit_price, qty) VALUES (1, 1, 79000, 1)")
+        self.sql("INSERT INTO users (id, full_name, email, password_hash) VALUES (2, 'Budi', 'budi@dke.test', 'x')")
+        self.sql(
+            "INSERT INTO orders (id, order_code, user_id, total, status, payment_method, recipient_name, address) "
+            "VALUES (2, 'DKE-20261101-0002', 2, 999000, 'paid', 'transfer', 'Budi', 'Alamat Budi')"
+        )
+        detail = self.client.get("/ecommerce/pesanan/DKE-20261101-0001").get_data(as_text=True)
+        self.assertIn('data-order-status="pending"', detail)
+        self.assertIn("Menunggu", detail)
+        self.assertIn('data-order-advance="paid"', detail)
+        self.assertNotIn("Unduh faktur PDF", detail)
+        token = re.search(r'name="csrf_token" value="([^"]+)"', detail).group(1)
+        self.client.post("/ecommerce/pesanan/DKE-20261101-0001/status", data={"csrf_token": "salah"})
+        self.assertEqual(self.sql("SELECT status FROM orders WHERE id = 1")[0][0], "pending")
+        paid = self.client.post("/ecommerce/pesanan/DKE-20261101-0001/status", data={"csrf_token": token})
+        self.assertEqual(paid.status_code, 302)
+        self.assertEqual(self.sql("SELECT status FROM orders WHERE id = 1")[0][0], "paid")
+        self.assertEqual(self.sql("SELECT user_id, course_id, source FROM enrollments"), [(1, 1, "order")])
+        page = self.client.get("/ecommerce/pesanan/DKE-20261101-0001").get_data(as_text=True)
+        self.assertIn('data-order-status="paid"', page)
+        self.assertIn("Lunas", page)
+        self.assertIn("Unduh faktur PDF", page)
+        pdf = self.client.get("/ecommerce/pesanan/DKE-20261101-0001/faktur")
+        self.assertEqual(pdf.status_code, 200)
+        self.assertEqual(pdf.mimetype, "application/pdf")
+        self.assertTrue(pdf.data.startswith(b"%PDF"))
+        self.assertIn(b"DKE-20261101-0001", pdf.data)
+        self.assertIn(b"Rp 79.000", pdf.data)
+        self.assertNotIn(b"999000", pdf.data)
+        self.assertNotIn(b"Alamat Budi", pdf.data)
+        self.assertIn('filename="faktur-DKE-20261101-0001.pdf"', pdf.headers["Content-Disposition"])
+        self.assertEqual(pdf.headers["Cache-Control"], "no-store")
+        self.assertEqual(self.client.get("/ecommerce/pesanan/DKE-20261101-0002/faktur").status_code, 404)
+        self.assertEqual(
+            self.client.post("/ecommerce/pesanan/DKE-20261101-0002/status", data={"csrf_token": token}).status_code,
+            404,
+        )
+        self.assertEqual(self.sql("SELECT status FROM orders WHERE id = 2")[0][0], "paid")
+        done = self.client.post("/ecommerce/pesanan/DKE-20261101-0001/status", data={"csrf_token": token})
+        self.assertEqual(self.sql("SELECT status FROM orders WHERE id = 1")[0][0], "completed")
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM enrollments")[0][0], 1)
+        finished = self.client.get("/ecommerce/pesanan/DKE-20261101-0001").get_data(as_text=True)
+        self.assertIn('data-order-status="completed"', finished)
+        self.assertIn("Selesai", finished)
+        self.assertIn("Unduh faktur PDF", finished)
+        self.assertNotIn("data-order-advance", finished)
+        closed = self.client.post("/ecommerce/pesanan/DKE-20261101-0001/status", data={"csrf_token": token})
+        self.assertEqual(closed.status_code, 302)
+        self.assertEqual(self.sql("SELECT status FROM orders WHERE id = 1")[0][0], "completed")
+
 
 if __name__ == "__main__":
     unittest.main()

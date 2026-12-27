@@ -25,6 +25,8 @@ ACTION_LABELS = {
     "password_change_failed": "Gagal mengubah kata sandi",
     "enroll": "Ikut kelas",
     "checkout": "Bayar pesanan",
+    "order_paid": "Tandai pesanan lunas",
+    "order_completed": "Tandai pesanan selesai",
     "quiz_passed": "Lulus kuis",
     "quiz_failed": "Kuis belum lulus",
     "quiz_create": "Membuat kuis",
@@ -193,6 +195,7 @@ _ORDER_SERIES = (
     ("paid", "Lunas", "#047857"),
     ("pending", "Menunggu", "#F59E0B"),
     ("cancelled", "Dibatalkan", "#64748B"),
+    ("completed", "Selesai", "#4F46E5"),
 )
 
 
@@ -237,7 +240,7 @@ def chart_data(db, user_id):
 def user_stats(db, user_id):
     """Angka statistik lintas modul milik satu pengguna."""
     orders = db.execute(
-        "SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN status = 'paid' THEN total END), 0) AS spent "
+        "SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN status IN ('paid', 'completed') THEN total END), 0) AS spent "
         "FROM orders WHERE user_id = ?", (user_id,)).fetchone()
     courses = course_progress(db, user_id)
     measurable = [c["percent"] for c in courses if c["percent"] is not None]

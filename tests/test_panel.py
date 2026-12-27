@@ -445,7 +445,7 @@ class StatistikTest(PanelTestCase):
         payload = json.loads(re.search(r'id="stats-chart-data">(.*?)</script>', html, re.S).group(1))
         self.assertEqual(dict(zip(payload["progress"]["labels"], payload["progress"]["values"])),
                          {"Python Dasar": 50, "Desain UI": 100})
-        self.assertEqual(payload["orders"]["values"], [1, 0, 1])
+        self.assertEqual(payload["orders"]["values"], [1, 0, 1, 0])
         self.assertEqual(payload["forum"]["values"], [2, 3])
         self.assertEqual(payload["modules"]["values"][payload["modules"]["labels"].index("Forum")], 1)
         self.assertEqual(payload["modules"]["values"][payload["modules"]["labels"].index("E-Commerce")], 0)
@@ -460,7 +460,7 @@ class StatistikTest(PanelTestCase):
         self.login(2)
         body = self.client.get("/infosys/statistik/data").get_json()
         self.assertEqual(dict(zip(body["progress"]["labels"], body["progress"]["values"])), {"Python Dasar": 100})
-        self.assertEqual(body["orders"]["values"], [1, 0, 0])
+        self.assertEqual(body["orders"]["values"], [1, 0, 0, 0])
         self.assertEqual(body["forum"]["values"], [1, 1])
         self.assertEqual(body["modules"]["values"][body["modules"]["labels"].index("E-Commerce")], 1)
         self.assertNotIn("Desain UI", body["progress"]["labels"])

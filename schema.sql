@@ -159,8 +159,8 @@ CREATE TABLE IF NOT EXISTS orders (
   order_code TEXT NOT NULL UNIQUE,              -- mis. DKE-20261112-0001
   user_id INTEGER NOT NULL REFERENCES users(id),
   total INTEGER NOT NULL CHECK (total >= 0),
-  status TEXT NOT NULL DEFAULT 'paid'           -- pending | paid | cancelled (simulasi)
-    CHECK (status IN ('pending', 'paid', 'cancelled')),
+  status TEXT NOT NULL DEFAULT 'paid'           -- pending | paid | completed | cancelled
+    CHECK (status IN ('pending', 'paid', 'completed', 'cancelled')),
   payment_method TEXT                           -- simulasi: transfer | e-wallet | kartu (boleh NULL)
     CHECK (payment_method IS NULL OR payment_method IN ('transfer', 'e-wallet', 'kartu')),
   recipient_name TEXT, address TEXT,            -- salinan alamat saat checkout
@@ -555,7 +555,7 @@ END;
 -- ===== VERSI SKEMA =====
 -- Harus sama dengan nomor migrasi terbaru di migrations/ (dijaga tests/test_migrations.py).
 -- schema.sql hanya dipakai untuk database KOSONG; database yang sudah ada dinaikkan lewat `python seed.py --migrate`.
-PRAGMA user_version = 17;
+PRAGMA user_version = 18;
 
 -- ===== PROGRES & JALUR BELAJAR (4 tabel) =====
 CREATE TABLE IF NOT EXISTS tutorial_step_progress (

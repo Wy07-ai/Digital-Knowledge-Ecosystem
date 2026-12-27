@@ -3,8 +3,8 @@ import secrets
 import sqlite3
 from datetime import datetime
 
-from flask import (abort, current_app, flash, g, jsonify, redirect, render_template, request, send_file,
-                   url_for)
+from flask import (Response, abort, current_app, flash, g, jsonify, redirect, render_template, request,
+                    send_file, url_for)
 
 from ..db import get_db
 from ..editor import media
@@ -21,6 +21,7 @@ from ..messages import (
 from ..utils import (MSG_CSRF, admin_required, csrf_valid, login_required, log_activity, now_iso,
                      notify, safe_next, slugify)
 from . import bp, files
+from .invoice import build_invoice_pdf, invoice_lines
 
 MAX_CART_QTY = 99
 PRODUCT_TYPES = (
@@ -39,6 +40,15 @@ PAYMENT_METHODS = (
     ("e-wallet", "E-Wallet (simulasi)"),
     ("kartu", "Kartu (simulasi)"),
 )
+ORDER_STATUS_LABELS = {
+    "pending": "Menunggu",
+    "paid": "Lunas",
+    "completed": "Selesai",
+    "cancelled": "Dibatalkan",
+}
+ORDER_NEXT_STATUS = {"pending": "paid", "paid": "completed"}
+FULFILLED_STATUSES = ("paid", "completed")
+_STATUS_LOCKED = "Tahap pesanan ini tidak bisa diubah. Muat ulang halaman, lalu coba lagi."
 SETTINGS_KEYS = {
     "address": "shipping_address",
     "payment": "preferred_payment_method",
@@ -136,6 +146,25 @@ def _save_ecommerce_settings(user_id, address, payment_method):
 
 def _payment_label(value):
     return dict(PAYMENT_METHODS).get(value, "")
+
+
+def _status_label(value):
+    return ORDER_STATUS_LABELS.get(value, value or "-")
+
+
+def _enroll_order_courses(db, user_id, order_id):
+    rows = db.execute(
+        "SELECT p.course_id FROM order_items oi JOIN products p ON p.id = oi.product_id "
+        "WHERE oi.order_id = ? AND p.product_type = 'course' AND p.course_id IS NOT NULL",
+        (order_id,),
+    ).fetchall()
+    created_at = now_iso()
+    for row in rows:
+        db.execute(
+            "INSERT OR IGNORE INTO enrollments (user_id, course_id, source, order_id, enrolled_at) "
+            "VALUES (?, ?, 'order', ?, ?)",
+            (user_id, row["course_id"], order_id, created_at),
+        )
 
 
 def _new_order_code(db, order_date):
@@ -632,6 +661,7 @@ def orders():
         page_title="Pesanan Saya",
         orders=rows,
         payment_label=_payment_label,
+        status_label=_status_label,
     )
 
 
@@ -668,7 +698,94 @@ def order_detail(order_code):
         downloadable_types=files.ALLOWED_EXTENSIONS,
         human_size=media.human_size,
         payment_label=_payment_label(order["payment_method"]),
+        status_label=_status_label(order["status"]),
+        next_status=ORDER_NEXT_STATUS.get(order["status"]),
+        fulfilled=order["status"] in FULFILLED_STATUSES,
     )
+
+
+@bp.route("/pesanan/<order_code>/status", methods=["POST"])
+@login_required
+def order_status(order_code):
+    if not csrf_valid():
+        flash(MSG_CSRF, "error")
+        return redirect(url_for("ecommerce.order_detail", order_code=order_code))
+    db = get_db()
+    user_id = g.user["id"]
+    order = db.execute(
+        "SELECT id, status FROM orders WHERE order_code = ? AND user_id = ?",
+        (order_code, user_id),
+    ).fetchone()
+    if order is None:
+        abort(404)
+    target = ORDER_NEXT_STATUS.get(order["status"])
+    if target is None:
+        flash(_STATUS_LOCKED, "error")
+        return redirect(url_for("ecommerce.order_detail", order_code=order_code))
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        updated = db.execute(
+            "UPDATE orders SET status = ? WHERE id = ? AND user_id = ? AND status = ?",
+            (target, order["id"], user_id, order["status"]),
+        ).rowcount
+        if updated != 1:
+            db.rollback()
+            flash(_STATUS_LOCKED, "error")
+            return redirect(url_for("ecommerce.order_detail", order_code=order_code))
+        if target == "paid":
+            _enroll_order_courses(db, user_id, order["id"])
+        label = _status_label(target)
+        notify(
+            user_id,
+            f"Pesanan {label.lower()}",
+            f"Pesanan {order_code} sekarang {label.lower()}",
+            link=url_for("ecommerce.order_detail", order_code=order_code),
+            module="ecommerce",
+            commit=False,
+        )
+        log_activity(
+            "ecommerce",
+            "order_paid" if target == "paid" else "order_completed",
+            f"Pesanan {order_code} menjadi {label.lower()}",
+            user_id=user_id,
+            commit=False,
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+        current_app.logger.exception("Gagal mengubah status pesanan %s", order_code)
+        flash("Status pesanan belum berubah. Muat ulang halaman, lalu coba lagi.", "error")
+        return redirect(url_for("ecommerce.order_detail", order_code=order_code))
+    flash(f"Pesanan ditandai {label.lower()}.", "success")
+    return redirect(url_for("ecommerce.order_detail", order_code=order_code))
+
+
+@bp.route("/pesanan/<order_code>/faktur")
+@login_required
+def order_invoice(order_code):
+    db = get_db()
+    order = db.execute(
+        "SELECT * FROM orders WHERE order_code = ? AND user_id = ?",
+        (order_code, g.user["id"]),
+    ).fetchone()
+    if order is None:
+        abort(404)
+    if order["status"] not in FULFILLED_STATUSES:
+        flash("Faktur tersedia setelah pesanan lunas.", "warning")
+        return redirect(url_for("ecommerce.order_detail", order_code=order["order_code"]))
+    items = db.execute(
+        "SELECT oi.unit_price, oi.qty, p.name FROM order_items oi "
+        "JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ? ORDER BY oi.id",
+        (order["id"],),
+    ).fetchall()
+    pdf = build_invoice_pdf(invoice_lines(
+        order, items, _payment_label(order["payment_method"]), _status_label(order["status"]),
+    ))
+    filename = "".join(ch for ch in order["order_code"] if ch.isalnum() or ch in "-_.") or "faktur"
+    resp = Response(pdf, mimetype="application/pdf")
+    resp.headers["Content-Disposition"] = f'attachment; filename="faktur-{filename}.pdf"'
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 # --------------------------------------------------------------------------
@@ -683,7 +800,7 @@ def library():
         "MAX(o.created_at) AS bought_at "
         "FROM orders o JOIN order_items oi ON oi.order_id = o.id JOIN products p ON p.id = oi.product_id "
         "LEFT JOIN product_files f ON f.product_id = p.id "
-        "WHERE o.user_id = ? AND o.status = 'paid' "
+        "WHERE o.user_id = ? AND o.status IN ('paid', 'completed') "
         "AND (p.product_type IN ('ebook', 'template') OR f.product_id IS NOT NULL) "
         "GROUP BY p.id ORDER BY bought_at DESC, p.id DESC",
         (g.user["id"],),

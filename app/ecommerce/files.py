@@ -133,7 +133,7 @@ def record(db, product_id, prepared, stored_name, user_id):
 def has_purchased(db, user_id, product_id):
     return db.execute(
         "SELECT 1 FROM orders o JOIN order_items oi ON oi.order_id = o.id "
-        "WHERE o.user_id = ? AND o.status = 'paid' AND oi.product_id = ? LIMIT 1",
+        "WHERE o.user_id = ? AND o.status IN ('paid', 'completed') AND oi.product_id = ? LIMIT 1",
         (user_id, product_id),
     ).fetchone() is not None
 

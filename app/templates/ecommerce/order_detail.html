@@ -7,14 +7,29 @@
       <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-white/70 text-amber-800 dark:bg-black/20 dark:text-amber-100">
         {{ icon('check', 'h-8 w-8') }}
       </span>
-      <h1 class="text-3xl font-bold tracking-tight">Pesanan berhasil dibuat</h1>
-      <p class="mt-1">Pembayaran simulasi berhasil dicatat.</p>
+      {% if order.status == 'completed' %}
+        <h1 class="text-3xl font-bold tracking-tight">Pesanan selesai</h1>
+        <p class="mt-1">Pesanan ini sudah ditandai selesai.</p>
+      {% elif order.status == 'pending' %}
+        <h1 class="text-3xl font-bold tracking-tight">Menunggu pembayaran</h1>
+        <p class="mt-1">Pembayaran simulasi belum dicatat.</p>
+      {% elif order.status == 'cancelled' %}
+        <h1 class="text-3xl font-bold tracking-tight">Pesanan dibatalkan</h1>
+        <p class="mt-1">Pesanan ini tidak dilanjutkan.</p>
+      {% else %}
+        <h1 class="text-3xl font-bold tracking-tight">Pesanan berhasil dibuat</h1>
+        <p class="mt-1">Pembayaran simulasi berhasil dicatat.</p>
+      {% endif %}
     </header>
     <div class="p-6 sm:p-8">
       <dl class="grid gap-4 sm:grid-cols-2">
         <div>
           <dt class="text-sm text-muted">Kode pesanan</dt>
           <dd class="mt-1 font-bold">{{ order.order_code }}</dd>
+        </div>
+        <div>
+          <dt class="text-sm text-muted">Status pesanan</dt>
+          <dd class="mt-1 font-semibold" data-order-status="{{ order.status }}">{{ status_label }}</dd>
         </div>
         <div>
           <dt class="text-sm text-muted">Metode pembayaran</dt>
@@ -33,7 +48,7 @@
             <span>
               <a href="{{ url_for('ecommerce.product', slug=item.slug) }}" class="font-semibold underline underline-offset-2">{{ item.name }}</a>
               <span class="block text-muted">{{ item.qty }} × {{ item.unit_price|rupiah }}</span>
-              {% if order.status == 'paid' and item.moderation_status == 'visible' and item.file_name %}
+              {% if fulfilled and item.moderation_status == 'visible' and item.file_name %}
                 <a href="{{ url_for('ecommerce.download', product_id=item.product_id) }}" class="btn btn--primary mt-2"
                    aria-label="Unduh {{ item.name }}">Unduh ({{ human_size(item.file_size) }})</a>
               {% elif item.product_type in downloadable_types %}
@@ -49,6 +64,15 @@
         <span class="ecommerce-price text-lg font-bold">{{ order.total|rupiah }}</span>
       </div>
       <div class="mt-7 flex flex-wrap gap-3">
+        {% if fulfilled %}
+          <a class="btn btn-secondary" data-export="faktur" href="{{ url_for('ecommerce.order_invoice', order_code=order.order_code) }}">Unduh faktur PDF</a>
+        {% endif %}
+        {% if next_status %}
+          <form method="post" action="{{ url_for('ecommerce.order_status', order_code=order.order_code) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn--primary" data-order-advance="{{ next_status }}">{% if next_status == 'paid' %}Tandai lunas{% else %}Tandai selesai{% endif %}</button>
+          </form>
+        {% endif %}
         {% if has_course %}<a href="{{ url_for('elearning.my_courses') }}" class="btn btn--primary">Mulai belajar di Kelas Saya</a>{% endif %}
         {% if has_digital %}<a href="{{ url_for('ecommerce.library') }}" class="btn btn-secondary">Pustaka Saya</a>{% endif %}
         <a href="{{ url_for('ecommerce.orders') }}" class="btn {{ 'btn--secondary' if has_course else 'btn--primary' }}">Pesanan Saya</a>
