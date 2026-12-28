@@ -12,9 +12,28 @@ Variabel lingkungan:
     DKE_BEHIND_PROXY=1  percayai X-Forwarded-For/-Proto dari reverse proxy (DKE_PROXY_HOPS=jumlah proxy)
 """
 import os
+import shutil
 import sys
 
 from flask.helpers import get_debug_flag
+
+# Vercel serverless: filesystem is read-only except /tmp. Set paths and seed DB if needed.
+if os.environ.get("VERCEL") == "1":
+    os.environ.setdefault("INSTANCE_PATH", "/tmp/dke-instance")
+    os.environ.setdefault("DATABASE_PATH", "/tmp/dke.db")
+    os.environ.setdefault("UPLOAD_FOLDER", "/tmp/dke-uploads")
+
+    database_path = os.environ.get("DATABASE_PATH", "/tmp/dke.db")
+    os.makedirs(os.path.dirname(os.path.abspath(database_path)), exist_ok=True)
+    os.makedirs(os.environ.get("UPLOAD_FOLDER", "/tmp/dke-uploads"), exist_ok=True)
+
+    if not os.path.exists(database_path):
+        bundled_database = os.path.join(os.path.dirname(__file__), "instance", "dke.db")
+        if os.path.isfile(bundled_database):
+            shutil.copy2(bundled_database, database_path)
+        else:
+            import seed
+            seed.main(["--db", database_path])
 
 from app import ConfigError, create_app
 
