@@ -95,6 +95,7 @@ memang memakainya.
 | keranjang | Daftar produk yang akan dibeli | Halaman keranjang | cart |
 | pesanan | Transaksi pembelian | Pesanan Saya, detail pesanan | order |
 | topik | Satu pertanyaan atau diskusi di Forum | Forum, Topik Saya | thread |
+| suka | Tanda setuju pada topik atau balasan | Forum | like, upvote |
 | diskusi | Percakapan di Forum (umum) | Tab Diskusi | -- |
 | balasan | Jawaban/komentar pada diskusi | Forum, statistik | reply, komentar |
 | solusi / terjawab | Balasan yang menjawab pertanyaan / topik yang sudah punya solusi | Forum | solved |
@@ -206,6 +207,8 @@ Sumber tunggal: `app/messages.py`. Kolom JS = salinan persis ada di `app/static/
 | `MSG_STOCK_LIMIT` | Jumlah di keranjang sudah mencapai stok. Kurangi jumlah, atau selesaikan pembayaran. | - |
 | `MSG_STOCK_QTY` | Jumlah melebihi stok. Kurangi jumlah, lalu simpan lagi. | - |
 | `MSG_STOCK_SHORT` | Stok tidak cukup untuk: {names}. Kurangi jumlah di keranjang, lalu bayar lagi. | - |
+| `MSG_REACTION_ON` | Suka tercatat. | - |
+| `MSG_REACTION_OFF` | Suka dibatalkan. | - |
 | `MSG_PROGRESS_AUTOSAVED` | Progres belajar tersimpan otomatis. | ya |
 | `MSG_SLOW_CONNECTION` | Koneksi lambat. Perubahan akan disimpan saat tersambung kembali. | ya |
 

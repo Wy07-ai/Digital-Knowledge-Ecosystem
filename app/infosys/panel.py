@@ -46,6 +46,8 @@ ACTION_LABELS = {
     "delete_reply": "Hapus balasan",
     "mark_solution": "Tandai solusi",
     "unmark_solution": "Batalkan tanda solusi",
+    "react": "Menyukai topik atau balasan",
+    "unreact": "Membatalkan suka",
     "forum_settings": "Ubah pengaturan Forum",
     "admin_delete_thread": "Admin: hapus topik",
     "admin_delete_reply": "Admin: hapus balasan",

@@ -1239,5 +1239,72 @@ class NavigationAndIntegrationTests(ForumTestCase):
         self.assertIn("js/forum.js", html)
 
 
+class ReactionTests(ForumTestCase):
+    def test_guest_sees_reaction_count_and_must_login(self):
+        html = self.get("/forum/thread/1")
+        self.assertIn('data-reaction="thread"', html)
+        self.assertIn('data-reaction="post"', html)
+        self.assertIn('data-reaction-count="0"', html)
+        self.assertIn("Masuk untuk menyukai", html)
+        response = self.client.post("/forum/thread/1/suka")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/infosys/login", response.headers["Location"])
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM forum_reactions")[0][0], 0)
+
+    def test_member_reacts_once_then_toggle_removes_it(self):
+        self.as_user(2)
+        first = self.post("/forum/thread/1/suka")
+        self.assertEqual(first.status_code, 302)
+        self.assertEqual(
+            self.sql("SELECT user_id, target_type, target_id FROM forum_reactions"),
+            [(2, "thread", 1)],
+        )
+        html = self.get("/forum/thread/1")
+        self.assertIn('data-reaction-count="1"', html)
+        self.assertIn('aria-pressed="true"', html)
+        self.assertIn("Disukai", html)
+        second = self.post("/forum/thread/1/suka")
+        self.assertEqual(second.status_code, 302)
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM forum_reactions")[0][0], 0)
+        self.assertIn("Suka dibatalkan", self.get("/forum/thread/1"))
+
+    def test_each_user_has_one_reaction_per_thread_and_reply(self):
+        self.post("/forum/thread/1/suka", client=self.client_for(1))
+        self.post("/forum/thread/1/suka", client=self.client_for(2))
+        self.post("/forum/thread/1/suka", client=self.client_for(1))
+        self.post("/forum/balasan/10/suka", client=self.client_for(1))
+        self.post("/forum/balasan/10/suka", client=self.client_for(3))
+        self.assertEqual(
+            self.sql("SELECT COUNT(*) FROM forum_reactions WHERE target_type = 'thread' AND target_id = 1")[0][0],
+            1,
+        )
+        self.assertEqual(
+            self.sql("SELECT COUNT(*) FROM forum_reactions WHERE target_type = 'post' AND target_id = 10")[0][0],
+            2,
+        )
+        html = self.get("/forum/thread/1", client=self.client_for(1))
+        self.assertIn('data-reaction-count="2"', html)
+        self.assertIn('aria-pressed="true"', html)
+
+    def test_unique_constraint_blocks_a_second_row(self):
+        self.sql("INSERT INTO forum_reactions (user_id, target_type, target_id) VALUES (1, 'thread', 1)")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.sql("INSERT INTO forum_reactions (user_id, target_type, target_id) VALUES (1, 'thread', 1)")
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM forum_reactions")[0][0], 1)
+
+    def test_csrf_and_unknown_reply_are_rejected(self):
+        self.as_user(1)
+        denied = self.post("/forum/balasan/10/suka", token=False)
+        self.assertEqual(denied.status_code, 302)
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM forum_reactions")[0][0], 0)
+        self.assertEqual(self.post("/forum/balasan/999/suka").status_code, 404)
+
+    def test_deleting_a_reply_removes_its_reactions(self):
+        self.sql("INSERT INTO forum_reactions (user_id, target_type, target_id) VALUES (2, 'post', 20)")
+        self.as_user(1)
+        self.post("/forum/balasan/20/hapus")
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM forum_reactions")[0][0], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

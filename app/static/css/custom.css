@@ -1603,6 +1603,7 @@ html:not(.dark) .fm-solved { background: #D1FAE5; color: #065F46; }
 .fm-act:hover { background: rgb(var(--c-border) / .6); color: rgb(var(--c-ink)); }
 .fm-act:active { transform: scale(.95); }
 .fm-act-solve { color: rgb(var(--c-success)); }
+.fm-act.is-reacted { color: rgb(var(--fm-edge)); background: rgb(var(--c-border) / .45); }
 .fm-act-danger:hover { color: rgb(var(--fm-danger)); }
 
 /* Form balas: meluncur naik (slide-up 250 ms) saat dibuka atau dipindah ke bawah balasan yang dituju */

@@ -31,7 +31,7 @@ from ..editor.sanitizer import ContentTooLarge, FONT_CHOICES, SIZE_CHOICES, sani
 from ..messages import MSG_API_LOGIN_REQUIRED, MSG_DATA_INVALID, MSG_JSON_REQUIRED, MSG_REQUEST_REJECTED
 from ..search import related_for
 from ..module_settings import get_setting, set_setting
-from ..messages import MSG_CHANGE_FAILED
+from ..messages import MSG_CHANGE_FAILED, MSG_REACTION_OFF, MSG_REACTION_ON
 from ..utils import CSRF_SESSION_KEY, MSG_CSRF, csrf_valid, log_activity, login_required, notify, now_iso
 from . import bp
 from . import logic as lg
@@ -175,6 +175,32 @@ def _editor_context():
         "max_image_bytes": cfg["max_bytes"], "max_image_label": media.human_size(cfg["max_bytes"]),
         "image_accept": media.ACCEPT_ATTR,
     }
+
+
+def _reaction_state(db, user_id, target_type, ids):
+    """{id: (jumlah, sudah disukai pengguna ini)} untuk satu jenis target."""
+    if not ids:
+        return {}
+    marks = ",".join("?" for _ in ids)
+    counts = {
+        row[0]: row[1]
+        for row in db.execute(
+            f"SELECT target_id, COUNT(*) FROM forum_reactions "
+            f"WHERE target_type = ? AND target_id IN ({marks}) GROUP BY target_id",
+            (target_type, *ids),
+        )
+    }
+    mine = set()
+    if user_id is not None:
+        mine = {
+            row[0]
+            for row in db.execute(
+                f"SELECT target_id FROM forum_reactions "
+                f"WHERE user_id = ? AND target_type = ? AND target_id IN ({marks})",
+                (user_id, target_type, *ids),
+            )
+        }
+    return {item_id: (counts.get(item_id, 0), item_id in mine) for item_id in ids}
 
 
 def _csrf_ok():
@@ -550,11 +576,19 @@ def _render_thread(db, thread, *, reply_error=None, reply_body="", reply_parent_
         p["excerpt"] = _body_excerpt(p["body"], 120)
 
     reply_parent = by_id.get(reply_parent_id) if reply_parent_id is not None else None
+    post_reactions = _reaction_state(db, uid, "post", [p["id"] for p in flat])
+    for p in flat:
+        count, reacted = post_reactions.get(p["id"], (0, False))
+        p["reaction_count"] = count
+        p["reacted"] = reacted
     detail = _thread_view(thread)
     detail["body"] = thread["body"]
     detail["datetime_label"] = lg.format_datetime(thread["created_at"])
     detail["updated_datetime_label"] = lg.format_datetime(thread["updated_at"])
     detail["solution_id"] = thread["accepted_post_id"] if thread["accepted_post_id"] in by_id else None
+    thread_count, thread_reacted = _reaction_state(db, uid, "thread", [thread["id"]]).get(thread["id"], (0, False))
+    detail["reaction_count"] = thread_count
+    detail["reacted"] = thread_reacted
 
     return render_template(
         "forum/thread.html",
@@ -682,6 +716,70 @@ def mark_solution(thread_id):
     flash(message, "success")
     anchor = f"#balasan-{post_id}" if post_id else ""
     return redirect(url_for("forum.thread", thread_id=thread_id) + anchor)
+
+
+def _visible_reaction_target(db, kind, item_id):
+    if kind == "thread":
+        row = db.execute(
+            "SELECT id, moderation_status FROM threads WHERE id = ?", (item_id,)
+        ).fetchone()
+        if row is None or row["moderation_status"] != "visible":
+            return None, None
+        return row, url_for("forum.thread", thread_id=item_id)
+    row = db.execute(
+        "SELECT p.id, p.moderation_status, p.thread_id, t.moderation_status AS thread_status "
+        "FROM posts p JOIN threads t ON t.id = p.thread_id WHERE p.id = ?",
+        (item_id,),
+    ).fetchone()
+    if row is None or row["moderation_status"] != "visible" or row["thread_status"] != "visible":
+        return None, None
+    return row, url_for("forum.thread", thread_id=row["thread_id"]) + f"#balasan-{item_id}"
+
+
+def _toggle_reaction(kind, item_id):
+    db = get_db()
+    _row, back = _visible_reaction_target(db, kind, item_id)
+    if back is None:
+        abort(404)
+    if not _csrf_ok():
+        return redirect(back)
+    user_id = g.user["id"]
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        inserted = db.execute(
+            "INSERT OR IGNORE INTO forum_reactions (user_id, target_type, target_id, created_at) "
+            "VALUES (?, ?, ?, ?)",
+            (user_id, kind, item_id, now_iso()),
+        )
+        if inserted.rowcount == 1:
+            added = True
+        else:
+            db.execute(
+                "DELETE FROM forum_reactions WHERE user_id = ? AND target_type = ? AND target_id = ?",
+                (user_id, kind, item_id),
+            )
+            added = False
+        log_activity(MODULE_KEY, "react" if added else "unreact", f"{kind} #{item_id}", commit=False)
+        db.commit()
+    except sqlite3.Error:
+        db.rollback()
+        current_app.logger.exception("Gagal menyimpan suka %s id=%s", kind, item_id)
+        flash(MSG_CHANGE_FAILED, "error")
+        return redirect(back)
+    flash(MSG_REACTION_ON if added else MSG_REACTION_OFF, "success")
+    return redirect(back)
+
+
+@bp.post("/thread/<int:thread_id>/suka")
+@login_required
+def react_thread(thread_id):
+    return _toggle_reaction("thread", thread_id)
+
+
+@bp.post("/balasan/<int:post_id>/suka")
+@login_required
+def react_post(post_id):
+    return _toggle_reaction("post", post_id)
 
 
 # --------------------------------------------------------------------------

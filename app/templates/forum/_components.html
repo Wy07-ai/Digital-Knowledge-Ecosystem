@@ -48,6 +48,23 @@
 </article>
 {%- endmacro %}
 
+{% macro reaction_button(kind, item_id, count, reacted) -%}
+  {% if current_user %}
+    <form method="post" action="{{ url_for('forum.react_thread', thread_id=item_id) if kind == 'thread' else url_for('forum.react_post', post_id=item_id) }}" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="fm-act {% if reacted %}is-reacted{% endif %}"
+              aria-pressed="{{ 'true' if reacted else 'false' }}"
+              data-reaction="{{ kind }}" data-reaction-count="{{ count }}">
+        {{ 'Disukai' if reacted else 'Suka' }} <span>{{ count }}</span>
+      </button>
+    </form>
+  {% else %}
+    <a href="{{ login_url() }}" class="fm-act" data-reaction="{{ kind }}" data-reaction-count="{{ count }}">
+      Suka <span>{{ count }}</span><span class="sr-only">. Masuk untuk menyukai.</span>
+    </a>
+  {% endif %}
+{%- endmacro %}
+
 {% macro field_error(name, error) -%}
 <p id="err-{{ name }}" data-error-for="{{ name }}" {% if not error %}hidden{% endif %}
    class="fm-error mt-1 flex items-start gap-1.5 text-sm font-medium">

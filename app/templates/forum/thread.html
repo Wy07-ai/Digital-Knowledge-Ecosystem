@@ -1,6 +1,6 @@
 {% extends "forum/layout_forum.html" %}
 {% from "_components/_icons.html" import icon %}
-{% from "forum/_components.html" import avatar, solved_badge, field_error with context %}
+{% from "forum/_components.html" import avatar, solved_badge, field_error, reaction_button with context %}
 {% from "_components/related_content.html" import related_content %}
 {% from "editor/_cms_rich_field.html" import rich_field, image_dialog %}
 {% block title %}{{ thread.title }}{% endblock %}
@@ -35,6 +35,7 @@
     </div>
 
     <div class="fm-prose ce-content mt-5">{{ content_html(thread.body) }}</div>
+    <div class="mt-4">{{ reaction_button('thread', thread.id, thread.reaction_count, thread.reacted) }}</div>
 
     {% if is_owner %}
       <footer class="mt-5 flex flex-wrap items-center gap-2 border-t border-line pt-4">
@@ -92,6 +93,7 @@
                 {{ content_html(p.body) }}
               </div>
               <footer class="mt-3 flex flex-wrap items-center gap-1">
+                {{ reaction_button('post', p.id, p.reaction_count, p.reacted) }}
                 {% if current_user %}
                   <a href="{{ url_for('forum.thread', thread_id=thread.id, balas=p.id) }}#form-balas" class="fm-act"
                      data-fm-reply data-post-id="{{ p.id }}" data-author="{{ p.author_name }}" data-excerpt="{{ p.excerpt }}"

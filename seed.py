@@ -61,7 +61,7 @@ EXPECTED_TABLES = [
     "courses", "lessons", "enrollments", "lesson_progress", "quizzes", "quiz_questions", "quiz_attempts",
     "tutorials", "tutorial_steps", "tutorial_bookmarks",
     "articles",
-    "threads", "posts",
+    "threads", "posts", "forum_reactions",
     "content_documents", "media_files", "product_images", "creator_permissions", "product_files",
     "tutorial_step_progress", "tutorial_last_step", "learning_paths", "learning_path_items",
 ]
@@ -1490,7 +1490,7 @@ def run_checks(conn):
     """Pemeriksaan kewajaran data. Mengembalikan jumlah pemeriksaan yang gagal."""
     tables = set(migrate.user_tables(conn))      # tanpa tabel virtual FTS5 dan bayangannya
     checks = [
-        ("32 tabel (23 Blueprint + CMS, progres, dan jalur belajar)", tables == set(EXPECTED_TABLES)),
+        ("33 tabel (23 Blueprint + CMS, progres, jalur belajar, dan suka forum)", tables == set(EXPECTED_TABLES)),
         ("kategori ada untuk 5 modul berkonten",
          scalar(conn, "SELECT COUNT(DISTINCT module_key) FROM categories") == 5),
         ("12 produk, minimal 1 bertipe kursus dengan course_id valid",

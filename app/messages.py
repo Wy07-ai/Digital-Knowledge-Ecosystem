@@ -61,6 +61,8 @@ MSG_OUT_OF_STOCK = "Stok produk ini habis. Pilih produk lain, atau coba lagi nan
 MSG_STOCK_LIMIT = "Jumlah di keranjang sudah mencapai stok. Kurangi jumlah, atau selesaikan pembayaran."
 MSG_STOCK_QTY = "Jumlah melebihi stok. Kurangi jumlah, lalu simpan lagi."
 MSG_STOCK_SHORT = "Stok tidak cukup untuk: {names}. Kurangi jumlah di keranjang, lalu bayar lagi."
+MSG_REACTION_ON = "Suka tercatat."
+MSG_REACTION_OFF = "Suka dibatalkan."
 
 # --- Pesan toast contoh di halaman Uji Komponen (diulang di app.js) ---------------------------
 MSG_PROGRESS_AUTOSAVED = "Progres belajar tersimpan otomatis."  # [JS]
