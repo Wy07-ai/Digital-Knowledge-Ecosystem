@@ -113,14 +113,21 @@ def _check_secret_key(app):
 
     Mode debug = app.debug (dari FLASK_DEBUG atau config DEBUG). Tes boleh memberi kunci sendiri
     lewat test_config (mis. SECRET_KEY="test"), yang lolos karena bukan kunci bawaan.
+    Pada Vercel, izinkan kunci bawaan agar aplikasi tetap bisa start (dengan peringatan).
     """
     key = app.config.get("SECRET_KEY")
+    is_vercel = os.environ.get("VERCEL") == "1"
     if key and key != DEV_SECRET_KEY:
         return
-    if not app.debug:
+    if not app.debug and not is_vercel:
         raise ConfigError(SECRET_KEY_HELP)
-    app.logger.warning(
-        "Mode debug memakai SECRET_KEY bawaan. Jangan jalankan begini di jaringan yang bisa dijangkau orang lain.")
+    if is_vercel and (not key or key == DEV_SECRET_KEY):
+        app.logger.warning(
+            "Vercel: memakai SECRET_KEY bawaan. Set SECRET_KEY di environment variables Vercel untuk keamanan."
+        )
+    else:
+        app.logger.warning(
+            "Mode debug memakai SECRET_KEY bawaan. Jangan jalankan begini di jaringan yang bisa dijangkau orang lain.")
     if not key:
         app.config["SECRET_KEY"] = DEV_SECRET_KEY
 
