@@ -32,8 +32,11 @@ if os.environ.get("VERCEL") == "1":
         if os.path.isfile(bundled_database):
             shutil.copy2(bundled_database, database_path)
         else:
-            import seed
-            seed.main(["--db", database_path])
+            try:
+                import seed
+                seed.main(["--db", database_path])
+            except Exception as exc:  # noqa: BLE001
+                print(f"[DKE] Gagal seeding database di Vercel: {exc}", file=sys.stderr)
 
 from app import ConfigError, create_app
 
