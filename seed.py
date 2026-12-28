@@ -1246,7 +1246,7 @@ def seed_products(conn, cats, courses):
         ids[slug] = ensure(conn, "products", {"slug": slug}, {
             "category_id": cats[("ecommerce", cat)], "course_id": course_id, "name": name,
             "description": desc, "price": price, "product_type": ptype, "is_active": 1,
-        }, fixed={"created_at": ts(days_ago)})
+        }, fixed={"created_at": ts(days_ago), "stock": {"course": 5, "ebook": 12, "template": 8}.get(ptype, 10)})
         conn.execute("UPDATE products SET image_url = ? WHERE id = ? AND COALESCE(image_url, '') = ''",
                      (f"/static/img/produk/{slug}.svg", ids[slug]))
     return ids
@@ -1346,12 +1346,20 @@ def seed_activity(conn, users, courses, products, tutorials):
     # --- pesanan (simulasi) + rincian ---
     def make_order(code, user_id, user_name, items, method, days_ago, address):
         total = sum(price[products[slug]] * qty for slug, qty in items)
+        new_order = conn.execute("SELECT 1 FROM orders WHERE order_code = ?", (code,)).fetchone() is None
         order_id = ensure(conn, "orders", {"order_code": code}, {
             "user_id": user_id, "total": total, "status": "paid", "payment_method": method,
             "recipient_name": user_name, "address": address}, fixed={"created_at": ts(days_ago)})
         for slug, qty in items:
             ensure(conn, "order_items", {"order_id": order_id, "product_id": products[slug]},
                    {"unit_price": price[products[slug]], "qty": qty})
+            if new_order:
+                updated = conn.execute(
+                    "UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?",
+                    (qty, products[slug], qty),
+                )
+                if updated.rowcount != 1:
+                    raise ValueError(f"Stok tidak cukup untuk pesanan contoh {code}")
         return order_id
 
     demo_order = make_order("DKE-20261105-0001", demo, "Pengguna Demo",

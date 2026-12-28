@@ -55,6 +55,8 @@ class SchemaConstraintTests(unittest.TestCase):
             self.ok(ins, (f"ok{i}", 0, value))
         self.bad(ins, ("neg", -1, "course"))
         self.bad(ins, ("typ", 10, "merchandise"))
+        self.ok("UPDATE products SET stock = 0 WHERE id = 1")
+        self.bad("UPDATE products SET stock = -1 WHERE id = 1")
 
     # --- cart_items
     def test_cart_items(self):

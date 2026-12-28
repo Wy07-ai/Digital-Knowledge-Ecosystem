@@ -121,13 +121,14 @@ hanya untuk admin. Guest diarahkan ke login; Member biasa mendapat **403** di se
 E-Commerce menyediakan katalog dan detail produk, keranjang, checkout simulasi,
 konfirmasi serta riwayat pesanan, dan pengaturan alamat/metode pembayaran favorit.
 Checkout menyimpan pesanan, item, enrollment kursus, notifikasi, dan log dalam satu
-transaksi database. Alur ini tercakup dalam `python -m unittest tests.test_ecommerce`.
+transaksi database, lalu mengurangi stok. Pembayaran ditolak bila stok tidak cukup.
+Alur ini tercakup dalam `python -m unittest tests.test_ecommerce`.
 
 Produk bertipe kursus terhubung ke kursus E-Learning lewat `course_id`; kursus hasil checkout
 (`enrollments.source = 'order'`) langsung tampil di Kelas Saya (lihat [E-Learning](#e-learning-dan-kuis)).
 
 **CMS Produk** (`/ecommerce/kreator/produk`): semua pengguna yang masuk dan admin dapat membuat serta mengelola
-produk miliknya. Nama, deskripsi, kategori, jenis, harga, thumbnail, dan hingga 8 gambar pendukung disunting lewat
+produk miliknya. Nama, deskripsi, kategori, jenis, harga, stok, thumbnail, dan hingga 8 gambar pendukung disunting lewat
 website; gambar divalidasi dari isi berkas dan disimpan melalui penyimpanan media bersama. Produk dapat disimpan
 sebagai draft atau diterbitkan langsung ke katalog. Produk kursus hanya dapat dikaitkan dengan kelas milik kreator
 (atau oleh Admin); edit produk kelas juga memeriksa kepemilikan kelas. Produk kelas berstatus aktif ketika kelas

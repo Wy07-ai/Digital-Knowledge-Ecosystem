@@ -72,6 +72,12 @@
            class="mt-1 w-full rounded-lg border border-line bg-page px-3 py-2">
     {% if errors.get('price') %}<p class="mt-1 text-sm text-red-700">{{ errors.price }}</p>{% endif %}
 
+    <label for="product-stock" class="mt-4 block text-sm font-semibold">Stok</label>
+    <input id="product-stock" type="number" name="stock" min="0" max="1000000" step="1" value="{{ values.stock }}" required
+           class="mt-1 w-full rounded-lg border border-line bg-page px-3 py-2">
+    <p class="mt-1 text-xs text-muted">Jumlah yang masih bisa dibeli. Pembayaran yang berhasil mengurangi angka ini.</p>
+    {% if errors.get('stock') %}<p class="mt-1 text-sm text-red-700">{{ errors.stock }}</p>{% endif %}
+
     <label for="product-file" class="mt-4 block text-sm font-semibold">File untuk pembeli (E-Book dan Template)</label>
     {% if product_file %}
       <p class="mt-1 text-sm">File saat ini:

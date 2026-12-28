@@ -91,6 +91,7 @@ memang memakainya.
 | tersimpan / simpan | Tutorial yang disimpan pengguna | Tab Tersimpan | bookmark |
 | artikel | Tulisan di Portal | Portal | berita, post |
 | produk | Barang atau kursus yang dijual | E-Commerce | item |
+| stok | Jumlah barang yang masih bisa dibeli | Katalog, detail produk, form kreator | stock |
 | keranjang | Daftar produk yang akan dibeli | Halaman keranjang | cart |
 | pesanan | Transaksi pembelian | Pesanan Saya, detail pesanan | order |
 | topik | Satu pertanyaan atau diskusi di Forum | Forum, Topik Saya | thread |
@@ -201,6 +202,10 @@ Sumber tunggal: `app/messages.py`. Kolom JS = salinan persis ada di `app/static/
 | `MSG_ADDED_TO_CART` | Produk ditambahkan ke keranjang. | ya |
 | `MSG_CART_EMPTY` | Keranjang masih kosong. Tambahkan produk dulu, lalu bayar. | - |
 | `MSG_CART_ITEM_MISSING` | Produk tidak ada di keranjang. Muat ulang halaman lalu coba lagi. | - |
+| `MSG_OUT_OF_STOCK` | Stok produk ini habis. Pilih produk lain, atau coba lagi nanti. | - |
+| `MSG_STOCK_LIMIT` | Jumlah di keranjang sudah mencapai stok. Kurangi jumlah, atau selesaikan pembayaran. | - |
+| `MSG_STOCK_QTY` | Jumlah melebihi stok. Kurangi jumlah, lalu simpan lagi. | - |
+| `MSG_STOCK_SHORT` | Stok tidak cukup untuk: {names}. Kurangi jumlah di keranjang, lalu bayar lagi. | - |
 | `MSG_PROGRESS_AUTOSAVED` | Progres belajar tersimpan otomatis. | ya |
 | `MSG_SLOW_CONNECTION` | Koneksi lambat. Perubahan akan disimpan saat tersambung kembali. | ya |
 

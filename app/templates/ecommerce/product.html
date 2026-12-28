@@ -21,6 +21,7 @@
       </div>
       <h1 class="mt-4 text-3xl font-bold tracking-tight">{{ product.name }}</h1>
       <p class="ecommerce-price mt-4 text-2xl font-bold">{{ product.price|rupiah }}</p>
+      <p class="mt-2 text-sm text-muted" data-stock="{{ product.stock }}">{% if product.stock < 1 %}Stok habis{% else %}Stok: {{ product.stock }}{% endif %}</p>
       <div class="mt-5 border-t border-line pt-5 text-muted">
         <h2 class="font-semibold text-ink">Tentang produk</h2>
         <p class="mt-2 whitespace-pre-line">{{ product.description or 'Produk digital pilihan untuk mendukung proses belajar Anda.' }}</p>
@@ -29,6 +30,8 @@
         {% if file_missing %}<p class="mb-3 text-sm text-muted">Kreator belum mengunggah file produk ini.</p>{% endif %}
         {% if owned %}
           <p class="rounded-lg border border-line bg-page px-4 py-3 text-center font-semibold" data-owned>Sudah dimiliki</p>
+        {% elif product.stock < 1 %}
+          <p class="rounded-lg border border-line bg-page px-4 py-3 text-center font-semibold" data-out-of-stock>Stok habis</p>
         {% else %}
           <form method="post" action="{{ url_for('ecommerce.add_to_cart', product_id=product.id) }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

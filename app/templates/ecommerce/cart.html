@@ -43,7 +43,9 @@
             {% else %}<span class="font-bold text-ink">{{ item.name }}</span>{% endif %}
             <p class="ecommerce-price mt-1 text-sm font-semibold">{{ item.price|rupiah }}</p>
             <p class="mt-1 text-sm text-muted" data-quantity-label>Jumlah: {{ item.qty }}</p>
-            {% if not item.available %}<p class="mt-1 text-sm font-semibold text-red-700 dark:text-red-300">Produk tidak tersedia, hapus dari keranjang untuk melanjutkan.</p>{% endif %}
+            <p class="mt-1 text-sm text-muted" data-stock="{{ item.stock }}">Stok: {{ item.stock }}</p>
+            {% if not item.available %}<p class="mt-1 text-sm font-semibold text-red-700 dark:text-red-300">Produk tidak tersedia, hapus dari keranjang untuk melanjutkan.</p>
+            {% elif not item.stock_ok %}<p class="mt-1 text-sm font-semibold text-red-700 dark:text-red-300">Stok tidak cukup. Kurangi jumlah sebelum membayar.</p>{% endif %}
           </div>
           <div class="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
             <div class="text-right">
@@ -59,7 +61,7 @@
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <label class="sr-only" for="qty-{{ item.cart_item_id }}">Jumlah {{ item.name }}</label>
                 <div class="flex items-center gap-2">
-                  <input id="qty-{{ item.cart_item_id }}" name="qty" type="number" min="1" max="99" value="{{ item.qty }}"
+                  <input id="qty-{{ item.cart_item_id }}" name="qty" type="number" min="1" max="{{ [99, item.stock]|min }}" value="{{ item.qty }}"
                          class="w-20 rounded-lg border border-line bg-page px-2 py-2 text-center text-ink">
                   <button type="submit" class="btn btn-secondary">Ubah</button>
                 </div>
@@ -89,6 +91,9 @@
       {% if items and has_unavailable_items %}
         <button type="button" class="btn btn--primary mt-5 w-full" disabled>Produk tidak tersedia</button>
         <p class="mt-2 text-sm text-muted">Hapus produk yang tidak tersedia dari keranjang sebelum membayar.</p>
+      {% elif items and has_stock_shortage %}
+        <button type="button" class="btn btn--primary mt-5 w-full" disabled>Stok tidak cukup</button>
+        <p class="mt-2 text-sm text-muted">Kurangi jumlah sampai tidak melebihi stok, lalu bayar.</p>
       {% elif items and has_owned_items %}
         <button type="button" class="btn btn--primary mt-5 w-full" disabled aria-describedby="owned-cart-note">Lanjut bayar</button>
         <p id="owned-cart-note" class="mt-2 text-sm text-muted">Hapus kursus yang sudah dimiliki, lalu bayar.</p>

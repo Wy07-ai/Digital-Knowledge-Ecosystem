@@ -17,6 +17,10 @@ from ..messages import (
     MSG_CART_EMPTY,
     MSG_CART_ITEM_MISSING,
     MSG_COURSE_OWNED,
+    MSG_OUT_OF_STOCK,
+    MSG_STOCK_LIMIT,
+    MSG_STOCK_QTY,
+    MSG_STOCK_SHORT,
 )
 from ..utils import (MSG_CSRF, admin_required, csrf_valid, login_required, log_activity, now_iso,
                      notify, safe_next, slugify)
@@ -24,6 +28,8 @@ from . import bp, files
 from .invoice import build_invoice_pdf, invoice_lines
 
 MAX_CART_QTY = 99
+DEFAULT_STOCK = 10
+MAX_STOCK = 1_000_000
 PRODUCT_TYPES = (
     ("course", "Kursus digital"),
     ("ebook", "E-Book"),
@@ -86,10 +92,14 @@ def _price_value(raw):
     return value if 0 <= value <= 1_000_000_000_000 else None
 
 
+def _short_stock_names(items):
+    return [item["name"] for item in items if item["qty"] > item["stock"]]
+
+
 def _product(product_id):
     return get_db().execute(
         "SELECT p.id, p.name, p.slug, p.is_active, p.publication_status, p.moderation_status, "
-        "p.product_type, p.course_id, "
+        "p.product_type, p.course_id, p.stock, "
         "CASE WHEN p.product_type != 'course' OR p.course_id IS NULL OR EXISTS "
         "(SELECT 1 FROM courses c WHERE c.id = p.course_id AND c.is_published = 1 "
         "AND c.publication_status = 'approved' AND c.moderation_status = 'visible') "
@@ -249,7 +259,7 @@ def index():
         params.extend((f"%{escaped}%", f"%{escaped}%"))
 
     products = db.execute(
-        "SELECT p.id, p.name, p.slug, p.description, p.price, p.image_url, "
+        "SELECT p.id, p.name, p.slug, p.description, p.price, p.stock, p.image_url, "
         "p.product_type, c.name AS category_name "
         "FROM products p LEFT JOIN categories c "
         "ON c.id = p.category_id AND c.module_key = 'ecommerce' "
@@ -315,7 +325,7 @@ def cart():
     db = get_db()
     items = db.execute(
         "SELECT ci.id AS cart_item_id, ci.qty, p.id AS product_id, p.name, p.slug, "
-        "p.price, p.image_url, p.product_type, p.is_active, p.publication_status, p.moderation_status, "
+        "p.price, p.stock, p.image_url, p.product_type, p.is_active, p.publication_status, p.moderation_status, "
         "CASE WHEN p.product_type != 'course' OR p.course_id IS NULL OR EXISTS "
         "(SELECT 1 FROM courses c WHERE c.id = p.course_id AND c.is_published = 1 "
         "AND c.publication_status = 'approved' AND c.moderation_status = 'visible') "
@@ -327,7 +337,8 @@ def cart():
     items = [
         {**dict(item), "available": bool(item["is_active"]) and item["publication_status"] == "approved"
          and item["moderation_status"] == "visible"
-         and bool(item["course_available"])}
+         and bool(item["course_available"]),
+         "stock_ok": item["qty"] <= item["stock"]}
         for item in items
     ]
     subtotal, item_count = _cart_totals(g.user["id"])
@@ -339,6 +350,7 @@ def cart():
         owned_product_ids=owned_ids,
         has_owned_items=any(item["product_id"] in owned_ids for item in items),
         has_unavailable_items=any(not item["available"] for item in items),
+        has_stock_shortage=any(item["available"] and not item["stock_ok"] for item in items),
         subtotal=subtotal,
         total=subtotal,
         item_count=item_count,
@@ -363,12 +375,23 @@ def add_to_cart(product_id):
     if product["id"] in _owned_course_product_ids(db, g.user["id"]):
         flash(MSG_COURSE_OWNED, "error")
         return redirect(url_for("ecommerce.product", slug=product["slug"]))
+    if product["stock"] < 1:
+        flash(MSG_OUT_OF_STOCK, "error")
+        return redirect(url_for("ecommerce.product", slug=product["slug"]))
+    cap = min(product["stock"], MAX_CART_QTY)
+    current = db.execute(
+        "SELECT qty FROM cart_items WHERE user_id = ? AND product_id = ?",
+        (g.user["id"], product_id),
+    ).fetchone()
+    if current is not None and current["qty"] >= cap:
+        flash(MSG_STOCK_LIMIT, "error")
+        return redirect(url_for("ecommerce.product", slug=product["slug"]))
     try:
         db.execute(
             "INSERT INTO cart_items (user_id, product_id, qty) VALUES (?, ?, 1) "
             "ON CONFLICT(user_id, product_id) DO UPDATE "
             "SET qty = MIN(cart_items.qty + 1, ?)",
-            (g.user["id"], product_id, MAX_CART_QTY),
+            (g.user["id"], product_id, cap),
         )
         db.commit()
     except sqlite3.Error:
@@ -393,6 +416,17 @@ def update_cart_quantity(item_id):
         return _invalid_cart_request(f"Jumlah harus antara 1 dan {MAX_CART_QTY}.")
 
     db = get_db()
+    item = db.execute(
+        "SELECT p.stock FROM cart_items ci JOIN products p ON p.id = ci.product_id "
+        "WHERE ci.id = ? AND ci.user_id = ?",
+        (item_id, g.user["id"]),
+    ).fetchone()
+    if item is None:
+        if _wants_json():
+            return jsonify(success=False, message=MSG_CART_ITEM_MISSING), 404
+        abort(404)
+    if quantity > item["stock"]:
+        return _invalid_cart_request(MSG_STOCK_QTY)
     result = db.execute(
         "UPDATE cart_items SET qty = ? WHERE id = ? AND user_id = ?",
         (quantity, item_id, g.user["id"]),
@@ -456,7 +490,7 @@ def checkout():
     db = get_db()
     user_id = g.user["id"]
     items = db.execute(
-        "SELECT ci.qty, p.id AS product_id, p.name, p.price, p.product_type, "
+        "SELECT ci.qty, p.id AS product_id, p.name, p.price, p.stock, p.product_type, "
         "p.course_id, p.is_active, p.publication_status, p.moderation_status, "
         "CASE WHEN p.product_type != 'course' OR p.course_id IS NULL OR EXISTS "
         "(SELECT 1 FROM courses c WHERE c.id = p.course_id AND c.is_published = 1 "
@@ -478,6 +512,10 @@ def checkout():
     owned_names = _owned_course_names(items, _owned_course_product_ids(db, user_id))
     if owned_names:
         flash(MSG_CART_COURSE_OWNED.format(names=", ".join(owned_names)), "error")
+        return redirect(url_for("ecommerce.cart"))
+    short_names = _short_stock_names(items)
+    if short_names:
+        flash(MSG_STOCK_SHORT.format(names=", ".join(short_names)), "error")
         return redirect(url_for("ecommerce.cart"))
 
     subtotal = sum(item["price"] * item["qty"] for item in items)
@@ -550,6 +588,18 @@ def checkout():
             if owned_names:
                 db.rollback()
                 flash(MSG_CART_COURSE_OWNED.format(names=", ".join(owned_names)), "error")
+                return redirect(url_for("ecommerce.cart"))
+            short_names = []
+            for item in items:
+                updated = db.execute(
+                    "UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?",
+                    (item["qty"], item["product_id"], item["qty"]),
+                )
+                if updated.rowcount != 1:
+                    short_names.append(item["name"])
+            if short_names:
+                db.rollback()
+                flash(MSG_STOCK_SHORT.format(names=", ".join(short_names)), "error")
                 return redirect(url_for("ecommerce.cart"))
             subtotal = sum(item["price"] * item["qty"] for item in items)
             order_date = datetime.now().strftime("%Y%m%d")
@@ -871,6 +921,7 @@ def _product_form_values(product=None):
         "product_type": product["product_type"] if product else "ebook",
         "course_id": str(product["course_id"] or "") if product else "",
         "price": str(product["price"] or 0) if product else "0",
+        "stock": str(product["stock"] if product else DEFAULT_STOCK),
     }
 
 
@@ -882,6 +933,7 @@ def _read_product_form(product=None):
         "product_type": (request.form.get("product_type") or "").strip(),
         "course_id": (request.form.get("course_id") or "").strip(),
         "price": (request.form.get("price") or "").strip(),
+        "stock": (request.form.get("stock") or "").strip(),
     }
     errors = {}
     if not values["name"]:
@@ -907,6 +959,13 @@ def _read_product_form(product=None):
         errors["price"] = f"Harga harus berupa angka antara 0 dan {MAX_PRODUCT_PRICE:,}."
     else:
         values["price"] = int(price)
+    stock = values["stock"]
+    if not stock:
+        values["stock"] = product["stock"] if product else DEFAULT_STOCK
+    elif not stock.isdigit() or len(stock) > 7 or int(stock) > MAX_STOCK:
+        errors["stock"] = f"Stok harus berupa angka antara 0 dan {MAX_STOCK:,}."
+    else:
+        values["stock"] = int(stock)
 
     values["course_id"] = None
     if values["product_type"] == "course":
@@ -1014,7 +1073,7 @@ def _too_large_response(product=None):
 def _product_mine_rows(db, user):
     where, params = ("", ()) if user["role"] == "admin" else ("WHERE p.creator_id = ?", (user["id"],))
     return db.execute(
-        "SELECT p.id, p.name, p.price, p.product_type, p.publication_status, p.rejection_reason, "
+        "SELECT p.id, p.name, p.price, p.stock, p.product_type, p.publication_status, p.rejection_reason, "
         "p.moderation_status, p.moderation_reason, "
         "EXISTS (SELECT 1 FROM product_files f WHERE f.product_id = p.id) AS has_file, "
         "p.created_at, c.name AS category_name FROM products p "
@@ -1081,12 +1140,12 @@ def product_new():
     try:
         stored_file = files.write(product_file) if product_file else None
         cursor = db.execute(
-            "INSERT INTO products (category_id, course_id, name, slug, description, price, image_url, "
+            "INSERT INTO products (category_id, course_id, name, slug, description, price, stock, image_url, "
             "product_type, is_active, creator_id, publication_status) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (int(values["category_id"]), values["course_id"], values["name"],
              f"draft-{g.user['id']}-{secrets.token_hex(6)}", values["description"], values["price"],
-             thumbnail_url, values["product_type"],
+             values["stock"], thumbnail_url, values["product_type"],
              int(publish and (values["product_type"] != "course" or values["course_id"] is None
                               or get_db().execute(
                                   "SELECT is_published FROM courses WHERE id = ?",
@@ -1190,12 +1249,13 @@ def product_edit(product_id):
         stored_file = files.write(product_file) if product_file else None
         db.execute(
             "UPDATE products SET category_id = ?, course_id = ?, name = ?, slug = ?, description = ?, "
-            "price = ?, image_url = ?, product_type = ?, is_active = ?, publication_status = ?, "
+            "price = ?, stock = ?, image_url = ?, product_type = ?, is_active = ?, publication_status = ?, "
             "rejection_reason = CASE WHEN ? = 1 THEN NULL ELSE rejection_reason END "
             "WHERE id = ? AND (creator_id = ? OR ? = 'admin')",
             (int(values["category_id"]), values["course_id"], values["name"],
              _product_slug(values["name"], product_id), values["description"], values["price"],
-             thumbnail_url, values["product_type"], is_active, publication_status, int(publish), product_id,
+             values["stock"], thumbnail_url, values["product_type"], is_active, publication_status,
+             int(publish), product_id,
              g.user["id"], g.user["role"]),
         )
         if remove_ids:

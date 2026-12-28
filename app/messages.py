@@ -57,6 +57,10 @@ MSG_CART_EMPTY = "Keranjang masih kosong. Tambahkan produk dulu, lalu bayar."
 MSG_CART_ITEM_MISSING = "Produk tidak ada di keranjang. Muat ulang halaman lalu coba lagi."
 MSG_COURSE_OWNED = "Anda sudah memiliki kursus ini. Lanjutkan belajar dari menu E-Learning."
 MSG_CART_COURSE_OWNED = "Kursus berikut sudah Anda miliki: {names}. Hapus dari keranjang, lalu bayar lagi."
+MSG_OUT_OF_STOCK = "Stok produk ini habis. Pilih produk lain, atau coba lagi nanti."
+MSG_STOCK_LIMIT = "Jumlah di keranjang sudah mencapai stok. Kurangi jumlah, atau selesaikan pembayaran."
+MSG_STOCK_QTY = "Jumlah melebihi stok. Kurangi jumlah, lalu simpan lagi."
+MSG_STOCK_SHORT = "Stok tidak cukup untuk: {names}. Kurangi jumlah di keranjang, lalu bayar lagi."
 
 # --- Pesan toast contoh di halaman Uji Komponen (diulang di app.js) ---------------------------
 MSG_PROGRESS_AUTOSAVED = "Progres belajar tersimpan otomatis."  # [JS]

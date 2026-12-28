@@ -122,7 +122,7 @@ class VersionOnFreshDbTests(TmpCase):
     def test_migrasi_izin_kreator_mempertahankan_data_lama_dan_mengubah_publikasi(self):
         source = os.path.join(ROOT, "migrations")
         for name in os.listdir(source):
-            if name.startswith(("011_", "012_", "013_", "014_", "015_", "016_", "017_", "018_")):
+            if name.startswith(("011_", "012_", "013_", "014_", "015_", "016_", "017_", "018_", "019_")):
                 continue
             shutil.copy(os.path.join(source, name), self.mdir)
         conn = sqlite3.connect(self.db)
@@ -137,7 +137,7 @@ class VersionOnFreshDbTests(TmpCase):
             "VALUES (1, 'portal', 'Artikel Lama', 'artikel-lama', '<p>Isi</p>', 'published', '2026-01-01')"
         )
         conn.commit()
-        self.assertEqual(migrate.migrate(conn), [11, 12, 13, 14, 15, 16, 17, 18])
+        self.assertEqual(migrate.migrate(conn), [11, 12, 13, 14, 15, 16, 17, 18, 19])
         self.assertEqual(
             conn.execute("SELECT module_key FROM creator_permissions WHERE user_id = 1 ORDER BY module_key")
             .fetchall(),
@@ -153,7 +153,7 @@ class VersionOnFreshDbTests(TmpCase):
     def test_migrasi_12_menerbitkan_pending_dan_mengarantina_produk_kelas_lintas_pemilik(self):
         source = os.path.join(ROOT, "migrations")
         for name in os.listdir(source):
-            if name.startswith(("012_", "013_", "014_", "015_", "016_", "017_", "018_")):
+            if name.startswith(("012_", "013_", "014_", "015_", "016_", "017_", "018_", "019_")):
                 continue
             shutil.copy(os.path.join(source, name), self.mdir)
         conn = sqlite3.connect(self.db)
@@ -196,7 +196,7 @@ class VersionOnFreshDbTests(TmpCase):
         )
         conn.commit()
 
-        self.assertEqual(migrate.migrate(conn), [12, 13, 14, 15, 16, 17, 18])
+        self.assertEqual(migrate.migrate(conn), [12, 13, 14, 15, 16, 17, 18, 19])
         self.assertEqual(
             conn.execute("SELECT publication_status, is_published FROM courses ORDER BY id").fetchall(),
             [("approved", 1), ("draft", 0)],
@@ -227,11 +227,11 @@ class VersionOnFreshDbTests(TmpCase):
         conn = legacy_db(self.db)
         source = os.path.join(ROOT, "migrations")
         for name in os.listdir(source):
-            if name.startswith(("013_", "014_", "015_", "016_", "017_", "018_")):
+            if name.startswith(("013_", "014_", "015_", "016_", "017_", "018_", "019_")):
                 continue
             shutil.copy(os.path.join(source, name), self.mdir)
         self.assertEqual(migrate.migrate(conn, self.mdir), list(range(1, 13)))
-        self.assertEqual(migrate.migrate(conn), [13, 14, 15, 16, 17, 18])
+        self.assertEqual(migrate.migrate(conn), [13, 14, 15, 16, 17, 18, 19])
 
         self.assertEqual(
             conn.execute(
@@ -241,7 +241,26 @@ class VersionOnFreshDbTests(TmpCase):
             ).fetchone(),
             ("visible", "visible", 5000),
         )
-        self.assertEqual(migrate.get_version(conn), 18)
+        self.assertEqual(migrate.get_version(conn), 19)
+        conn.close()
+
+    def test_migrasi_19_menambahkan_stok_tanpa_menghapus_produk(self):
+        source = os.path.join(ROOT, "migrations")
+        for name in os.listdir(source):
+            if name.startswith("019_"):
+                continue
+            shutil.copy(os.path.join(source, name), self.mdir)
+        conn = sqlite3.connect(self.db)
+        self.assertEqual(migrate.migrate(conn, self.mdir), list(range(1, 19)))
+        conn.execute("INSERT INTO products (id, name, slug, price) VALUES (1, 'Lama', 'lama', 1000)")
+        conn.commit()
+        self.assertEqual(migrate.migrate(conn), [19])
+        self.assertEqual(
+            conn.execute("SELECT name, price, stock FROM products WHERE id = 1").fetchone(),
+            ("Lama", 1000, 10),
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            conn.execute("UPDATE products SET stock = -1 WHERE id = 1")
         conn.close()
 
 

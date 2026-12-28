@@ -103,6 +103,54 @@ class EcommerceTests(unittest.TestCase):
         html = response.get_data(as_text=True)
         self.assertLess(html.index("Kursus SQL"), html.index("Kursus Dasar Python"))
 
+    def test_katalog_dan_detail_menampilkan_stok(self):
+        catalog = self.client.get("/ecommerce/").get_data(as_text=True)
+        self.assertIn('data-stock="10"', catalog)
+        self.assertIn("Stok: 10", catalog)
+        detail = self.client.get("/ecommerce/produk/ebook-flask").get_data(as_text=True)
+        self.assertIn('data-stock="10"', detail)
+        self.assertIn("Stok: 10", detail)
+
+    def test_stok_habis_tidak_bisa_masuk_keranjang(self):
+        self.sql("UPDATE products SET stock = 0 WHERE id = 1")
+        page = self.client.get("/ecommerce/produk/kursus-python").get_data(as_text=True)
+        self.assertIn("Stok habis", page)
+        self.assertNotIn("Tambah ke keranjang", page)
+        self.login()
+        response = self.add_post(1)
+        self.assertEqual(urlsplit(response.location).path, "/ecommerce/produk/kursus-python")
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM cart_items")[0][0], 0)
+
+    def test_jumlah_keranjang_tidak_boleh_melebihi_stok(self):
+        self.login()
+        self.sql("UPDATE products SET stock = 1 WHERE id = 1")
+        self.add_course_to_cart(qty=1)
+        item_id = self.sql("SELECT id FROM cart_items WHERE user_id = 1")[0][0]
+        token = self.token()
+        response = self.client.post(
+            f"/ecommerce/keranjang/item/{item_id}/jumlah",
+            data={"csrf_token": token, "qty": "2"},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.sql("SELECT qty FROM cart_items WHERE id = ?", (item_id,))[0][0], 1)
+        page = self.client.get("/ecommerce/keranjang").get_data(as_text=True)
+        self.assertIn("Jumlah melebihi stok", page)
+
+    def test_checkout_mengurangi_stok_dan_menolak_bila_tidak_cukup(self):
+        self.sql("UPDATE products SET stock = 2 WHERE id = 1")
+        self.add_course_to_cart(qty=2)
+        response = self.checkout_post()
+        self.assertRegex(urlsplit(response.location).path, r"/ecommerce/pesanan/DKE-")
+        self.assertEqual(self.sql("SELECT stock FROM products WHERE id = 1")[0][0], 0)
+        self.sql("UPDATE products SET stock = 1 WHERE id = 3")
+        self.sql("INSERT INTO cart_items (user_id, product_id, qty) VALUES (1, 3, 2)")
+        blocked = self.checkout_post()
+        self.assertEqual(urlsplit(blocked.location).path, "/ecommerce/keranjang")
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM orders")[0][0], 1)
+        self.assertEqual(self.sql("SELECT stock FROM products WHERE id = 3")[0][0], 1)
+        page = self.client.get(blocked.location).get_data(as_text=True)
+        self.assertIn("Stok tidak cukup untuk: E-Book Flask", page)
+
     def test_product_detail_is_public_and_unknown_products_are_not_found(self):
         response = self.client.get("/ecommerce/produk/kursus-python")
         self.assertEqual(response.status_code, 200)
@@ -258,6 +306,7 @@ class EcommerceTests(unittest.TestCase):
     def test_checkout_failure_rolls_back_order_enrollment_cart_notification_and_log(self):
         self.add_course_to_cart(qty=2)
         self.save_ecommerce_settings()
+        before_stock = self.sql("SELECT stock FROM products WHERE id = 1")[0][0]
         self.sql(
             "CREATE TRIGGER fail_checkout_log BEFORE INSERT ON activity_logs "
             "WHEN NEW.action = 'checkout' "
@@ -281,6 +330,7 @@ class EcommerceTests(unittest.TestCase):
         self.assertEqual(self.sql("SELECT COUNT(*) FROM notifications")[0][0], 0)
         self.assertEqual(self.sql("SELECT COUNT(*) FROM activity_logs WHERE action = 'checkout'")[0][0], 0)
         self.assertEqual(self.sql("SELECT product_id, qty FROM cart_items"), [(1, 2)])
+        self.assertEqual(self.sql("SELECT stock FROM products WHERE id = 1")[0][0], before_stock)
 
 
     # ---- Kursus yang sudah dimiliki ----

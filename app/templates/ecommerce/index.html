@@ -98,9 +98,14 @@
             </a>
             <p class="mt-2 line-clamp-3 text-sm text-muted">{{ product.description or 'Produk digital pilihan untuk mendukung proses belajar Anda.' }}</p>
             <div class="mt-auto flex flex-wrap items-center justify-between gap-3 pt-5">
-              <p class="ecommerce-price text-lg font-bold">{{ product.price|rupiah }}</p>
+              <div>
+                <p class="ecommerce-price text-lg font-bold">{{ product.price|rupiah }}</p>
+                <p class="text-sm text-muted" data-stock="{{ product.stock }}">{% if product.stock < 1 %}Stok habis{% else %}Stok: {{ product.stock }}{% endif %}</p>
+              </div>
               {% if product.id in owned_product_ids %}
                 <span class="badge badge--accent" data-owned>Sudah dimiliki</span>
+              {% elif product.stock < 1 %}
+                <span class="badge badge--warning" data-out-of-stock>Stok habis</span>
               {% else %}
                 <form method="post" action="{{ url_for('ecommerce.add_to_cart', product_id=product.id) }}">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

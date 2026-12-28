@@ -228,6 +228,29 @@ class EcommerceCmsTests(unittest.TestCase):
                                   (product_id,))[0][0], 1)
         self.assertEqual(self.sql("SELECT COUNT(*) FROM media_files WHERE owner_id = 1")[0][0], 2)
 
+    def test_creator_sets_stock_and_blank_stock_uses_default(self):
+        created = self.create_product(action="publish", extra={"stock": "4"})
+        self.assertEqual(created.status_code, 302)
+        product_id = self.product_id()
+        self.assertEqual(self.sql("SELECT stock FROM products WHERE id = ?", (product_id,)), [(4,)])
+        path = f"/ecommerce/kreator/produk/{product_id}/sunting"
+        form = self.creator.get(path).get_data(as_text=True)
+        self.assertIn('name="stock"', form)
+        self.assertIn('value="4"', form)
+        saved = self.creator.post(path, data={
+            "csrf_token": self.token(self.creator, path),
+            **PRODUCT_FORM,
+            "stock": "7",
+            "action": "save",
+        })
+        self.assertEqual(saved.status_code, 302)
+        self.assertEqual(self.sql("SELECT stock FROM products WHERE id = ?", (product_id,)), [(7,)])
+        defaulted = self.create_product(action="save")
+        self.assertEqual(self.sql("SELECT stock FROM products WHERE id = ?", (self.product_id(),)), [(10,)])
+        rejected = self.create_product(extra={"stock": "-1"})
+        self.assertEqual(rejected.status_code, 400)
+        self.assertIn("Stok harus berupa angka", rejected.get_data(as_text=True))
+
     def test_invalid_price_and_extremely_long_course_id_are_rejected(self):
         invalid_price = dict(PRODUCT_FORM, price="-1")
         response = self.create_product(extra=invalid_price)

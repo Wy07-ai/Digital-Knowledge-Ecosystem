@@ -135,7 +135,8 @@ CREATE TABLE IF NOT EXISTS products (
   rejection_reason TEXT,
   moderation_status TEXT NOT NULL DEFAULT 'visible'
     CHECK (moderation_status IN ('visible', 'hidden', 'deleted')),
-  moderation_reason TEXT);
+  moderation_reason TEXT,
+  stock INTEGER NOT NULL DEFAULT 10 CHECK (stock >= 0));
 
 CREATE TABLE IF NOT EXISTS product_images (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -555,7 +556,7 @@ END;
 -- ===== VERSI SKEMA =====
 -- Harus sama dengan nomor migrasi terbaru di migrations/ (dijaga tests/test_migrations.py).
 -- schema.sql hanya dipakai untuk database KOSONG; database yang sudah ada dinaikkan lewat `python seed.py --migrate`.
-PRAGMA user_version = 18;
+PRAGMA user_version = 19;
 
 -- ===== PROGRES & JALUR BELAJAR (4 tabel) =====
 CREATE TABLE IF NOT EXISTS tutorial_step_progress (
