@@ -24,6 +24,7 @@ ACTION_LABELS = {
     "change_password": "Ubah kata sandi",
     "password_change_failed": "Gagal mengubah kata sandi",
     "enroll": "Ikut kelas",
+    "lesson_complete": "Menyelesaikan materi",
     "checkout": "Bayar pesanan",
     "order_paid": "Tandai pesanan lunas",
     "order_completed": "Tandai pesanan selesai",
@@ -143,6 +144,25 @@ def count_logs(db, user_id, module=None, action=None):
         sql += " AND action = ?"
         params.append(action)
     return db.execute(sql, params).fetchone()[0]
+
+
+FEED_LIMIT = 5
+FEED_ACTIONS = (
+    "lesson_complete", "enroll", "checkout", "order_paid", "order_completed",
+    "reply", "create_thread", "quiz_passed", "quiz_failed", "bookmark", "mark_solution",
+)
+
+
+def recent_feed(db, user_id, limit=FEED_LIMIT):
+    """Aktivitas lintas aplikasi milik user_id, terbaru dulu, paling banyak FEED_LIMIT item."""
+    limit = min(max(int(limit or FEED_LIMIT), 1), FEED_LIMIT)
+    marks = ",".join("?" for _ in FEED_ACTIONS)
+    return db.execute(
+        "SELECT id, module_key, action, detail, created_at FROM activity_logs "
+        f"WHERE user_id = ? AND action IN ({marks}) "
+        "ORDER BY created_at DESC, id DESC LIMIT ?",
+        (user_id, *FEED_ACTIONS, limit),
+    ).fetchall()
 
 
 def fetch_logs(db, user_id, limit, offset=0, module=None, action=None):

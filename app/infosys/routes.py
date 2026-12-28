@@ -132,7 +132,7 @@ def index():
     stats, courses = panel.user_stats(db, uid)
     logins = panel.fetch_logs(db, uid, 2, action="login")
     return _panel("infosys/index.html", "ringkasan", "Ringkasan", stats=stats, courses=courses,
-                  recent=panel.fetch_logs(db, uid, 5), total_logs=panel.count_logs(db, uid),
+                  recent=panel.recent_feed(db, uid), total_logs=panel.count_logs(db, uid),
                   previous_login=logins[1]["created_at"] if len(logins) > 1 else None)
 
 

@@ -136,6 +136,27 @@ class RingkasanTest(PanelTestCase):
         self.assertIn("Balas topik", html)
         self.assertNotIn("Bayar pesanan", html)   # log milik pengguna lain
 
+    def test_feed_hanya_aktivitas_pribadi_dan_dibatasi(self):
+        self.add_logs(1, 1, "infosys", "login")
+        self.add_logs(1, 6, "elearning", "lesson_complete")
+        self.add_logs(1, 1, "ecommerce", "checkout")
+        self.sql("UPDATE activity_logs SET created_at = '2026-11-12T00:00:00+00:00' WHERE user_id = 1 AND action = 'checkout'")
+        self.add_logs(2, 1, "forum", "reply")
+        self.login()
+        html = self.html("/infosys/")
+        self.assertIn("Menyelesaikan materi", html)
+        self.assertIn("Bayar pesanan", html)
+        self.assertNotIn(">Masuk<", html)
+        feed = re.search(r'data-recent>(.*?)</ul>', html, re.S).group(1)
+        self.assertEqual(feed.count("<li"), 5)
+        home = self.html("/")
+        self.assertIn('data-home-feed', home)
+        self.assertIn("Menyelesaikan materi", home)
+        self.assertNotIn("detail forum 2-", home)
+        guest = self.app.test_client().get("/").get_data(as_text=True)
+        self.assertNotIn("data-home-feed", guest)
+        self.assertNotIn("data-empty=\"home-feed\"", guest)
+
 
 class ProfilTest(PanelTestCase):
     def setUp(self):

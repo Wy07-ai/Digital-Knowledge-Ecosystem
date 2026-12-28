@@ -2,6 +2,7 @@ from flask import abort, current_app, flash, g, jsonify, make_response, redirect
 
 from .. import LANDED_KEY, MODULES
 from ..db import get_db
+from ..infosys import panel as activity_panel
 from ..pwa import build_manifest, sw_context
 from ..search import KIND_BY_KEY, KINDS, MIN_QUERY_CHARS, normalize_query, search_all
 from . import bp
@@ -43,6 +44,7 @@ def index():
         hero_interval=HERO_INTERVAL_MS,
         resume=resume,
         first_name=user["full_name"].split()[0] if user else None,
+        feed=activity_panel.recent_feed(get_db(), user["id"]) if user else [],
     )
 
 
