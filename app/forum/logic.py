@@ -1,7 +1,7 @@
 """Logika murni modul Forum (tanpa akses database dan tanpa Flask), supaya mudah diuji.
 
-Isi: aturan validasi formulir, perataan pohon balasan ke 3 tingkat tampilan, format tanggal,
-inisial avatar, dan aturan privasi profil.
+Isi: aturan validasi formulir, deteksi @nama, perataan pohon balasan ke 3 tingkat tampilan,
+format tanggal, inisial avatar, dan aturan privasi profil.
 
 Semua teks pengguna di sini tetap TEKS POLOS. Tidak ada HTML yang dibangun; pelolosan (escape)
 dilakukan oleh autoescape Jinja saat template mencetaknya.
@@ -95,6 +95,124 @@ def validate_post(body):
     if len(body) > POST_MAX:
         return body, f"Balasan terlalu panjang. Maksimal {POST_MAX} karakter (sekarang {len(body)})."
     return body, None
+
+
+def _fold_name(value):
+    return re.sub(r"\s+", " ", str(value or "").strip()).casefold()
+
+
+def _name_forms(folded):
+    forms = []
+    for form in (folded, folded.replace(" ", "_"), folded.replace(" ", "-")):
+        if form and form not in forms:
+            forms.append(form)
+    return forms
+
+
+def _mention_directory(users, exclude_ids):
+    excluded = set()
+    for raw in exclude_ids or ():
+        try:
+            excluded.add(int(raw))
+        except (TypeError, ValueError):
+            continue
+    prepared = []
+    first_names = {}
+    for user in users or ():
+        try:
+            user_id = int(user["id"])
+            name = str(user["full_name"] or "").strip()
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not name or user_id in excluded:
+            continue
+        try:
+            active = user["is_active"]
+        except (KeyError, TypeError):
+            active = 1
+        if str(active).strip().lower() in ("0", "false", "off"):
+            continue
+        folded = _fold_name(name)
+        item = {"id": user_id, "full_name": name, "forms": _name_forms(folded), "first": folded.split(" ", 1)[0]}
+        prepared.append(item)
+        first_names.setdefault(item["first"], []).append(item)
+    return prepared, first_names
+
+
+def _mention_boundary(text, end):
+    return end >= len(text) or not (text[end].isalnum() or text[end] in "_-")
+
+
+def _match_mention(text, at, prepared, first_names):
+    rest = text[at + 1:]
+    best = 0
+    found = []
+    for item in prepared:
+        for form in item["forms"]:
+            if len(form) < best or len(rest) < len(form):
+                continue
+            if rest[:len(form)].casefold() != form or not _mention_boundary(text, at + 1 + len(form)):
+                continue
+            if len(form) > best:
+                best = len(form)
+                found = [item]
+            elif all(existing["id"] != item["id"] for existing in found):
+                found.append(item)
+    if found:
+        return at + 1 + best, found
+    token = re.match(r"[^\W_]+", rest)
+    if token is None:
+        return None
+    end = at + 1 + len(token.group(0))
+    if not _mention_boundary(text, end):
+        return None
+    owners = first_names.get(token.group(0).casefold(), [])
+    if len(owners) != 1:
+        return None
+    return end, owners
+
+
+def mention_spans(text, users, exclude_ids=()):
+    """Lokasi @nama yang menunjuk pengguna yang ada.
+
+    Cocok tanpa memedulikan huruf besar/kecil bila teks setelah @ sama dengan nama lengkap
+    (spasi, atau spasi yang ditulis _ / -), atau sama dengan kata pertama nama dan kata itu
+    hanya dimiliki satu pengguna aktif. @ yang menempel pada kata (misalnya email) diabaikan.
+    Pengguna nonaktif dan exclude_ids tidak ikut. Nama yang tidak ada tidak menghasilkan span.
+    """
+    prepared, first_names = _mention_directory(users, exclude_ids)
+    spans = []
+    raw = str(text or "")
+    index = 0
+    while index < len(raw):
+        if raw[index] != "@" or (index and (raw[index - 1].isalnum() or raw[index - 1] in "_@")):
+            index += 1
+            continue
+        matched = _match_mention(raw, index, prepared, first_names)
+        if matched is None:
+            index += 1
+            continue
+        end, items = matched
+        spans.append({
+            "start": index,
+            "end": end,
+            "users": [{"id": item["id"], "full_name": item["full_name"]} for item in items],
+        })
+        index = end
+    return spans
+
+
+def resolve_mentions(text, users, exclude_ids=()):
+    """Pengguna unik yang disebut @nama, urut kemunculan. Nama yang tidak ada diabaikan."""
+    found = []
+    seen = set()
+    for span in mention_spans(text, users, exclude_ids):
+        for user in span["users"]:
+            if user["id"] in seen:
+                continue
+            seen.add(user["id"])
+            found.append(dict(user))
+    return found
 
 
 # --------------------------------------------------------------------------

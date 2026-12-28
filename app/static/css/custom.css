@@ -1576,6 +1576,7 @@ html:not(.dark) .fm-solved { background: #D1FAE5; color: #065F46; }
 /* Isi teks pengguna: teks polos, baris baru dipertahankan lewat CSS (bukan <br> dari HTML pengguna) */
 .fm-prose p { margin: 0 0 .75rem; max-width: 70ch; line-height: 1.7; white-space: pre-line; overflow-wrap: anywhere; }
 .fm-prose p:last-child { margin-bottom: 0; }
+.fm-mention { font-weight: 600; color: rgb(var(--fm-edge)); text-underline-offset: 2px; }
 .fm-thread .fm-prose p { font-size: var(--fs-read); line-height: 1.8; }
 .fm-quote { margin: 0; padding: .75rem 1rem; border-left: 4px solid rgb(var(--fm-edge)); background: rgb(var(--c-page)); border-radius: 0 .5rem .5rem 0; white-space: pre-line; overflow-wrap: anywhere; }
 

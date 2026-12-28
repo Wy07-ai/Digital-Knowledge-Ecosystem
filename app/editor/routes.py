@@ -26,6 +26,7 @@ import sqlite3
 
 from flask import (abort, current_app, flash, g, jsonify, make_response, redirect, render_template, request,
                    send_from_directory, session, url_for)
+from markupsafe import Markup
 
 from ..db import get_db
 from ..infosys.panel import paginate
@@ -74,6 +75,38 @@ def content_html(html):
         paragraphs = [part.strip() for part in re.split(r"\n\s*\n", html.strip()) if part.strip()]
         html = "".join(f"<p>{part}</p>" for part in paragraphs)
     return render_safe(html)
+
+
+def _linkify_mentions(safe_html, users, logic):
+    def replace(text):
+        spans = logic.mention_spans(text, users)
+        if not spans:
+            return text
+        chunks = []
+        cursor = 0
+        for span in spans:
+            chunks.append(text[cursor:span["start"]])
+            label = text[span["start"]:span["end"]]
+            user_id = min(user["id"] for user in span["users"])
+            chunks.append(
+                f'<a class="fm-mention" href="{url_for("forum.profile", user_id=user_id)}">{label}</a>')
+            cursor = span["end"]
+        chunks.append(text[cursor:])
+        return "".join(chunks)
+
+    return "".join(
+        part if part.startswith("<") else replace(part)
+        for part in re.split(r"(<[^>]*>)", safe_html))
+
+
+@bp.app_template_global("mention_html")
+def mention_html(html, users=None):
+    """Seperti content_html, plus tautan @nama untuk pengguna yang ada."""
+    rendered = content_html(html)
+    if not users or "@" not in str(rendered):
+        return rendered
+    from ..forum import logic as forum_logic
+    return Markup(_linkify_mentions(str(rendered), users, forum_logic))
 
 
 @bp.app_template_global("can_edit_content")

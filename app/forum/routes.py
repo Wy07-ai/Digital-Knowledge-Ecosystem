@@ -14,8 +14,11 @@ Aturan penting:
   * Balasan bersarang disimpan lewat posts.parent_post_id (tanpa batas kedalaman di database), tetapi
     DITAMPILKAN maksimal 3 tingkat (logic.MAX_DISPLAY_LEVEL).
   * Menghapus balasan yang punya anak: anak dinaikkan ke induk balasan itu, jadi jawaban orang lain tidak ikut hilang.
-  * Balasan membuat notifikasi untuk penulis thread bila ia mengizinkannya (module_settings forum/notify_reply;
-    belum diatur = diizinkan) dan penulis balasan bukan penulis thread sendiri.
+   * Balasan membuat notifikasi untuk penulis thread bila ia mengizinkannya (module_settings forum/notify_reply;
+     belum diatur = diizinkan) dan penulis balasan bukan penulis thread sendiri.
+   * @nama di balasan memberi tahu pengguna yang cocok (nama lengkap, atau nama depan yang unik). Nama yang
+     tidak ada diabaikan. Penulis balasan tidak diberi tahu atas sebutan dirinya sendiri. Pengaturan
+     notify_reply tidak mematikan sebutan.
   * Views bertambah satu per sesi peramban untuk tiap thread (COUNT_ONCE_PER_SESSION).
 """
 import hmac
@@ -242,6 +245,35 @@ def _read_post_body(db):
 def _short(text, limit=80):
     text = " ".join(str(text or "").split())
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
+def _mention_users(db):
+    return [dict(row) for row in db.execute(
+        "SELECT id, full_name FROM users WHERE is_active = 1 ORDER BY id")]
+
+
+def _mention_source(body):
+    raw = str(body or "")
+    if not _HTML_TAG.search(raw):
+        return raw
+    try:
+        return to_text(raw)
+    except ContentTooLarge:
+        return ""
+
+
+def _notify_mentions(db, body, author_id, author_name, thread_title, thread_id, post_id, already=()):
+    """Kirim notifikasi sebutan untuk @nama yang ada. already = id yang sudah pernah disebut di balasan ini."""
+    skip = set(already)
+    link = url_for("forum.thread", thread_id=thread_id) + f"#balasan-{post_id}"
+    sent = []
+    for person in lg.resolve_mentions(_mention_source(body), _mention_users(db), exclude_ids=(author_id,)):
+        if person["id"] in skip:
+            continue
+        notify(person["id"], f"{author_name} menyebut Anda", thread_title, link=link,
+               module=MODULE_KEY, commit=False)
+        sent.append(person["id"])
+    return sent
 
 
 def _body_excerpt(body, limit):
@@ -564,6 +596,7 @@ def _render_thread(db, thread, *, reply_error=None, reply_body="", reply_parent_
     by_id = {p["id"]: p for p in flat}
 
     new_id = session.pop(NEW_POST_KEY, None) if pop_new else None
+    directory = _mention_users(db)
     for p in flat:
         p["initials"] = lg.initials(p["author_name"])
         p["time_label"] = lg.relative_time(p["created_at"])
@@ -602,6 +635,7 @@ def _render_thread(db, thread, *, reply_error=None, reply_body="", reply_parent_
         max_level=lg.MAX_DISPLAY_LEVEL,
         limits=LIMITS,
         related_items=related_for("topik", thread["id"]),
+        mention_users=directory,
         **_editor_context(),
     ), status
 
@@ -658,6 +692,7 @@ def reply(thread_id):
             notify(row["user_id"], f"{g.user['full_name']} membalas topik Anda", row["title"],
                    link=url_for("forum.thread", thread_id=thread_id) + f"#balasan-{post_id}",
                    module=MODULE_KEY, commit=False)
+        _notify_mentions(db, body, g.user["id"], g.user["full_name"], row["title"], thread_id, post_id)
         log_activity(MODULE_KEY, "reply", _short(row["title"], 120), commit=False)
         db.commit()
     except sqlite3.Error:
@@ -798,9 +833,14 @@ def edit_post(post_id):
         if error is None:
             try:
                 now = now_iso()
+                directory = _mention_users(db)
+                already = [person["id"] for person in lg.resolve_mentions(
+                    _mention_source(post["body"]), directory, exclude_ids=(g.user["id"],))]
                 db.execute("UPDATE posts SET body = ?, updated_at = ? WHERE id = ? AND user_id = ?",
                            (body, now, post_id, g.user["id"]))
                 db.execute("UPDATE threads SET updated_at = ? WHERE id = ?", (now, post["thread_id"]))
+                _notify_mentions(db, body, g.user["id"], g.user["full_name"], post["thread_title"],
+                                 post["thread_id"], post_id, already=already)
                 log_activity(MODULE_KEY, "edit_reply", _short(post["thread_title"], 120), commit=False)
                 db.commit()
             except sqlite3.Error:

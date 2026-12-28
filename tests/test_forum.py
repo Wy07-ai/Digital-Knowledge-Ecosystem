@@ -1,5 +1,5 @@
 """Tes Forum: daftar (filter, urutan, balasan, Solved), buat thread (validasi), detail + balasan bersarang
-(batas 3 tingkat tampilan), balas (slide-up, notifikasi), tandai solusi, ubah/hapus balasan (hanya pemilik),
+(batas 3 tingkat tampilan), balas (slide-up, notifikasi, @nama), tandai solusi, ubah/hapus balasan (hanya pemilik),
 Thread Saya, pengaturan (privasi + notifikasi), profil, dan keamanan (XSS, CSRF, kepemilikan)."""
 import os
 import re
@@ -72,6 +72,27 @@ class LogicTests(unittest.TestCase):
         self.assertIn("belum diisi", lg.validate_post("   ")[1])
         self.assertIn("minimal 3", lg.validate_post("ab")[1])
         self.assertIn("Maksimal 3000", lg.validate_post("x" * 3001)[1])
+
+    def test_mentions_match_existing_names_only(self):
+        users = [
+            {"id": 1, "full_name": "Demo Pengguna"},
+            {"id": 3, "full_name": "Penulis Utama"},
+            {"id": 4, "full_name": "Sari Indah"},
+            {"id": 5, "full_name": "Sari Melati"},
+            {"id": 6, "full_name": "Sari Indah"},
+            {"id": 7, "full_name": "Hantu Senyap", "is_active": 0},
+        ]
+        text = "Halo @penulis utama, @Penulis_Utama, @Demo-Pengguna, dan @hantu."
+        found = lg.resolve_mentions(text, users)
+        self.assertEqual([user["id"] for user in found], [3, 1])
+        spans = lg.mention_spans("Cek @Penulis!", users)
+        self.assertEqual((spans[0]["start"], spans[0]["end"], spans[0]["users"][0]["id"]), (4, 12, 3))
+        self.assertEqual(lg.resolve_mentions("@Sari perlu lihat", users), [])
+        self.assertEqual([user["id"] for user in lg.resolve_mentions("@Sari Indah", users)], [4, 6])
+        self.assertEqual(lg.resolve_mentions("kirim ke penulis@dke.test", users), [])
+        self.assertEqual(lg.resolve_mentions("@@Penulis dan @TidakAda", users), [])
+        self.assertEqual(lg.resolve_mentions("@Penulis Utama", users, exclude_ids=(3,)), [])
+        self.assertEqual(lg.resolve_mentions("@Hantu Senyap", users), [])
 
     def test_settings_helpers(self):
         self.assertEqual(lg.normalize_privacy("PUBLIC "), "public")
@@ -677,10 +698,67 @@ class ReplyTests(ForumTestCase):
         self.as_user(2)
         self.reply(1, "Balasan saat notifikasi dimatikan")
         self.assertEqual(self.sql("SELECT COUNT(*) FROM notifications")[0][0], 0)
-        self.assertEqual(self.sql("SELECT COUNT(*) FROM posts WHERE thread_id=1")[0][0], 3)   # balasan tetap tersimpan
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM posts WHERE thread_id=1")[0][0], 3)
         self.sql("UPDATE module_settings SET setting_value='1' WHERE user_id=1 AND setting_key='notify_reply'")
         self.reply(1, "Balasan saat notifikasi dinyalakan")
         self.assertEqual(self.sql("SELECT COUNT(*) FROM notifications WHERE user_id=1")[0][0], 1)
+
+    def test_mention_notifies_existing_user_and_links_name(self):
+        self.as_user(2)
+        response = self.reply(1, "  Halo @Penulis Utama, mohon lihat  ")
+        self.assertEqual(response.status_code, 302)
+        new_id = self.sql("SELECT MAX(id) FROM posts")[0][0]
+        stored = self.sql("SELECT body FROM posts WHERE id=?", (new_id,))[0][0]
+        self.assertEqual(stored, "Halo @Penulis Utama, mohon lihat")
+        notes = self.sql(
+            "SELECT user_id, module_key, message, link_url, is_read FROM notifications ORDER BY user_id, id")
+        self.assertEqual([note[0] for note in notes], [1, 3])
+        mention = notes[1]
+        self.assertEqual(mention[:3], (3, "forum", "Orang Lain menyebut Anda: Topik Milik Demo"))
+        self.assertEqual(mention[3], f"/forum/thread/1#balasan-{new_id}")
+        self.assertEqual(mention[4], 0)
+        page = self.client.get("/forum/thread/1").get_data(as_text=True)
+        self.assertIn(f'class="fm-mention" href="/forum/pengguna/3">@Penulis Utama</a>', page)
+        self.assertIn("@nama", page)
+
+    def test_unknown_mention_is_saved_without_notification(self):
+        self.as_user(2)
+        response = self.reply(1, "Halo @BukanAnggota ya")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.sql("SELECT body FROM posts ORDER BY id DESC LIMIT 1")[0][0], "Halo @BukanAnggota ya")
+        self.assertEqual(self.sql("SELECT user_id FROM notifications"), [(1,)])
+        page = self.client.get("/forum/thread/1").get_data(as_text=True)
+        self.assertIn("@BukanAnggota", page)
+        self.assertNotRegex(page, r'fm-mention[^>]*>@BukanAnggota')
+
+    def test_mention_ignores_email_self_and_inactive_and_respects_reply_setting(self):
+        self.sql("INSERT INTO users (id, full_name, email, password_hash, is_active) VALUES (4, 'Hantu Senyap', 'hantu@dke.test', 'x', 0)")
+        self.sql("INSERT INTO module_settings (user_id, module_key, setting_key, setting_value) VALUES (3,'forum','notify_reply','0')")
+        self.as_user(1)
+        self.reply(2, "Kirim ke penulis@dke.test, @Demo Pengguna, dan @Hantu Senyap")
+        self.assertEqual(self.sql("SELECT user_id FROM notifications ORDER BY user_id"), [(2,)])
+        self.as_user(2)
+        self.reply(1, "<p>Cek @penulis dan @Penulis_Utama</p>")
+        mentioned = self.sql("SELECT user_id, message FROM notifications WHERE user_id=3")
+        self.assertEqual(len(mentioned), 1)
+        self.assertIn("menyebut Anda", mentioned[0][1])
+
+    def test_ambiguous_first_name_is_not_a_mention(self):
+        self.sql("INSERT INTO users (id, full_name, email, password_hash) VALUES (4, 'Sari Indah', 'sari1@dke.test', 'x')")
+        self.sql("INSERT INTO users (id, full_name, email, password_hash) VALUES (5, 'Sari Melati', 'sari2@dke.test', 'x')")
+        self.as_user(2)
+        self.reply(1, "Panggil @Sari dan @Sari Indah")
+        self.assertEqual(self.sql("SELECT user_id FROM notifications WHERE user_id IN (4, 5) ORDER BY user_id"), [(4,)])
+
+    def test_edit_notifies_new_mention_only_once(self):
+        self.as_user(2)
+        self.reply(1, "Balasan tanpa sebutan dulu")
+        post_id = self.sql("SELECT MAX(id) FROM posts")[0][0]
+        body = "Sekarang @Penulis Utama perlu lihat ini"
+        self.post(f"/forum/balasan/{post_id}/ubah", {"body": body})
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM notifications WHERE user_id=3")[0][0], 1)
+        self.post(f"/forum/balasan/{post_id}/ubah", {"body": body + " lagi"})
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM notifications WHERE user_id=3")[0][0], 1)
 
     def test_notification_goes_only_to_thread_author(self):
         self.as_user(3)
