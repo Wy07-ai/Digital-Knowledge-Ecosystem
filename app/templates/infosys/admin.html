@@ -1,11 +1,33 @@
 {% extends "infosys/_panel.html" %}
 {% from "_components/empty_state.html" import empty_state %}
 {% from "_components/_icons.html" import icon %}
-{% from "infosys/_panel_macros.html" import pagination with context %}
+{% from "infosys/_panel_macros.html" import pagination, stat_card with context %}
 {% block title %}Admin{% endblock %}
 {% block panel %}
   <h1 class="text-3xl font-bold tracking-tight">Admin</h1>
   <p class="mt-1 text-muted">Kelola konten Forum dan akun pengguna. Setiap tindakan tercatat di Log Aktivitas Anda.</p>
+
+  <section class="mt-5" aria-labelledby="h-ringkasan" data-admin-overview>
+    <h2 id="h-ringkasan" class="text-lg font-semibold">Ringkasan platform</h2>
+    <p class="mt-1 text-sm text-muted">Angka seluruh platform, bukan hanya akun Anda.</p>
+    <div class="card-grid mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div data-admin-stat="users">{{ stat_card('Pengguna', overview.users, overview.active_users ~ ' akun aktif.', 'user') }}</div>
+      <div data-admin-stat="content">{{ stat_card('Konten', overview.content, 'Artikel, kelas, produk, tutorial, dan topik yang tayang.', 'portal') }}</div>
+      <div data-admin-stat="orders">{{ stat_card('Pesanan', overview.orders, 'Semua status pembayaran.', 'ecommerce') }}</div>
+      <div data-admin-stat="quizzes">{{ stat_card('Kuis', overview.quizzes, 'Kuis yang belum dihapus.', 'elearning') }}</div>
+    </div>
+    <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2" data-stats-charts>
+      <article class="min-w-0 rounded-xl border border-line bg-surface p-4">
+        <h3 class="font-semibold">Konten menurut jenis</h3>
+        <div class="stat-chart"><canvas data-chart="content" role="img" aria-label="Konten menurut jenis"></canvas></div>
+      </article>
+      <article class="min-w-0 rounded-xl border border-line bg-surface p-4">
+        <h3 class="font-semibold">Pesanan menurut status</h3>
+        <div class="stat-chart"><canvas data-chart="orders" role="img" aria-label="Pesanan menurut status"></canvas></div>
+      </article>
+    </div>
+    <script type="application/json" id="stats-chart-data">{{ charts|tojson }}</script>
+  </section>
   {% if admin_tab == 'akun' %}
     <p class="mt-2 text-sm text-muted">Semua akun aktif dapat memakai Editor Konten di lima aplikasi; peran Admin tetap memiliki kewenangan moderasi.</p>
   {% endif %}
@@ -83,4 +105,9 @@
     </div>
     {{ pagination(pager, noun) }}
   {% endif %}
+{% endblock %}
+{% block scripts_extra %}
+<script defer src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+<script defer src="{{ url_for('static', filename='js/stats-charts.js') }}"></script>
+<script defer src="{{ url_for('static', filename='js/panel.js') }}"></script>
 {% endblock %}

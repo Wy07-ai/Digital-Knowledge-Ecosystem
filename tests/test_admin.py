@@ -147,6 +147,41 @@ class AccessControlTests(AdminTestCase):
         self.assertEqual(client.get("/infosys/admin").status_code, 403)
 
 
+class OverviewTests(AdminTestCase):
+    def test_admin_melihat_angka_agregat_dan_grafik(self):
+        html = self.login("admin@dke.test").get("/infosys/admin").get_data(as_text=True)
+        self.assertIn("Ringkasan platform", html)
+        self.assertRegex(html, r'data-admin-stat="users"[\s\S]*?>3<')
+        self.assertRegex(html, r'data-admin-stat="content"[\s\S]*?>2<')
+        self.assertRegex(html, r'data-admin-stat="orders"[\s\S]*?>0<')
+        self.assertRegex(html, r'data-admin-stat="quizzes"[\s\S]*?>0<')
+        self.assertIn('data-chart="content"', html)
+        self.assertIn('data-chart="orders"', html)
+        self.assertIn('"id": "content"', html)
+        self.assertIn('"id": "orders"', html)
+
+    def test_angka_mengikuti_data_dan_mengabaikan_yang_tidak_tayang(self):
+        self.sql("INSERT INTO courses (id, title, slug) VALUES (1, 'Kelas Uji', 'kelas-uji')")
+        self.sql("INSERT INTO quizzes (id, course_id, title) VALUES (1, 1, 'Kuis Uji')")
+        self.sql("INSERT INTO quizzes (id, course_id, title, deleted_at) VALUES (2, 1, 'Kuis Lama', '2026-01-01T00:00:00+00:00')")
+        self.sql("INSERT INTO orders (order_code, user_id, total, status) VALUES ('DKE-UJI-1', 2, 15000, 'paid')")
+        self.sql("INSERT INTO articles (title, slug, body, moderation_status) VALUES ('Artikel Uji', 'artikel-uji', 'Isi artikel uji.', 'hidden')")
+        html = self.login("admin@dke.test").get("/infosys/admin").get_data(as_text=True)
+        self.assertRegex(html, r'data-admin-stat="users"[\s\S]*?>3<')
+        self.assertRegex(html, r'data-admin-stat="content"[\s\S]*?>3<')
+        self.assertRegex(html, r'data-admin-stat="orders"[\s\S]*?>1<')
+        self.assertRegex(html, r'data-admin-stat="quizzes"[\s\S]*?>1<')
+        self.assertIn("Lunas", html)
+
+    def test_bukan_admin_tidak_melihat_ringkasan(self):
+        member = self.login("rina@dke.test").get("/infosys/admin")
+        self.assertEqual(member.status_code, 403)
+        self.assertNotIn("Ringkasan platform", member.get_data(as_text=True))
+        guest = self.app.test_client().get("/infosys/admin")
+        self.assertEqual(guest.status_code, 302)
+        self.assertIn("/infosys/login", guest.headers["Location"])
+
+
 class AdminListTests(AdminTestCase):
     def test_admin_melihat_daftar_thread_balasan_akun(self):
         client = self.login("admin@dke.test")

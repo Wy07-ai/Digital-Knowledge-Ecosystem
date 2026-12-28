@@ -1,6 +1,7 @@
 """Admin minimal (UC-AD-01 kelola konten, UC-AD-02 moderasi; prioritas C, Blueprint 6.5).
 
 Satu halaman: GET /infosys/admin?tab=thread|balasan|akun&halaman=N
+Ringkasan di atas daftar menampilkan angka seluruh platform (pengguna, konten, pesanan, kuis).
 
   * Thread  : daftar + hapus (halaman konfirmasi, lalu POST ber-CSRF). Balasan thread ikut terhapus (ON DELETE CASCADE).
   * Balasan : daftar + hapus. Anak balasan dinaikkan ke induk balasan itu; bila yang dihapus adalah solusi,
@@ -161,6 +162,43 @@ def _confirm(*, title, lead, subject, notes, action_url, confirm_label, cancel_u
 # --------------------------------------------------------------------------
 # Daftar (UC-AD-01)
 # --------------------------------------------------------------------------
+_CONTENT_COUNTS = (
+    ("Artikel", "SELECT COUNT(*) FROM articles WHERE moderation_status = 'visible'"),
+    ("Kelas", "SELECT COUNT(*) FROM courses WHERE moderation_status = 'visible'"),
+    ("Produk", "SELECT COUNT(*) FROM products WHERE moderation_status = 'visible'"),
+    ("Tutorial", "SELECT COUNT(*) FROM tutorials WHERE moderation_status = 'visible'"),
+    ("Topik", "SELECT COUNT(*) FROM threads WHERE moderation_status = 'visible'"),
+)
+_CONTENT_COLORS = ("#4F46E5", "#0D9488", "#F59E0B", "#7C3AED", "#047857")
+
+
+def _count(db, sql):
+    return db.execute(sql).fetchone()[0]
+
+
+def platform_overview(db):
+    """Angka seluruh platform untuk halaman admin. Bukan data satu akun."""
+    content = [(label, _count(db, sql)) for label, sql in _CONTENT_COUNTS]
+    by_status = {row["status"]: row["n"] for row in db.execute(
+        "SELECT status, COUNT(*) AS n FROM orders GROUP BY status")}
+    stats = {
+        "users": _count(db, "SELECT COUNT(*) FROM users"),
+        "active_users": _count(db, "SELECT COUNT(*) FROM users WHERE is_active = 1"),
+        "content": sum(n for _label, n in content),
+        "orders": _count(db, "SELECT COUNT(*) FROM orders"),
+        "quizzes": _count(db, "SELECT COUNT(*) FROM quizzes WHERE deleted_at IS NULL"),
+    }
+    charts = {
+        "content": panel._chart_series(
+            "content", [label for label, _n in content], [n for _label, n in content], _CONTENT_COLORS),
+        "orders": panel._chart_series(
+            "orders", [label for _key, label, _color in panel._ORDER_SERIES],
+            [by_status.get(key, 0) for key, _label, _color in panel._ORDER_SERIES],
+            [color for _key, _label, color in panel._ORDER_SERIES], "pesanan"),
+    }
+    return stats, charts
+
+
 _QUERIES = {
     "thread": (
         "SELECT COUNT(*) FROM threads",
@@ -199,10 +237,12 @@ def admin():
                 "Nonaktif" if not r["is_active"] and r["role"] != "admin"
                 else {"admin": "Admin", "creator": "Kreator", "member": "Member"}[access_role(r)]
             )
+    overview, charts = platform_overview(db)
     return render_template(
         "infosys/admin.html", tab="admin", page_title="Admin", admin_tab=tab, admin_tabs=TABS, rows=rows,
         pager=_pagination_ctx("infosys.admin", info, tab=tab if tab != "thread" else None),
-        noun={"thread": "topik", "balasan": "balasan", "akun": "akun"}[tab])
+        noun={"thread": "topik", "balasan": "balasan", "akun": "akun"}[tab],
+        overview=overview, charts=charts)
 
 
 @bp.route("/admin/konten")
