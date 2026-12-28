@@ -2,6 +2,7 @@
 {% from "_components/_icons.html" import icon %}
 {% from "_components/empty_state.html" import empty_state %}
 {% from "_components/related_content.html" import related_content %}
+{% from "_components/rating_form.html" import rating_summary, rating_form with context %}
 {# Judul dan kode di-escape oleh Jinja; isi langkah dirender setelah dibersihkan sanitizer editor. #}
 {% block title %}{{ tutorial.title }}{% if step %} · Langkah {{ current }}{% endif %}{% endblock %}
 {% block main_class %}max-w-3xl{% endblock %}
@@ -22,6 +23,7 @@
       {% endif %}
     </div>
     <h1 class="et-title mt-3 font-bold tracking-tight">{{ tutorial.title }}</h1>
+    <div class="mt-2">{{ rating_summary(tutorial) }}</div>
     {% if tutorial.summary %}<p class="et-lead mt-2 text-muted">{{ tutorial.summary }}</p>{% endif %}
     {% if tutorial.cover_url %}
       <img class="mt-4 aspect-video w-full rounded-xl object-cover" src="{{ tutorial.cover_url }}"
@@ -142,5 +144,6 @@
   {% endif %}
 </div>
 
+  {{ rating_form(tutorial, url_for('etutorial.rate_tutorial', slug=tutorial.slug), rating) }}
   {{ related_content(related_items) }}
 {% endblock %}

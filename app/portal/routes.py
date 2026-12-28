@@ -33,7 +33,8 @@ from ..editor.sanitizer import (
 )
 from ..search import related_for
 from ..module_settings import MSG_SAVE_FAILED, get_setting, set_setting
-from ..utils import (MSG_CSRF, admin_required, csrf_valid, log_activity, now_iso, notify,
+from ..ratings import apply_rating, rating_select, save_rating, user_rating, validate_rating
+from ..utils import (MSG_CSRF, admin_required, csrf_valid, log_activity, login_required, now_iso, notify,
                      slugify)
 from . import bp
 
@@ -155,6 +156,7 @@ def _select(extra_columns=""):
     return f"""
     SELECT a.id, a.title, a.slug, a.excerpt, a.cover_url, a.is_featured, a.read_minutes, a.views,
            a.published_at, LENGTH(a.body) AS body_len{extra_columns},
+           {rating_select("article", "a.id")},
            c.name AS category_name, c.slug AS category_slug, u.full_name AS author_name
       FROM articles a
       LEFT JOIN categories c ON c.id = a.category_id
@@ -173,7 +175,7 @@ def _view(row):
     article["date_iso"] = published.date().isoformat() if published else ""
     article["author_label"] = article.get("author_name") or ANON_AUTHOR
     article["views_label"] = format_views(article["views"])
-    return article
+    return apply_rating(article)
 
 
 def get_categories(db):
@@ -386,7 +388,40 @@ def article(slug):
         related=related_articles(db, item),
         related_items=related_for("artikel", item["id"]),
         cover_size=(COVER_WIDTH, COVER_HEIGHT),
+        rating=user_rating(db, g.user["id"] if g.user else None, "article", item["id"]),
     )
+
+
+@bp.route("/artikel/<slug>/nilai", methods=["POST"])
+@login_required
+def rate_article(slug):
+    db = get_db()
+    row = db.execute(
+        "SELECT id, title FROM articles WHERE slug = ? AND publication_status = 'approved' "
+        "AND moderation_status = 'visible'",
+        (slug,),
+    ).fetchone()
+    if row is None:
+        abort(404)
+    target = url_for("portal.article", slug=slug)
+    if not csrf_valid():
+        flash(MSG_CSRF, "error")
+        return redirect(target)
+    stars, comment, error = validate_rating(request.form.get("stars"), request.form.get("comment"))
+    if error:
+        flash(error, "error")
+        return redirect(target)
+    try:
+        save_rating(db, g.user["id"], "article", row["id"], stars, comment, now_iso())
+        log_activity(MODULE_KEY, "rate_article", row["title"], commit=False)
+        db.commit()
+    except sqlite3.Error:
+        db.rollback()
+        current_app.logger.exception("Gagal menyimpan penilaian artikel=%s", row["id"])
+        flash("Perubahan belum bisa disimpan. Coba lagi sebentar lagi.", "error")
+        return redirect(target)
+    flash("Penilaian tersimpan.", "success")
+    return redirect(target)
 
 
 # --------------------------------------------------------------------------

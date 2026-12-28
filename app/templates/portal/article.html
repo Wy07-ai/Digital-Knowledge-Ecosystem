@@ -1,6 +1,7 @@
 {% extends "portal/layout_portal.html" %}
 {% from "portal/_components.html" import cover, meta, card with context %}
 {% from "_components/related_content.html" import related_content %}
+{% from "_components/rating_form.html" import rating_form with context %}
 {% block title %}{{ article.title }}{% endblock %}
 {% block module_content %}
   <article class="mx-auto max-w-3xl" aria-labelledby="pt-title">
@@ -19,6 +20,7 @@
     {{ cover(article, cover_size, 'mt-6 rounded-xl') }}
 
     <div class="pt-body ce-content mt-6">{{ content_html(article.body) }}</div>
+    {{ rating_form(article, url_for('portal.rate_article', slug=article.slug), rating) }}
   </article>
 
   {% if article.category_slug %}

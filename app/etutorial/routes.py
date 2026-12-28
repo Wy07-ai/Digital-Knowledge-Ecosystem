@@ -29,6 +29,7 @@ from ..editor.sanitizer import (
 from ..search import related_for
 from ..messages import MSG_CHANGE_FAILED
 from ..progress import tutorial_progress
+from ..ratings import apply_rating, rating_select, save_rating, user_rating, validate_rating
 from ..module_settings import MSG_SAVE_FAILED, get_setting, set_setting
 from ..utils import (MSG_CSRF, admin_required, csrf_valid, is_safe_next, log_activity, login_required, now_iso,
                      notify, slugify)
@@ -66,7 +67,8 @@ def _tutorial_query(extra_join="", where="WHERE t.publication_status = 'approved
     """SELECT tutorial + kategori + jumlah langkah. Parameter fungsi ini hanya konstanta kode."""
     return f"""
     SELECT t.*, c.name AS category_name, c.slug AS category_slug,
-           (SELECT COUNT(*) FROM tutorial_steps s WHERE s.tutorial_id = t.id) AS step_count
+           (SELECT COUNT(*) FROM tutorial_steps s WHERE s.tutorial_id = t.id) AS step_count,
+           {rating_select("tutorial", "t.id")}
       FROM tutorials t
       LEFT JOIN categories c ON c.id = t.category_id{extra_join}
      {where}
@@ -78,7 +80,7 @@ def _tutorial_view(row):
     tutorial["cover_url"] = _safe_tutorial_cover(tutorial.get("cover_url"))
     tutorial["difficulty_label"] = DIFFICULTY_LABEL.get(
         tutorial["difficulty"], str(tutorial["difficulty"] or "").title())
-    return tutorial
+    return apply_rating(tutorial)
 
 
 def _safe_tutorial_cover(value):
@@ -280,6 +282,7 @@ def tutorial(slug, step_no):
             "etutorial/tutorial.html", page_title=tut["title"], tutorial=tut, steps=[], step=None,
             total=0, current=0, percent=0, bookmarked=_bookmarked(tut), font=get_font_size(),
             format_minutes=format_minutes, related_items=related_for("tutorial", tut["id"]),
+            rating=user_rating(get_db(), g.user["id"] if g.user else None, "tutorial", tut["id"]),
         )
     if step_no < 1 or step_no > total:  # langkah di luar rentang -> langkah terdekat yang ada
         return redirect(url_for("etutorial.tutorial", slug=slug, step_no=max(1, min(step_no, total))))
@@ -307,7 +310,37 @@ def tutorial(slug, step_no):
         font=get_font_size(),
         format_minutes=format_minutes,
         related_items=related_for("tutorial", tut["id"]),
+        rating=user_rating(get_db(), g.user["id"] if g.user else None, "tutorial", tut["id"]),
     )
+
+
+@bp.route("/tutorial/<slug>/nilai", methods=["POST"])
+@login_required
+def rate_tutorial(slug):
+    tut = get_tutorial(slug)
+    if tut is None:
+        abort(404)
+    step_no = request.form.get("step_no", type=int)
+    target = url_for("etutorial.tutorial", slug=slug, step_no=step_no) if step_no else url_for("etutorial.tutorial", slug=slug)
+    if not csrf_valid():
+        flash(MSG_CSRF, "error")
+        return redirect(target)
+    stars, comment, error = validate_rating(request.form.get("stars"), request.form.get("comment"))
+    if error:
+        flash(error, "error")
+        return redirect(target)
+    db = get_db()
+    try:
+        save_rating(db, g.user["id"], "tutorial", tut["id"], stars, comment, now_iso())
+        log_activity(MODULE_KEY, "rate_tutorial", tut["title"], commit=False)
+        db.commit()
+    except sqlite3.Error:
+        db.rollback()
+        current_app.logger.exception("Gagal menyimpan penilaian tutorial=%s", tut["id"])
+        flash(MSG_CHANGE_FAILED, "error")
+        return redirect(target)
+    flash("Penilaian tersimpan.", "success")
+    return redirect(target)
 
 
 # --------------------------------------------------------------------------

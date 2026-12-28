@@ -346,6 +346,31 @@ BEGIN
   DELETE FROM forum_reactions WHERE target_type = 'post' AND target_id = OLD.id;
 END;
 
+CREATE TABLE IF NOT EXISTS content_ratings (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  target_type TEXT NOT NULL CHECK (target_type IN ('tutorial', 'article')),
+  target_id INTEGER NOT NULL CHECK (target_id > 0),
+  stars INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5),
+  comment TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE (user_id, target_type, target_id)
+);
+CREATE INDEX IF NOT EXISTS idx_content_ratings_target ON content_ratings(target_type, target_id);
+
+CREATE TRIGGER IF NOT EXISTS trg_content_ratings_tutorial_ad
+AFTER DELETE ON tutorials
+BEGIN
+  DELETE FROM content_ratings WHERE target_type = 'tutorial' AND target_id = OLD.id;
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_content_ratings_article_ad
+AFTER DELETE ON articles
+BEGIN
+  DELETE FROM content_ratings WHERE target_type = 'article' AND target_id = OLD.id;
+END;
+
 -- ===== EDITOR KONTEN (2 tabel, versi 6) =====
 -- Fondasi pengelolaan konten untuk E-Learning, E-Commerce, E-Tutorial, Portal, dan Forum.
 -- body_html HANYA berisi HTML yang sudah disanitasi (app/editor/sanitizer.py). Gambar TIDAK disimpan di database:
@@ -578,7 +603,7 @@ END;
 -- ===== VERSI SKEMA =====
 -- Harus sama dengan nomor migrasi terbaru di migrations/ (dijaga tests/test_migrations.py).
 -- schema.sql hanya dipakai untuk database KOSONG; database yang sudah ada dinaikkan lewat `python seed.py --migrate`.
-PRAGMA user_version = 20;
+PRAGMA user_version = 21;
 
 -- ===== PROGRES & JALUR BELAJAR (4 tabel) =====
 CREATE TABLE IF NOT EXISTS tutorial_step_progress (

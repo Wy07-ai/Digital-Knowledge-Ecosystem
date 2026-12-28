@@ -16,6 +16,7 @@
   <li class="inline-flex items-center gap-1.5">{{ icon('calendar', 'h-4 w-4') }}<time datetime="{{ a.date_iso }}">{{ a.date_label }}</time></li>
   <li class="inline-flex items-center gap-1.5">{{ icon('clock', 'h-4 w-4') }}<span>{{ a.read_minutes }} menit baca</span></li>
   {% if views %}<li class="inline-flex items-center gap-1.5">{{ icon('eye', 'h-4 w-4') }}<span>{{ a.views_label }} kali dibaca</span></li>{% endif %}
+  <li data-rating-summary>{{ a.rating_label }}</li>
 </ul>
 {%- endmacro %}
 

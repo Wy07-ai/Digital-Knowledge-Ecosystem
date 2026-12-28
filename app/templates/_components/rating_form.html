@@ -1,0 +1,35 @@
+{% from "_components/_icons.html" import icon %}
+{% macro rating_summary(item) -%}
+<p class="text-sm font-semibold" data-rating-summary>{{ item.rating_label }}</p>
+{%- endmacro %}
+
+{% macro rating_form(item, action, mine=None, error=None) -%}
+<section class="mt-8 rounded-xl border border-line bg-surface p-5" aria-labelledby="rating-title" data-rating>
+  <h2 id="rating-title" class="text-lg font-bold">Penilaian</h2>
+  {{ rating_summary(item) }}
+  {% if current_user %}
+    <form class="mt-4" method="post" action="{{ action }}" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if current is defined and current %}<input type="hidden" name="step_no" value="{{ current }}">{% endif %}
+      <fieldset>
+        <legend class="text-sm font-semibold">Bintang</legend>
+        <div class="mt-2 flex flex-wrap gap-2">
+          {% for n in [1, 2, 3, 4, 5] %}
+            <label class="btn btn-secondary">
+              <input type="radio" name="stars" value="{{ n }}" {% if mine and mine.stars == n %}checked{% endif %}>
+              {{ n }}
+            </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+      <label class="mt-4 block text-sm font-semibold" for="rating-comment">Komentar singkat <span class="font-normal text-muted">(opsional)</span></label>
+      <textarea id="rating-comment" class="mt-1 w-full rounded-lg border border-line bg-page px-3 py-2" name="comment" maxlength="280" rows="3">{{ mine.comment if mine and mine.comment else '' }}</textarea>
+      {% if error %}<p class="mt-2 text-sm font-medium text-red-700 dark:text-red-300" role="alert">{{ error }}</p>{% endif %}
+      <button type="submit" class="btn btn--primary mt-4">{{ 'Perbarui penilaian' if mine else 'Kirim penilaian' }}</button>
+    </form>
+  {% else %}
+    <p class="mt-3 text-sm text-muted">Masuk untuk memberi bintang dan komentar singkat.</p>
+    <a href="{{ login_url() }}" class="btn btn-secondary mt-3">Masuk untuk menilai</a>
+  {% endif %}
+</section>
+{%- endmacro %}

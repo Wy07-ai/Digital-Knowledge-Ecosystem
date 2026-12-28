@@ -21,6 +21,7 @@
       <span class="inline-flex items-center gap-1.5">{{ icon('clock', 'h-4 w-4') }}<span>Perkiraan waktu {{ format_minutes(t.est_minutes) }}</span></span>
     {% endif %}
     <span>{{ t.step_count }} langkah</span>
+    <span data-rating-summary>{{ t.rating_label }}</span>
   </p>
   {% if progress and (progress.done or progress.last) %}
     <p class="mt-3 text-sm text-muted">{{ progress.done|length }} dari {{ progress.total }} langkah selesai</p>
