@@ -1,0 +1,24 @@
+{% extends "elearning/layout_elearning.html" %}
+{% block title %}Sertifikat {{ course.title }}{% endblock %}
+{% block module_content %}
+  <article class="mx-auto max-w-2xl rounded-2xl border border-line bg-surface p-6 text-center shadow-sm sm:p-10" data-certificate>
+    <p class="text-sm font-semibold uppercase tracking-wide el-text">Digital Knowledge Ecosystem</p>
+    <h1 class="mt-3 text-3xl font-bold tracking-tight">Sertifikat penyelesaian</h1>
+    <p class="mt-1 text-muted">Diberikan setelah seluruh materi selesai dan kuis lulus.</p>
+    <dl class="mt-8 space-y-4 text-left">
+      <div>
+        <dt class="text-sm text-muted">Nama peserta</dt>
+        <dd class="text-xl font-bold" data-certificate-name>{{ certificate.name }}</dd>
+      </div>
+      <div>
+        <dt class="text-sm text-muted">Kelas</dt>
+        <dd class="text-xl font-bold" data-certificate-title>{{ certificate.title }}</dd>
+      </div>
+      <div>
+        <dt class="text-sm text-muted">Tanggal</dt>
+        <dd class="text-xl font-bold" data-certificate-date>{{ certificate.date_label }}</dd>
+      </div>
+    </dl>
+    <a href="{{ url_for('elearning.certificate_pdf', course_id=course.id) }}" class="btn btn--primary mt-8" data-certificate-download>Unduh sertifikat PDF</a>
+  </article>
+{% endblock %}

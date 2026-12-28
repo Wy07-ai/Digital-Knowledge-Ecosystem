@@ -154,6 +154,7 @@ tersimpan di `quiz_attempts` (`score`, `passed`, `answers_json`). Skor = persen 
 bawah, sehingga `score >= pass_score` selalu sama dengan keputusan lulus. Bila lulus, `enrollments.completed_at`
 diisi (sekali, tidak ditimpa kelulusan berikutnya) dan semua materi kelas ditandai selesai di
 `lesson_progress`, sehingga `progress_percent` yang dihitung menjadi 100%. Gagal tidak mencabut status selesai.
+Sertifikat (`/elearning/kelas/<id>/sertifikat`) hanya tampil bila progres materi 100% dan semua kuis terbit sudah lulus. Halaman menampilkan nama, judul kelas, dan tanggal, plus unduhan PDF.
 Uji: `python -m unittest tests.test_quiz`; panduan manual: [`UJI_MANUAL_KUIS.md`](UJI_MANUAL_KUIS.md).
 
 | Rute E-Learning | Fungsi |

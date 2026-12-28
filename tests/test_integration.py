@@ -323,7 +323,8 @@ class NavigationCoverageTest(IntegrationCase):
     NO_NODE_OK = {"main.ui_test", "main.ui_test_flash", "infosys.register", "infosys.login", "infosys.logout",
                   "main.apps", "main.web_manifest", "main.service_worker", "main.offline",
                   "editor.media_file",   # berkas gambar unggahan, bukan halaman
-                  "ecommerce.download"}  # unduhan file produk, bukan halaman
+                  "ecommerce.download",  # unduhan file produk, bukan halaman
+                  "elearning.certificate_pdf"}  # unduhan sertifikat, bukan halaman
 
     def test_semua_halaman_modul_ada_di_hierarki_navigasi(self):
         """Halaman baru tanpa node di app/navigation.py tidak punya breadcrumb/Kembali: tes ini mencegahnya."""

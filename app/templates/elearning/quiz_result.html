@@ -39,6 +39,7 @@
       <div class="mt-5 flex flex-wrap gap-3">
         {% if can_retry %}<a href="{{ retry_url }}" class="btn btn--primary">Coba Lagi</a>{% endif %}
         <a href="{{ url_for('elearning.course_detail', course_id=course.id) }}" class="btn btn-secondary">Kembali ke kelas</a>
+        {% if certificate %}<a href="{{ url_for('elearning.certificate_page', course_id=course.id) }}" class="btn btn--primary" data-certificate-link>Lihat sertifikat</a>{% endif %}
         <a href="{{ url_for('elearning.quiz_history') }}" class="btn btn-secondary">Riwayat kuis</a>
       </div>
     </section>

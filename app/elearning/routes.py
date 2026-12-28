@@ -19,8 +19,8 @@ import re
 import sqlite3
 from urllib.parse import parse_qs, urlsplit
 
-from flask import (abort, current_app, flash, g, jsonify, make_response, redirect, render_template,
-                   request, session, url_for)
+from flask import (Response, abort, current_app, flash, g, jsonify, make_response, redirect,
+                   render_template, request, session, url_for)
 
 from ..db import get_db
 from ..editor.access import editor_required
@@ -34,7 +34,7 @@ from ..messages import (
 )
 from ..utils import (CSRF_SESSION_KEY, MSG_CSRF, admin_required, csrf_valid, log_activity,
                      login_required, notify, now_iso, slugify)
-from . import bp, quiz as quizlib, quiz_flow as quizflow
+from . import bp, certificate, quiz as quizlib, quiz_flow as quizflow
 
 LEVELS = (("pemula", "Pemula"), ("menengah", "Menengah"), ("lanjut", "Lanjut"))
 LEVEL_LABEL = dict(LEVELS)
@@ -388,6 +388,7 @@ def course_detail(course_id):
             resume = resume_lesson(lessons, done_ids)
             _sweep_expired(course_id)
             quizzes = quizlib.quiz_summaries(get_db(), g.user["id"], course_id)
+    earned = certificate.award(get_db(), g.user["id"], course_id, course["title"]) if enrolled else None
     return render_template(
         "elearning/course_detail.html",
         page_title=course["title"],
@@ -399,10 +400,50 @@ def course_detail(course_id):
         progress=progress,
         resume=resume,
         quizzes=quizzes,
+        certificate=earned,
         related_items=related_for("kelas", course_id),
         format_rupiah=format_rupiah,
         format_minutes=format_minutes,
     )
+
+
+def _earned_certificate(course):
+    if g.get("user") is None or get_enrollment(g.user["id"], course["id"]) is None:
+        return None
+    return certificate.award(get_db(), g.user["id"], course["id"], course["title"])
+
+
+@bp.route("/kelas/<int:course_id>/sertifikat")
+@login_required
+def certificate_page(course_id):
+    course = get_course(course_id)
+    if course is None:
+        abort(404)
+    earned = _earned_certificate(course)
+    if earned is None:
+        abort(404)
+    return render_template(
+        "elearning/certificate.html",
+        page_title=f"Sertifikat {course['title']}",
+        course=course,
+        certificate=earned,
+    )
+
+
+@bp.route("/kelas/<int:course_id>/sertifikat.pdf")
+@login_required
+def certificate_pdf(course_id):
+    course = get_course(course_id)
+    if course is None:
+        abort(404)
+    earned = _earned_certificate(course)
+    if earned is None:
+        abort(404)
+    filename = "".join(ch for ch in course["slug"] if ch.isalnum() or ch in "-_") or "kelas"
+    resp = Response(certificate.pdf_bytes(earned), mimetype="application/pdf")
+    resp.headers["Content-Disposition"] = f'attachment; filename="sertifikat-{filename}.pdf"'
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 # --------------------------------------------------------------------------
@@ -920,6 +961,7 @@ def quiz_result(course_id, attempt_id):
         pass_score=snap["pass_score"],
         passed=bool(attempt["passed"]),
         course_done=get_enrollment(g.user["id"], course_id)["completed_at"] is not None,
+        certificate=certificate.award(get_db(), g.user["id"], course_id, course["title"]),
         correct=graded["correct"],
         total=graded["total"],
         earned=summary["earned_text"],

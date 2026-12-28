@@ -205,6 +205,7 @@ node("ecommerce.product_edit", "Edit Produk", parent="ecommerce.product_mine")
 # E-Learning: E-Learning > <judul kelas> > Materi N: <judul materi>
 #             E-Learning > <judul kelas> > Kuis > Hasil Kuis
 node("elearning.course_detail", _course_title, parent="elearning.index")
+node("elearning.certificate_page", "Sertifikat", parent="elearning.course_detail")
 node("elearning.lesson", _lesson_title, parent="elearning.course_detail")
 node("elearning.quiz", "Kuis", parent="elearning.course_detail")
 node("elearning.quiz_result", "Hasil Kuis", parent="elearning.quiz")

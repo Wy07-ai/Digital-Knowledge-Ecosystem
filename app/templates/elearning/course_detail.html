@@ -58,6 +58,9 @@
                 <div class="el-progress-fill{{ ' is-complete' if progress.percent >= 100 }}" style="--progress: {{ progress.percent / 100 }}"></div>
               </div>
             </div>
+            {% if certificate %}
+              <a href="{{ url_for('elearning.certificate_page', course_id=course.id) }}" class="btn btn--primary mt-3 w-full" data-certificate-link>Lihat sertifikat</a>
+            {% endif %}
             {% if resume %}
               <a href="{{ url_for('elearning.lesson', course_id=course.id, order_no=resume.order_no) }}" class="btn btn--primary mt-5 w-full">
                 {% if progress.percent >= 100 %}Tinjau ulang{% elif progress.done %}Lanjutkan belajar{% else %}Mulai belajar{% endif %}

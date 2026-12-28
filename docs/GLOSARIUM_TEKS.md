@@ -85,6 +85,7 @@ memang memakainya.
 | masuk / keluar | Autentikasi | Tombol di bilah atas, halaman masuk, riwayat masuk | login / logout, sign in |
 | kata sandi | Rahasia akun | Formulir, galat, keamanan | password |
 | kelas | Satu kursus di E-Learning | Daftar Kelas, Kelas Saya | course |
+| sertifikat | Penghargaan setelah kelas selesai dan kuis lulus | E-Learning | certificate |
 | materi | Satu pelajaran di dalam kelas | Halaman kelas, progres | lesson |
 | kuis | Latihan soal di dalam kelas | Halaman kuis, hasil kuis | quiz |
 | tutorial | Panduan di E-Tutorial | Daftar Tutorial | -- |
