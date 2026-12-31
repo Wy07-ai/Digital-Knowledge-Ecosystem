@@ -4,7 +4,9 @@ from ..saves import list_saved
 
 from .. import LANDED_KEY, MODULES
 from ..db import get_db
-from ..utils import login_required
+from ..module_settings import set_setting
+from ..utils import MSG_CSRF, csrf_valid, login_required
+from .onboarding import COOKIE, SETTING_KEY, show_onboarding
 from ..infosys import panel as activity_panel
 from ..pwa import build_manifest, sw_context
 from ..search import KIND_BY_KEY, KINDS, MIN_QUERY_CHARS, normalize_query, search_all
@@ -48,7 +50,24 @@ def index():
         resume=resume,
         first_name=user["full_name"].split()[0] if user else None,
         feed=activity_panel.recent_feed(get_db(), user["id"]) if user else [],
+        show_onboarding=show_onboarding(user),
     )
+
+
+@bp.route("/onboarding/tutup", methods=["POST"])
+def dismiss_onboarding():
+    target = url_for("main.index")
+    if not csrf_valid():
+        flash(MSG_CSRF, "error")
+        return redirect(target)
+    user = g.get("user")
+    if user is not None:
+        set_setting(user["id"], "infosys", SETTING_KEY, "1")
+        return redirect(target)
+    response = make_response(redirect(target))
+    response.set_cookie(COOKIE, "1", max_age=60 * 60 * 24 * 365, samesite="Lax", httponly=True,
+                        secure=bool(current_app.config.get("SESSION_COOKIE_SECURE")))
+    return response
 
 
 @bp.route("/aplikasi")

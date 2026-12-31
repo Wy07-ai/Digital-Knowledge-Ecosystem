@@ -41,6 +41,26 @@
   </section>
   {% endif %}
 
+  {% if show_onboarding %}
+  <section class="mt-6 rounded-xl border border-line bg-surface p-5" aria-labelledby="home-start-title" data-onboarding>
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div class="min-w-0">
+        <h2 id="home-start-title" class="text-lg font-semibold">Mulai dari sini</h2>
+        <p class="mt-1 text-sm text-muted">Pilih satu langkah pertama. Banner ini bisa ditutup dan tidak akan muncul lagi.</p>
+      </div>
+      <form method="post" action="{{ url_for('main.dismiss_onboarding') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-secondary">Tutup</button>
+      </form>
+    </div>
+    <div class="mt-4 flex flex-wrap gap-2">
+      <a class="btn btn-secondary" href="{{ url_for('elearning.index') }}">Ikuti kelas</a>
+      <a class="btn btn-secondary" href="{{ url_for('forum.new_thread') if current_user else url_for('forum.index') }}">Buat topik</a>
+      <a class="btn btn-secondary" href="{{ url_for('portal.index') }}">Jelajahi Portal</a>
+    </div>
+  </section>
+  {% endif %}
+
   {% if current_user %}
   <section class="mt-6" aria-labelledby="home-feed-title" data-home-feed>
     <div class="flex items-center justify-between gap-2">
