@@ -31,6 +31,8 @@
            {% if sort == 'terbaru' %}aria-current="true"{% endif %}>Terbaru</a>
         <a href="{{ url_for('forum.index', kategori=category, urut='belum-terjawab') }}" class="{{ 'is-active' if sort == 'belum-terjawab' }}"
            {% if sort == 'belum-terjawab' %}aria-current="true"{% endif %}>Belum terjawab</a>
+        <a href="{{ url_for('forum.index', kategori=category, urut='disukai') }}" class="{{ 'is-active' if sort == 'disukai' }}"
+           {% if sort == 'disukai' %}aria-current="true"{% endif %}>Paling disukai</a>
       </div>
     </nav>
   </div>
@@ -43,6 +45,21 @@
   {% endif %}
   {% if sort == 'belum-terjawab' and threads %}
     <p class="mb-4 text-sm text-muted">Menampilkan topik yang belum punya solusi, dari yang paling sedikit balasannya.</p>
+  {% elif sort == 'disukai' and threads %}
+    <p class="mb-4 text-sm text-muted">Menampilkan topik dari yang paling banyak disukai.</p>
+  {% endif %}
+  {% if popular %}
+    <section class="mb-6" aria-labelledby="fm-popular" data-popular>
+      <h2 id="fm-popular" class="mb-3 text-lg font-bold">Paling disukai</h2>
+      <ol class="flex flex-col gap-2">
+        {% for t in popular %}
+          <li data-popular-item>
+            <a href="{{ url_for('forum.thread', thread_id=t.id) }}" class="font-semibold underline underline-offset-2">{{ t.title }}</a>
+            <span class="text-sm text-muted"> · {{ t.metric }}</span>
+          </li>
+        {% endfor %}
+      </ol>
+    </section>
   {% endif %}
 
   {% if threads %}

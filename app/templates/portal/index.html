@@ -12,10 +12,10 @@
   {# Filter kategori: tautan biasa (tanpa JS). Angka = jumlah artikel di kategori itu. #}
   <nav aria-label="Filter kategori" class="mb-5">
     <div class="flex flex-wrap gap-2">
-      <a href="{{ url_for('portal.index') }}" class="chip {{ 'is-active' if not category }}"
+      <a href="{{ url_for('portal.index', urut='dilihat' if sort == 'dilihat' else None) }}" class="chip {{ 'is-active' if not category }}"
          {% if not category %}aria-current="true"{% endif %}>Semua <span class="chip-count">({{ all_total }})</span></a>
       {% for c in chips %}
-        <a href="{{ url_for('portal.index', kategori=c.slug) }}" class="chip {{ 'is-active' if category == c.slug }}"
+        <a href="{{ url_for('portal.index', kategori=c.slug, urut='dilihat' if sort == 'dilihat' else None) }}" class="chip {{ 'is-active' if category == c.slug }}"
            {% if category == c.slug %}aria-current="true"{% endif %}>
           {% if c.preferred %}<span aria-hidden="true">&#9733;</span>{% endif %}{{ c.name }}
           {% if c.preferred %}<span class="sr-only">(favorit)</span>{% endif %}
@@ -23,11 +23,40 @@
       {% endfor %}
     </div>
   </nav>
+  <nav aria-label="Urutan artikel" class="mb-5">
+    <div class="flex flex-wrap gap-2">
+      <a href="{{ url_for('portal.index', kategori=category) }}" class="chip {{ 'is-active' if sort == 'terbaru' }}"
+         {% if sort == 'terbaru' %}aria-current="true"{% endif %}>Terbaru</a>
+      <a href="{{ url_for('portal.index', kategori=category, urut='dilihat') }}" class="chip {{ 'is-active' if sort == 'dilihat' }}"
+         {% if sort == 'dilihat' %}aria-current="true"{% endif %}>Paling banyak dilihat</a>
+    </div>
+  </nav>
 
   {% if unknown_filter %}
     <p class="mb-4 rounded-lg border border-line bg-surface px-4 py-3 text-sm" role="status">
       Kategori itu tidak dikenal, jadi semua artikel ditampilkan.
     </p>
+  {% endif %}
+  {% if unknown_sort %}
+    <p class="mb-4 rounded-lg border border-line bg-surface px-4 py-3 text-sm" role="status">
+      Urutan itu tidak dikenal, jadi artikel diurutkan dari yang terbaru.
+    </p>
+  {% endif %}
+  {% if sort == 'dilihat' %}
+    <p class="mb-4 text-sm text-muted">Menampilkan artikel dari yang paling banyak dilihat.</p>
+  {% endif %}
+  {% if popular %}
+    <section class="mb-8" aria-labelledby="pt-popular" data-popular>
+      <h2 id="pt-popular" class="mb-3 text-xl font-bold">Paling banyak dilihat</h2>
+      <ol class="flex flex-col gap-2">
+        {% for a in popular %}
+          <li data-popular-item>
+            <a href="{{ url_for('portal.article', slug=a.slug) }}" class="font-semibold underline underline-offset-2">{{ a.title }}</a>
+            <span class="text-sm text-muted"> · {{ a.views_label }} kali dibaca</span>
+          </li>
+        {% endfor %}
+      </ol>
+    </section>
   {% endif %}
   {% if preferred_names %}
     <p class="mb-4 text-sm text-muted">

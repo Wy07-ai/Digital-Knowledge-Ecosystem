@@ -237,8 +237,8 @@ def pick_featured(db, category, preferred):
     return _view(row) if row else None
 
 
-def list_cards(db, category, preferred, exclude_id, limit, offset):
-    """Kartu artikel (tanpa artikel besar): kategori favorit dulu, lalu terbaru."""
+def list_cards(db, category, preferred, exclude_id, limit, offset, sort="terbaru"):
+    """Kartu artikel. Bawaan: kategori favorit dulu, lalu terbaru. `dilihat`: views terbanyak."""
     clauses, params = ["a.publication_status = 'approved'", "a.moderation_status = 'visible'"], []
     if category:
         clauses.append("c.slug = ?")
@@ -247,10 +247,24 @@ def list_cards(db, category, preferred, exclude_id, limit, offset):
         clauses.append("a.id <> ?")
         params.append(exclude_id)
     where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
-    rank, rank_params = _preference_rank(preferred)
+    if sort == "dilihat":
+        order, rank_params = "a.views DESC, a.id DESC", []
+    else:
+        rank, rank_params = _preference_rank(preferred)
+        order = f"{rank} datetime(a.published_at) DESC, a.id DESC"
     rows = db.execute(
-        _select() + f" {where} ORDER BY {rank} datetime(a.published_at) DESC, a.id DESC LIMIT ? OFFSET ?",
+        _select() + f" {where} ORDER BY {order} LIMIT ? OFFSET ?",
         params + rank_params + [limit, offset],
+    ).fetchall()
+    return [_view(r) for r in rows]
+
+
+def popular_articles(db, limit=4):
+    """Artikel terbit dengan views terbanyak. Kosong bila belum ada yang dibaca."""
+    rows = db.execute(
+        _select() + " WHERE a.publication_status = 'approved' AND a.moderation_status = 'visible' "
+        "AND a.views > 0 ORDER BY a.views DESC, a.id DESC LIMIT ?",
+        (limit,),
     ).fetchall()
     return [_view(r) for r in rows]
 
@@ -298,7 +312,7 @@ def _count_view(db, article_id):
     return True
 
 
-def _pager(info, category):
+def _pager(info, category, sort="terbaru"):
     """Tautan halaman sebelumnya/berikutnya + nomor yang ditampilkan (dengan elipsis)."""
     page, pages = info["page"], info["pages"]
     shown = sorted({1, pages, page - 1, page, page + 1} & set(range(1, pages + 1)))
@@ -308,8 +322,10 @@ def _pager(info, category):
             numbers.append(None)  # elipsis
         numbers.append(n)
         prev = n
+    urut = sort if sort != "terbaru" else None
     return {**info, "numbers": numbers,
-            "url": lambda n: url_for("portal.index", kategori=category or None, halaman=n if n > 1 else None)}
+            "url": lambda n: url_for("portal.index", kategori=category or None, urut=urut,
+                                     halaman=n if n > 1 else None)}
 
 
 # --------------------------------------------------------------------------
@@ -327,14 +343,18 @@ def index():
     req_cat = (request.args.get("kategori") or "").strip().lower()
     category = req_cat if req_cat in by_slug else None
     unknown_filter = bool(req_cat) and category is None
+    req_sort = (request.args.get("urut") or "").strip().lower()
+    sort = req_sort if req_sort == "dilihat" else "terbaru"
+    unknown_sort = bool(req_sort) and req_sort != "dilihat"
 
     preferred = get_preferred(set(by_slug))
-    featured = pick_featured(db, category, preferred)
+    featured = None if sort == "dilihat" else pick_featured(db, category, preferred)
     in_filter = by_slug[category]["article_count"] if category else all_total
-    card_total = max(0, in_filter - (1 if featured else 0))
+    card_total = in_filter if sort == "dilihat" else max(0, in_filter - (1 if featured else 0))
     info = paginate(card_total, parse_page(request.args.get("halaman")))
     cards = list_cards(db, category, preferred, featured["id"] if featured else None,
-                       info["per_page"], info["offset"]) if card_total else []
+                       info["per_page"], info["offset"], sort) if card_total else []
+    popular = popular_articles(db) if sort == "terbaru" and not category and info["page"] == 1 else []
 
     # Chip: favorit lebih dulu (urutan nama tetap di dalam tiap kelompok).
     chips = sorted(
@@ -352,8 +372,11 @@ def index():
         category=category,
         category_name=by_slug[category]["name"] if category else None,
         unknown_filter=unknown_filter,
+        sort=sort,
+        unknown_sort=unknown_sort,
+        popular=popular,
         preferred_names=[by_slug[s]["name"] for s in preferred],
-        pager=_pager(info, category),
+        pager=_pager(info, category, sort),
         cover_size=(COVER_WIDTH, COVER_HEIGHT),
     )
 

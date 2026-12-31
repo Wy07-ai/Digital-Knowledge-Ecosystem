@@ -174,9 +174,12 @@ def index():
 
     req_cat = (request.args.get("kategori") or "").strip().lower()
     req_diff = (request.args.get("tingkat") or "").strip().lower()
+    req_sort = (request.args.get("urut") or "").strip().lower()
     category = req_cat if req_cat in category_slugs else None
     difficulty = req_diff if req_diff in DIFFICULTY_LABEL else None
+    sort = req_sort if req_sort == "disukai" else "terbaru"
     unknown_filter = (bool(req_cat) and category is None) or (bool(req_diff) and difficulty is None)
+    unknown_sort = bool(req_sort) and req_sort != "disukai"
 
     def matches(t, cat, diff):
         return (cat is None or t["category_slug"] == cat) and (diff is None or t["difficulty"] == diff)
@@ -185,6 +188,19 @@ def index():
     cat_counts = {c["slug"]: sum(1 for t in everything if matches(t, c["slug"], difficulty)) for c in categories}
     diff_counts = {key: sum(1 for t in everything if matches(t, category, key)) for key, _ in DIFFICULTIES}
     tutorials = [t for t in everything if matches(t, category, difficulty)]
+    if sort == "disukai":
+        tutorials.sort(key=lambda t: (
+            0 if t.get("rating_count") else 1,
+            -(t.get("rating_avg") or 0),
+            -(t.get("rating_count") or 0),
+            -t["id"],
+        ))
+    popular = []
+    if sort == "terbaru" and not category and not difficulty:
+        popular = sorted(
+            (t for t in everything if t.get("rating_count")),
+            key=lambda t: (-(t.get("rating_avg") or 0), -(t.get("rating_count") or 0), -t["id"]),
+        )[:4]
 
     saved_ids = set()
     if g.user is not None:
@@ -201,7 +217,10 @@ def index():
         difficulties=DIFFICULTIES,
         category=category,
         difficulty=difficulty,
+        sort=sort,
         unknown_filter=unknown_filter,
+        unknown_sort=unknown_sort,
+        popular=popular,
         cat_counts=cat_counts,
         diff_counts=diff_counts,
         all_cat_count=sum(1 for t in everything if matches(t, None, difficulty)),

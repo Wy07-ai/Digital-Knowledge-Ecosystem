@@ -14,10 +14,10 @@
     <nav aria-label="Filter kategori">
       <p class="mb-2 text-sm font-semibold">Kategori</p>
       <div class="flex flex-wrap gap-2">
-        <a href="{{ url_for('etutorial.index', tingkat=difficulty) }}" class="chip {{ 'is-active' if not category }}"
+        <a href="{{ url_for('etutorial.index', tingkat=difficulty, urut='disukai' if sort == 'disukai' else None) }}" class="chip {{ 'is-active' if not category }}"
            {% if not category %}aria-current="true"{% endif %}>Semua kategori <span class="et-count">({{ all_cat_count }})</span></a>
         {% for c in categories %}
-          <a href="{{ url_for('etutorial.index', kategori=c.slug, tingkat=difficulty) }}" class="chip {{ 'is-active' if category == c.slug }}"
+          <a href="{{ url_for('etutorial.index', kategori=c.slug, tingkat=difficulty, urut='disukai' if sort == 'disukai' else None) }}" class="chip {{ 'is-active' if category == c.slug }}"
              {% if category == c.slug %}aria-current="true"{% endif %}>{{ c.name }} <span class="et-count">({{ cat_counts[c.slug] }})</span></a>
         {% endfor %}
       </div>
@@ -25,10 +25,10 @@
     <nav aria-label="Filter tingkat kesulitan">
       <p class="mb-2 text-sm font-semibold">Tingkat kesulitan</p>
       <div class="flex flex-wrap gap-2">
-        <a href="{{ url_for('etutorial.index', kategori=category) }}" class="chip {{ 'is-active' if not difficulty }}"
+        <a href="{{ url_for('etutorial.index', kategori=category, urut='disukai' if sort == 'disukai' else None) }}" class="chip {{ 'is-active' if not difficulty }}"
            {% if not difficulty %}aria-current="true"{% endif %}>Semua tingkat <span class="et-count">({{ all_diff_count }})</span></a>
         {% for key, label in difficulties %}
-          <a href="{{ url_for('etutorial.index', kategori=category, tingkat=key) }}" class="chip {{ 'is-active' if difficulty == key }}"
+          <a href="{{ url_for('etutorial.index', kategori=category, tingkat=key, urut='disukai' if sort == 'disukai' else None) }}" class="chip {{ 'is-active' if difficulty == key }}"
              {% if difficulty == key %}aria-current="true"{% endif %}>{{ label }} <span class="et-count">({{ diff_counts[key] }})</span></a>
         {% endfor %}
       </div>
@@ -38,10 +38,40 @@
     {% endif %}
   </div>
 
+  <nav aria-label="Urutan tutorial" class="mb-6">
+    <div class="flex flex-wrap gap-2">
+      <a href="{{ url_for('etutorial.index', kategori=category, tingkat=difficulty) }}" class="chip {{ 'is-active' if sort == 'terbaru' }}"
+         {% if sort == 'terbaru' %}aria-current="true"{% endif %}>Terbaru</a>
+      <a href="{{ url_for('etutorial.index', kategori=category, tingkat=difficulty, urut='disukai') }}" class="chip {{ 'is-active' if sort == 'disukai' }}"
+         {% if sort == 'disukai' %}aria-current="true"{% endif %}>Paling disukai</a>
+    </div>
+  </nav>
+
   {% if unknown_filter %}
     <p class="mb-4 rounded-lg border border-line bg-surface px-4 py-3 text-sm" role="status">
       Sebagian filter tidak dikenal, jadi diabaikan.
     </p>
+  {% endif %}
+  {% if unknown_sort %}
+    <p class="mb-4 rounded-lg border border-line bg-surface px-4 py-3 text-sm" role="status">
+      Urutan itu tidak dikenal, jadi tutorial diurutkan dari yang terbaru.
+    </p>
+  {% endif %}
+  {% if sort == 'disukai' and tutorials %}
+    <p class="mb-4 text-sm text-muted">Menampilkan tutorial dari penilaian tertinggi.</p>
+  {% endif %}
+  {% if popular %}
+    <section class="mb-8" aria-labelledby="et-popular" data-popular>
+      <h2 id="et-popular" class="mb-3 text-xl font-bold">Paling disukai</h2>
+      <ol class="flex flex-col gap-2">
+        {% for t in popular %}
+          <li data-popular-item>
+            <a href="{{ url_for('etutorial.tutorial', slug=t.slug) }}" class="font-semibold underline underline-offset-2">{{ t.title }}</a>
+            <span class="text-sm text-muted"> · {{ t.rating_label }}</span>
+          </li>
+        {% endfor %}
+      </ol>
+    </section>
   {% endif %}
 
   {% if tutorials %}

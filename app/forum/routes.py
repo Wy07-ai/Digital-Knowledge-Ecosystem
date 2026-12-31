@@ -81,6 +81,26 @@ def _thread_select(extra=""):
     """
 
 
+def popular_threads(db, limit=4):
+    """Topik terlihat yang punya reaksi, yang paling banyak disukai dulu."""
+    rows = db.execute(
+        _thread_select(
+            ", (SELECT COUNT(*) FROM forum_reactions r "
+            "WHERE r.target_type = 'thread' AND r.target_id = t.id) AS like_count"
+        ) + " WHERE t.moderation_status = 'visible' "
+        "AND (SELECT COUNT(*) FROM forum_reactions r "
+        "WHERE r.target_type = 'thread' AND r.target_id = t.id) > 0 "
+        "ORDER BY like_count DESC, t.views DESC, t.id DESC LIMIT ?",
+        (limit,),
+    ).fetchall()
+    items = []
+    for row in rows:
+        item = _thread_view(row)
+        item["metric"] = f"{int(row['like_count'])} suka"
+        items.append(item)
+    return items
+
+
 def _thread_view(row):
     item = dict(row)
     item["initials"] = lg.initials(item.get("author_name"))
@@ -362,15 +382,23 @@ def index():
     total = all_total if not category else counts.get(by_slug[category]["id"], 0)
 
     info = lg.paginate(total, lg.parse_page(request.args.get("halaman")), PER_PAGE)
-    order = ("reply_count ASC, datetime(t.created_at) DESC, t.id DESC" if sort == "belum-terjawab"
-             else "datetime(t.created_at) DESC, t.id DESC")
+    order = {
+        "belum-terjawab": "reply_count ASC, datetime(t.created_at) DESC, t.id DESC",
+        "disukai": (
+            "(SELECT COUNT(*) FROM forum_reactions r "
+            "WHERE r.target_type = 'thread' AND r.target_id = t.id) DESC, "
+            "t.views DESC, datetime(t.created_at) DESC, t.id DESC"
+        ),
+    }.get(sort, "datetime(t.created_at) DESC, t.id DESC")
     rows = db.execute(_thread_select() + where + f" ORDER BY {order} LIMIT ? OFFSET ?",
                       params + [info["per_page"], info["offset"]]).fetchall() if total else []
 
+    popular = popular_threads(db) if sort == "terbaru" and not category and info["page"] == 1 else []
     return render_template(
         "forum/index.html",
         page_title="Forum",
         threads=[_thread_view(r) for r in rows],
+        popular=popular,
         chips=chips,
         all_total=all_total,
         category=category,

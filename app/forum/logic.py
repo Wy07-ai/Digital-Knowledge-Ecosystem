@@ -29,7 +29,7 @@ PRIVACY_LABELS = {
 }
 DEFAULT_PRIVACY = "public"
 
-SORT_CHOICES = ("terbaru", "belum-terjawab")
+SORT_CHOICES = ("terbaru", "belum-terjawab", "disukai")
 
 _CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 WIB = timezone(timedelta(hours=7))
