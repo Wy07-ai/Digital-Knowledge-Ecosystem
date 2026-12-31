@@ -120,7 +120,11 @@
     </div>
   {% else %}
     <div class="ecommerce-empty">
-      {{ empty_state('Produk tidak ditemukan', 'Coba ubah kata kunci atau rentang harga.', 'Tampilkan semua produk', url_for('ecommerce.index'), 'filter') }}
+      {% if filters.q or active_filters %}
+        {{ empty_state('Produk tidak ditemukan', 'Coba ubah kata kunci atau rentang harga.', 'Tampilkan semua produk', url_for('ecommerce.index'), 'filter') }}
+      {% else %}
+        {{ empty_state('Belum ada produk', 'Lihat kelas sambil menunggu produk baru.', 'Lihat kelas', url_for('elearning.index'), 'ecommerce') }}
+      {% endif %}
     </div>
   {% endif %}
 {% endblock %}

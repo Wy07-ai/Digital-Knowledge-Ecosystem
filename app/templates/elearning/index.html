@@ -34,6 +34,6 @@
   {% elif level %}
     {{ empty_state('Belum ada kelas tingkat ' ~ (levels|selectattr(0, 'equalto', level)|map(attribute=1)|first|lower), 'Coba tingkat lain atau tampilkan semua kelas.', 'Tampilkan semua kelas', url_for('elearning.index'), 'filter') }}
   {% else %}
-    {{ empty_state('Belum ada kelas', 'Kelas akan muncul di sini setelah ditambahkan.', 'Kembali ke Beranda', url_for('main.index')) }}
+    {{ empty_state('Belum ada kelas', 'Lihat tutorial singkat sambil menunggu kelas baru.', 'Lihat tutorial', url_for('etutorial.index'), 'elearning') }}
   {% endif %}
 {% endblock %}

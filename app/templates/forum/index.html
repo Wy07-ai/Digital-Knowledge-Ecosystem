@@ -78,7 +78,7 @@
                    'Jadilah yang pertama memulai diskusi di kategori ini.',
                    'Buat topik', url_for('forum.new_thread', kategori=category), 'forum') }}
   {% else %}
-    {{ empty_state('Belum ada topik', 'Mulai diskusi pertama: ajukan pertanyaan atau bagikan pengalaman belajar Anda.',
-                   'Buat topik pertama', url_for('forum.new_thread'), 'forum') }}
+    {{ empty_state('Belum ada topik', 'Ajukan pertanyaan atau bagikan pengalaman belajar Anda.',
+                   'Buat topik', url_for('forum.new_thread'), 'forum') }}
   {% endif %}
 {% endblock %}

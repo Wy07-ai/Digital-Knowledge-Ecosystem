@@ -43,11 +43,9 @@
       <a href="{{ url_for('infosys.stats') }}" class="link-tap text-sm font-semibold text-primary underline underline-offset-2">Lihat semua</a>
     </div>
     {% if stats.is_empty %}
-      <p class="mt-2 rounded-xl border border-dashed border-line bg-surface p-5 text-center text-muted" data-empty="stats">
-        Belum ada data. Mulai dengan <a class="font-semibold text-primary underline underline-offset-2" href="{{ url_for('elearning.index') }}">ikut kelas</a>,
-        <a class="font-semibold text-primary underline underline-offset-2" href="{{ url_for('etutorial.index') }}">simpan tutorial</a>, atau
-        <a class="font-semibold text-primary underline underline-offset-2" href="{{ url_for('forum.index') }}">bertanya di forum</a>.
-      </p>
+      <div data-empty="stats">
+        {{ empty_state('Belum ada data', 'Ikuti kelas agar ringkasan akun Anda mulai terisi.', 'Lihat kelas', url_for('elearning.index'), 'chart') }}
+      </div>
     {% else %}
       <div class="card-grid mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {{ stat_card('Pesanan', stats.orders, None, 'ecommerce', url_for('ecommerce.index')) }}
@@ -92,7 +90,9 @@
         {% endfor %}
       </ul>
     {% else %}
-      <p class="mt-2 rounded-xl border border-dashed border-line bg-surface p-5 text-center text-muted" data-empty="recent">Belum ada aktivitas. Menyelesaikan materi, membeli kelas, atau membalas forum akan muncul di sini.</p>
+      <div data-empty="recent">
+        {{ empty_state('Belum ada aktivitas', 'Aktivitas belajar Anda akan tercatat di sini.', 'Lihat kelas', url_for('elearning.index'), 'list') }}
+      </div>
     {% endif %}
   </section>
 {% endblock %}
