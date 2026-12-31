@@ -997,8 +997,19 @@ def profile(user_id):
             solved_count=db.execute("SELECT COUNT(*) FROM threads WHERE user_id = ? AND is_solved = 1 "
                                     "AND moderation_status = 'visible'",
                                     (user_id,)).fetchone()[0],
+            completed_courses=db.execute("SELECT COUNT(*) FROM enrollments WHERE user_id = ? "
+                                          "AND completed_at IS NOT NULL", (user_id,)).fetchone()[0],
+            ratings_count=db.execute("SELECT COUNT(*) FROM content_ratings WHERE user_id = ?", (user_id,)).fetchone()[0],
             recent=[_thread_view(r) for r in db.execute(
                 _thread_select() + " WHERE t.user_id = ? AND t.moderation_status = 'visible' "
                 "ORDER BY datetime(t.created_at) DESC, t.id DESC LIMIT 5",
                 (user_id,)).fetchall()])
+        ctx["badges"] = [
+            {"label": "Kelas pertama", "detail": "Menyelesaikan 1 kelas", "icon": "elearning"}
+            for _ in range(int(ctx["completed_courses"] >= 1))
+        ]
+        if ctx["ratings_count"] >= 5:
+            ctx["badges"].append({"label": "Pemberi 5 rating", "detail": "Memberi 5 rating", "icon": "star"})
+        if ctx["thread_count"] >= 1:
+            ctx["badges"].append({"label": "Topik pertama", "detail": "Membuat thread pertama", "icon": "forum"})
     return render_template("forum/profile.html", page_title=owner["full_name"], p=ctx)

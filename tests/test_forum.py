@@ -1094,6 +1094,24 @@ class ProfilePrivacyTests(ForumTestCase):
         self.assertIn("Topik Milik Demo", html)
         self.assertNotIn("demo@dke.test", html)                      # email tidak pernah tampil
 
+    def test_profile_badges_come_from_saved_activity(self):
+        self.sql("INSERT OR IGNORE INTO enrollments (user_id, course_id, completed_at) "
+                 "VALUES (1, 1, '2026-12-01T00:00:00+00:00')")
+        self.sql("INSERT INTO content_ratings (user_id, target_type, target_id, stars) "
+                 "VALUES (1, 'article', 1, 5)")
+        self.sql("INSERT INTO content_ratings (user_id, target_type, target_id, stars) "
+                 "VALUES (1, 'article', 2, 4)")
+        self.sql("INSERT INTO content_ratings (user_id, target_type, target_id, stars) "
+                 "VALUES (1, 'article', 3, 3)")
+        self.sql("INSERT INTO content_ratings (user_id, target_type, target_id, stars) "
+                 "VALUES (1, 'article', 4, 5)")
+        self.sql("INSERT INTO content_ratings (user_id, target_type, target_id, stars) "
+                 "VALUES (1, 'article', 5, 4)")
+        html = self.get("/forum/pengguna/1")
+        self.assertIn("Kelas pertama", html)
+        self.assertIn("Pemberi 5 rating", html)
+        self.assertIn("Topik pertama", html)
+
     def test_members_only(self):
         self.set_privacy(1, "members")
         guest = self.get("/forum/pengguna/1")
