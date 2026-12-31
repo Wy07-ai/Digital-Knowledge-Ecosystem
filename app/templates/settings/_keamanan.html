@@ -5,7 +5,7 @@
   {{ stat_card('Total riwayat masuk', total, None, 'shield') }}
 </div>
 
-<section id="sandi" class="mt-6 rounded-xl border border-line bg-surface p-5 shadow-sm" aria-labelledby="h-sandi">
+<section id="sandi" class="settings-form mt-6 rounded-xl border border-line bg-surface p-5 shadow-sm" aria-labelledby="h-sandi">
   <h3 id="h-sandi" class="text-lg font-semibold">Ganti kata sandi</h3>
   <p class="mt-1 text-sm text-muted">Minimal 8 karakter. Anda tetap masuk di perangkat ini setelah diganti. Ganti segera jika ada riwayat masuk yang tidak Anda kenali.</p>
   <form method="post" action="{{ url_for('main.settings_section', section='keamanan') }}" novalidate data-panel-form="password" data-focus="{{ focus if pw_errors else '' }}">

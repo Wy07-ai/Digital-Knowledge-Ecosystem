@@ -2,7 +2,7 @@
 {% from "_components/_icons.html" import icon %}
 <p class="text-sm text-muted">Email <strong>{{ current_user['email'] }}</strong> tidak bisa diubah.</p>
 
-<section class="mt-4 rounded-xl border border-line bg-surface p-5 shadow-sm" aria-labelledby="h-profil">
+<section class="settings-form mt-4 rounded-xl border border-line bg-surface p-5 shadow-sm" aria-labelledby="h-profil">
   <h3 id="h-profil" class="text-lg font-semibold">Data profil</h3>
   <form method="post" action="{{ url_for('main.settings_section', section='akun') }}" novalidate data-panel-form="profile" data-focus="{{ focus if pf_errors else '' }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -21,7 +21,7 @@
   </form>
 </section>
 
-<section id="privasi-forum" class="mt-6 rounded-xl border border-line bg-surface p-5 shadow-sm" aria-labelledby="h-privasi">
+<section id="privasi-forum" class="settings-form mt-6 rounded-xl border border-line bg-surface p-5 shadow-sm" aria-labelledby="h-privasi">
   <h3 id="h-privasi" class="text-lg font-semibold">Privasi profil Forum</h3>
   <form method="post" action="{{ url_for('main.settings_section', section='akun') }}" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

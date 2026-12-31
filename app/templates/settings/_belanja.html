@@ -1,4 +1,4 @@
-<form method="post" action="{{ url_for('main.settings_section', section='belanja') }}" class="rounded-xl border border-line bg-surface p-5 shadow-sm sm:p-6">
+<form method="post" action="{{ url_for('main.settings_section', section='belanja') }}" class="settings-form rounded-xl border border-line bg-surface p-5 shadow-sm sm:p-6">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <label for="settings-address" class="block text-sm font-semibold">Alamat penerima</label>
   <textarea id="settings-address" name="address" rows="4" maxlength="1000"

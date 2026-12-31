@@ -2,7 +2,7 @@
 {% from "_components/empty_state.html" import empty_state %}
 {% if categories %}
   <form method="post" action="{{ url_for('main.settings_section', section='konten') }}" novalidate
-        class="rounded-xl border border-line bg-surface p-5 shadow-sm sm:p-6">
+        class="settings-form rounded-xl border border-line bg-surface p-5 shadow-sm sm:p-6">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <fieldset aria-describedby="pt-help">
       <legend class="text-sm font-semibold">Kategori favorit Portal</legend>

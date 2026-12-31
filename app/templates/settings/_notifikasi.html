@@ -1,5 +1,5 @@
 {% from "_components/_icons.html" import icon %}
-<form method="post" action="{{ url_for('main.settings_section', section='notifikasi') }}" novalidate class="rounded-xl border border-line bg-surface p-5 shadow-sm sm:p-6">
+<form method="post" action="{{ url_for('main.settings_section', section='notifikasi') }}" novalidate class="settings-form rounded-xl border border-line bg-surface p-5 shadow-sm sm:p-6">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <fieldset aria-describedby="help-notify">
     <legend class="text-sm font-semibold">Notifikasi balasan Forum</legend>

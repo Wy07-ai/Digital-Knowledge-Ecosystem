@@ -1021,6 +1021,14 @@ html[data-view='mobile'] .home-strip-cta > .truncate { flex: 0 1 auto; }
 .cp-shell { display: flex; align-items: flex-start; gap: 1.5rem; }
 .cp-side { width: 16rem; flex: none; position: sticky; top: 5rem; }
 .cp-main { min-width: 0; flex: 1; }
+.settings-section-description { font-size: var(--fs-body); line-height: 1.6; }
+.settings-section-content { min-width: 0; }
+.settings-form { max-width: 56rem; }
+.settings-form > label + input,
+.settings-form > label + textarea,
+.settings-form > label + select { display: block; }
+.settings-form :is(input:not([type='hidden']):not([type='radio']):not([type='checkbox']), textarea, select) { max-width: 100%; }
+.settings-form :is(button[type='submit'], a.btn) { min-height: var(--tap); }
 .cp-tabs { display: flex; flex-direction: column; gap: .25rem; }
 .cp-tab {
   display: flex; align-items: center; gap: .625rem; min-height: 44px; padding: .5rem .75rem;

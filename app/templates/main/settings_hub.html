@@ -8,7 +8,7 @@
 {% block settings_dialog %}{% if section != 'tampilan' %}{{ super() }}{% endif %}{% endblock %}
 {% block content %}
   <h1 class="page-title font-bold tracking-tight">Pengaturan</h1>
-  <p class="mt-1 text-muted">Semua pengaturan akun dan aplikasi ada di satu tempat.</p>
+  <p class="mt-1 max-w-2xl text-muted">Kelola tampilan dan preferensi akun untuk berbagai aplikasi DKE dari satu tempat.</p>
 
   <div class="cp-shell mt-5 animate-fade-in" {% if section == 'tampilan' %}data-settings-page{% endif %}>
     <aside class="cp-side" aria-label="Bagian Pengaturan">
@@ -30,8 +30,8 @@
 
     <div class="cp-main">
       <h2 class="text-2xl font-bold tracking-tight" id="settings-section-title" data-section-title>{{ meta.label }}</h2>
-      <p class="mt-1 text-muted">{{ meta.blurb }}</p>
-      <div class="mt-5">
+      <p class="settings-section-description mt-2 max-w-3xl text-muted">{{ meta.blurb }}</p>
+      <div class="settings-section-content mt-6">
         {% include "settings/_" ~ section ~ ".html" %}
       </div>
     </div>

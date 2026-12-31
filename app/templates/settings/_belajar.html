@@ -2,7 +2,7 @@
       class="rounded-xl border border-line bg-surface p-5 shadow-sm sm:p-6">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <h3 class="text-lg font-semibold">E-Learning</h3>
-  <p class="mt-1 text-sm text-muted">Berlaku mulai materi berikutnya.</p>
+  <p class="mt-1 text-sm text-muted">Atur kecepatan pemutar video dan target durasi belajar harian. Perubahan berlaku mulai materi berikutnya.</p>
 
   <fieldset class="mt-4" aria-describedby="{{ 'speed-error' if errors.get('playback_speed') else 'speed-help' }}">
     <legend class="text-sm font-semibold">Kecepatan video</legend>
