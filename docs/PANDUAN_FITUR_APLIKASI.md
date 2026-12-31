@@ -395,10 +395,9 @@ python seed.py --reindex  # bangun ulang indeks pencarian FTS5 dari konten yang 
 Versi skema ada di `PRAGMA user_version`; langkah migrasi di folder `migrations/` (`001_baseline.sql` = skema awal),
 dijalankan oleh `migrate.py`. Cara menambah migrasi: [`CONTRIBUTING.md`](../CONTRIBUTING.md#mengubah-skema-database-migrasi).
 
-Isi seed: kategori per modul, 6 produk (2 bertipe kursus, terhubung ke kursus lewat `course_id`),
-3 kursus (15 pelajaran, 3 kuis, 15 soal; 1 kursus gratis), 5 tutorial (22 langkah dengan snippet kode),
-10 artikel (2 featured), 5 thread dengan 20 balasan (thread 3 sengaja berantai 4 tingkat untuk demo batas tampilan), serta data contoh untuk akun demo.
-Seed ditutup dengan pemeriksaan kewajaran data dan jumlah baris tiap tabel.
+Isi seed minimal: 8 kelas terbit plus 1 draf, 12 produk plus 1 produk belum dijual, 10 tutorial terbit plus 1 draf,
+15 artikel terbit (2 featured) plus 1 draf, dan 12 topik (ada yang selesai dan yang belum). Ada juga pendaftaran kelas,
+progres materi, pesanan, penilaian, dan suka. Seed ditutup dengan pemeriksaan kewajaran data dan jumlah baris tiap tabel.
 
 | Akun  | Email            | Kata sandi |
 |-------|------------------|------------|

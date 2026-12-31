@@ -78,7 +78,9 @@ Buka http://127.0.0.1:5000.
 - Untuk pengembangan lokal: `FLASK_DEBUG=1 python run.py` (PowerShell: `$env:FLASK_DEBUG="1"; python run.py`).
   Jangan menyalakan debug pada aplikasi yang terjangkau jaringan.
 - Akun demo: `demo@dke.test` / `Demo12345` (**hanya untuk lokal**). Akun admin: `admin@dke.test`, kata sandi dari
-  `DKE_ADMIN_PASSWORD` atau acak dan dicetak sekali oleh `seed.py`. Rincian:
+  `DKE_ADMIN_PASSWORD` atau acak dan dicetak sekali oleh `seed.py`. Akun `budi`, `citra`, `dewi`, dan `eko` hanya
+  pengisi konten, tidak bisa dipakai masuk. Seed mengisi enam modul (kelas, produk, tutorial, artikel, topik, plus
+  pesanan, progres, penilaian, dan suka), termasuk beberapa draf. Rincian:
   [Database dan akun seed](docs/PANDUAN_FITUR_APLIKASI.md#database-dan-data-contoh).
 - Reset database dari nol: `python seed.py --reset` (data lama hilang).
 - Memperbarui database lama tanpa kehilangan data: `python migrate.py` (atau `python seed.py --migrate`). Secara bawaan

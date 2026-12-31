@@ -107,6 +107,29 @@ class DemoPasswordTest(SeedPasswordCase):
         self.assertNotIn("DemoLain-99", out)
 
 
+class VolumeTest(SeedPasswordCase):
+    def test_seed_memenuhi_jumlah_minimal_dan_punya_interaksi(self):
+        code, out = self.run_seed()
+        self.assertEqual(code, 0, out)
+        conn = sqlite3.connect(self.db)
+        try:
+            count = lambda sql: conn.execute(sql).fetchone()[0]
+            self.assertGreaterEqual(count("SELECT COUNT(*) FROM courses"), 8)
+            self.assertGreaterEqual(count("SELECT COUNT(*) FROM tutorials"), 10)
+            self.assertGreaterEqual(count("SELECT COUNT(*) FROM products"), 12)
+            self.assertGreaterEqual(count("SELECT COUNT(*) FROM articles"), 15)
+            self.assertGreaterEqual(count("SELECT COUNT(*) FROM threads"), 12)
+            self.assertGreaterEqual(count("SELECT COUNT(*) FROM courses WHERE publication_status = 'draft'"), 1)
+            self.assertGreaterEqual(count("SELECT COUNT(*) FROM threads WHERE is_solved = 1"), 1)
+            self.assertGreaterEqual(count("SELECT COUNT(*) FROM threads WHERE is_solved = 0"), 1)
+            self.assertGreaterEqual(count("SELECT COUNT(*) FROM content_ratings"), 2)
+            self.assertGreaterEqual(count("SELECT COUNT(*) FROM forum_reactions"), 2)
+            self.assertGreaterEqual(count("SELECT COUNT(*) FROM enrollments"), 2)
+            self.assertGreaterEqual(count("SELECT COUNT(*) FROM lesson_progress"), 2)
+        finally:
+            conn.close()
+
+
 class IdempotencyTest(SeedPasswordCase):
     def counts(self):
         conn = sqlite3.connect(self.db)

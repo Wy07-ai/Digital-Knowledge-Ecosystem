@@ -1463,6 +1463,85 @@ PATHS = [
 ]
 
 
+def seed_variety(conn, users, cats):
+    """Variasi status dan interaksi agar demo tidak hanya berisi konten terbit yang kosong."""
+    demo, budi, citra = users[DEMO_EMAIL], users["budi@dke.test"], users["citra@dke.test"]
+    course_id = ensure(conn, "courses", {"slug": "draf-jaringan-dasar"}, {
+        "category_id": cats[("elearning", "pemrograman")],
+        "title": "Draf: Jaringan Komputer Dasar",
+        "description": "Kelas yang belum terbit. Dipakai untuk menampilkan status draf saat demo.",
+        "level": "lanjut", "instructor_name": "Tim Pengajar DKE", "est_hours": 1.5,
+        "is_published": 0, "publication_status": "draft",
+    }, fixed={"created_at": ts(3)})
+    ensure(conn, "lessons", {"course_id": course_id, "order_no": 1}, {
+        "title": "Apa itu alamat IP", "content_type": "text", "duration_min": 8,
+        "content_body": "Alamat IP menandai perangkat di jaringan. Versi yang umum dipakai adalah IPv4."})
+    quiz_id = ensure(conn, "quizzes", {"course_id": course_id, "title": "Kuis draf jaringan"}, {"pass_score": 70})
+    ensure(conn, "quiz_questions", {"quiz_id": quiz_id, "question": "Apa fungsi alamat IP?"}, {
+        "option_a": "Menandai perangkat di jaringan", "option_b": "Mengganti kata sandi",
+        "option_c": "Menghapus berkas", "option_d": "Mencetak halaman",
+        "correct_option": "a", "explanation": "Alamat IP dipakai untuk menandai perangkat."})
+
+    tutorial_id = ensure(conn, "tutorials", {"slug": "draf-membatalkan-perubahan"}, {
+        "category_id": cats[("etutorial", "alat-developer")],
+        "title": "Draf: Membatalkan Perubahan",
+        "summary": "Tutorial yang belum terbit.",
+        "difficulty": "sedang", "est_minutes": 8, "publication_status": "draft",
+    }, fixed={"created_at": ts(2)})
+    ensure(conn, "tutorial_steps", {"tutorial_id": tutorial_id, "step_no": 1}, {
+        "title": "Lihat status", "body": "Periksa perubahan sebelum membatalkan.",
+        "code_snippet": "git status", "code_language": "bash"})
+
+    ensure(conn, "articles", {"slug": "draf-catatan-belajar"}, {
+        "category_id": cats[("portal", "pendidikan")], "author_id": users[ADMIN_EMAIL],
+        "title": "Draf: Catatan Belajar Singkat", "excerpt": "Artikel yang belum terbit.",
+        "body": "Ini draf artikel untuk demo status belum terbit.", "is_featured": 0,
+        "read_minutes": 2, "publication_status": "draft", "cover_url": "img/portal/draf-catatan-belajar.svg",
+    }, fixed={"views": 0, "published_at": ts(1)})
+
+    ensure(conn, "products", {"slug": "draf-ebook-jaringan"}, {
+        "category_id": cats[("ecommerce", "e-book")], "course_id": None,
+        "name": "Draf: E-Book Jaringan", "description": "Produk yang belum dijual.",
+        "price": 29000, "product_type": "ebook", "is_active": 0, "publication_status": "draft",
+    }, fixed={"created_at": ts(2), "stock": 0})
+
+    cancelled = ensure(conn, "orders", {"order_code": "DKE-20261101-0009"}, {
+        "user_id": citra, "total": 0, "status": "cancelled", "payment_method": "transfer",
+        "recipient_name": "Citra Lestari", "address": "Jl. Dago No. 8, Bandung",
+    }, fixed={"created_at": ts(20)})
+    conn.execute("UPDATE orders SET status = 'cancelled', total = 0 WHERE id = ?", (cancelled,))
+
+    for user_id, kind, slug, stars, days in (
+        (demo, "tutorial", "membuat-aplikasi-flask-pertama", 5, 4),
+        (budi, "tutorial", "membuat-aplikasi-flask-pertama", 4, 3),
+        (demo, "article", "mengelola-kata-sandi", 5, 2),
+        (citra, "article", "mengelola-kata-sandi", 4, 1),
+    ):
+        table = "tutorials" if kind == "tutorial" else "articles"
+        ref = conn.execute(f"SELECT id FROM {table} WHERE slug = ?", (slug,)).fetchone()
+        if ref:
+            insert_ignore(conn, "content_ratings", {
+                "user_id": user_id, "target_type": kind, "target_id": ref[0],
+                "stars": stars, "created_at": ts(days), "updated_at": ts(days),
+            })
+
+    thread = conn.execute("SELECT id FROM threads ORDER BY id LIMIT 1").fetchone()
+    if thread:
+        for user_id, days in ((demo, 2), (budi, 1)):
+            insert_ignore(conn, "forum_reactions", {
+                "user_id": user_id, "target_type": "thread", "target_id": thread[0],
+                "created_at": ts(days),
+            })
+    article = conn.execute("SELECT id FROM articles WHERE slug = 'mengelola-kata-sandi'").fetchone()
+    course = conn.execute("SELECT id FROM courses WHERE slug = 'html-css-dasar'").fetchone()
+    if article:
+        insert_ignore(conn, "saved_items", {
+            "user_id": demo, "target_type": "article", "target_id": article[0], "created_at": ts(2)})
+    if course:
+        insert_ignore(conn, "saved_items", {
+            "user_id": demo, "target_type": "course", "target_id": course[0], "created_at": ts(1)})
+
+
 def seed_paths(conn):
     """Jalur contoh dari konten yang ada. Aman diulang; jalur yang sudah ada tidak diubah."""
     for slug, title, summary, words in PATHS:
@@ -1516,6 +1595,20 @@ def run_checks(conn):
          scalar(conn, "SELECT COUNT(*) FROM threads") >= 12 and scalar(
              conn, "SELECT COUNT(*) FROM threads t WHERE NOT EXISTS "
                    "(SELECT 1 FROM posts p WHERE p.thread_id = t.id)") == 0),
+        ("ada status terbit dan draf, serta topik selesai dan belum",
+         scalar(conn, "SELECT COUNT(*) FROM courses WHERE publication_status = 'approved' AND is_published = 1") >= 8
+         and scalar(conn, "SELECT COUNT(*) FROM courses WHERE publication_status = 'draft'") >= 1
+         and scalar(conn, "SELECT COUNT(*) FROM tutorials WHERE publication_status = 'draft'") >= 1
+         and scalar(conn, "SELECT COUNT(*) FROM articles WHERE publication_status = 'draft'") >= 1
+         and scalar(conn, "SELECT COUNT(*) FROM products WHERE is_active = 0 OR publication_status = 'draft'") >= 1
+         and scalar(conn, "SELECT COUNT(*) FROM threads WHERE is_solved = 1") >= 1
+         and scalar(conn, "SELECT COUNT(*) FROM threads WHERE is_solved = 0") >= 1),
+        ("ada rating, suka, pendaftaran, dan progres",
+         scalar(conn, "SELECT COUNT(*) FROM content_ratings") >= 2
+         and scalar(conn, "SELECT COUNT(*) FROM forum_reactions") >= 2
+         and scalar(conn, "SELECT COUNT(*) FROM enrollments") >= 2
+         and scalar(conn, "SELECT COUNT(*) FROM lesson_progress") >= 2
+         and scalar(conn, "SELECT COUNT(*) FROM orders") >= 2),
         ("accepted_post_id menunjuk balasan di thread yang sama",
          scalar(conn, "SELECT COUNT(*) FROM threads t WHERE t.is_solved = 1 AND NOT EXISTS "
                       "(SELECT 1 FROM posts p WHERE p.id = t.accepted_post_id AND p.thread_id = t.id)") == 0),
@@ -1637,6 +1730,7 @@ def main(argv=None):
         seed_articles(conn, cats, users[ADMIN_EMAIL])
         seed_forum(conn, cats, users)
         seed_activity(conn, users, courses, products, tutorials)
+        seed_variety(conn, users, cats)
         seed_paths(conn)
         conn.commit()
     except Exception:
