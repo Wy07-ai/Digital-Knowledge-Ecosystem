@@ -29,6 +29,7 @@ from ..editor.media import UploadError
 from ..saves import is_saved, toggle_save
 from ..search import related_for
 from ..module_settings import MSG_SAVE_FAILED, get_setting, set_setting
+from ..pagination import build_pager
 from ..messages import (
     MSG_ALREADY_ENROLLED, MSG_API_LOGIN_REQUIRED, MSG_DATA_INVALID, MSG_JSON_REQUIRED,
     MSG_NOT_ENROLLED, MSG_REQUEST_REJECTED,
@@ -39,6 +40,7 @@ from . import bp, certificate, quiz as quizlib, quiz_flow as quizflow
 
 LEVELS = (("pemula", "Pemula"), ("menengah", "Menengah"), ("lanjut", "Lanjut"))
 LEVEL_LABEL = dict(LEVELS)
+LIST_PER_PAGE = 9
 
 # Pengaturan E-Learning disimpan di module_settings (module_key = 'elearning').
 SPEED_CHOICES = ("0.5", "0.75", "1", "1.25", "1.5", "1.75", "2")
@@ -349,7 +351,12 @@ def index():
     counts = {key: 0 for key, _ in LEVELS}
     for c in all_courses:
         counts[c["level"]] = counts.get(c["level"], 0) + 1
-    courses = [c for c in all_courses if level is None or c["level"] == level]
+    filtered_courses = [c for c in all_courses if level is None or c["level"] == level]
+    pager = build_pager(
+        len(filtered_courses), request.args.get("halaman"), LIST_PER_PAGE,
+        "elearning.index", level=level,
+    )
+    courses = filtered_courses[pager["offset"]:pager["offset"] + pager["per_page"]]
 
     progress, enrolled_ids = {}, set()
     if g.user is not None:
@@ -367,6 +374,7 @@ def index():
         unknown_level=unknown_level,
         counts=counts,
         total_count=len(all_courses),
+        pager=pager,
         progress=progress,
         enrolled_ids=enrolled_ids,
         format_rupiah=format_rupiah,

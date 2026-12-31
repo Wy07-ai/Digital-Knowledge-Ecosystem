@@ -357,6 +357,7 @@ class ListTests(ForumTestCase):
         page2 = self.get("/forum/?halaman=2")
         self.assertEqual(len(self.titles(page1)), 8)
         self.assertEqual(len(self.titles(page2)), 7)                  # 15 thread: 8 + 7
+        self.assertIn('class="card-grid grid gap-5 sm:grid-cols-2 lg:grid-cols-3"', page1)
         self.assertIn("Menampilkan 9&ndash;15 dari 15 topik", page2)
         self.assertEqual(self.titles(self.get("/forum/?halaman=999")), self.titles(page2))
         self.assertEqual(self.titles(self.get("/forum/?halaman=abc")), self.titles(page1))

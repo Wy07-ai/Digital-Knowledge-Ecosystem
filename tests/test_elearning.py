@@ -111,6 +111,22 @@ class ElearningTests(unittest.TestCase):
         self.assertIn("Desain Dasar", html)
         self.assertIn("Algoritma Lanjut", html)
 
+    def test_course_list_paginates_and_keeps_level_filter(self):
+        conn = sqlite3.connect(self.db_path)
+        conn.executemany(
+            "INSERT INTO courses (id, category_id, title, slug, description, level) "
+            "VALUES (?, 1, ?, ?, 'Kelas uji.', 'pemula')",
+            ((10 + i, f"Kelas tambahan {i}", f"kelas-tambahan-{i}") for i in range(10)),
+        )
+        conn.commit()
+        conn.close()
+
+        first_page = self.client.get("/elearning/?level=pemula").get_data(as_text=True)
+        page = self.client.get("/elearning/?level=pemula&halaman=2").get_data(as_text=True)
+        self.assertIn("Menampilkan 10&ndash;11 dari 11 kelas", page)
+        self.assertIn("Kelas tambahan 0", page)
+        self.assertIn("/elearning/?level=pemula&amp;halaman=2", first_page)
+
     def test_level_without_courses_shows_empty_state(self):
         self.sql("DELETE FROM lessons WHERE course_id = 3")
         self.sql("DELETE FROM courses WHERE id = 3")

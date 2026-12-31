@@ -117,9 +117,26 @@ class EtutorialTests(unittest.TestCase):
         self.assertIn("Pandas CSV", html)
         self.assertNotIn("SQLite Python", html)
         self.assertNotIn("Flask Pertama", html)
-        self.assertIn("Menampilkan 1 dari 5 tutorial", html)
+        self.assertIn("Menampilkan 1&ndash;1 dari 1 tutorial", html)
         # tombol tingkat "Menengah" menghitung hasil bila dipilih bersama kategori Python: 1
         self.assertRegex(html, r"Menengah\s*<span class=\"et-count\">\(1\)</span>")
+
+    def test_tutorial_list_paginates_and_keeps_active_filters(self):
+        conn = sqlite3.connect(self.db_path)
+        conn.executemany(
+            "INSERT INTO tutorials (id, category_id, title, slug, summary, difficulty, created_at) "
+            "VALUES (?, 1, ?, ?, 'Tutorial uji.', 'mudah', ?)",
+            ((200 + i, f"Tutorial tambahan {i}", f"tutorial-tambahan-{i}", f"2026-02-{i + 1:02d}")
+             for i in range(9)),
+        )
+        conn.commit()
+        conn.close()
+
+        first_page = self.get("/etutorial/?kategori=python&tingkat=mudah")
+        page = self.get("/etutorial/?kategori=python&tingkat=mudah&halaman=2")
+        self.assertIn("Menampilkan 10&ndash;10 dari 10 tutorial", page)
+        self.assertIn("Pandas CSV", page)
+        self.assertIn("/etutorial/?kategori=python&amp;tingkat=mudah&amp;halaman=2", first_page)
 
     def test_unknown_filter_is_ignored_with_notice(self):
         html = self.get("/etutorial/?kategori=tidak-ada&tingkat=ajaib")

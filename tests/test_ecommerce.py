@@ -103,6 +103,29 @@ class EcommerceTests(unittest.TestCase):
         html = response.get_data(as_text=True)
         self.assertLess(html.index("Kursus SQL"), html.index("Kursus Dasar Python"))
 
+    def test_catalog_paginates_and_keeps_active_filters(self):
+        conn = sqlite3.connect(self.db_path)
+        conn.executemany(
+            "INSERT INTO products (id, category_id, name, slug, description, price, product_type) "
+            "VALUES (?, 2, ?, ?, 'E-Book tambahan.', 10000, 'ebook')",
+            ((4 + i, f"E-Book Tambahan {i}", f"ebook-tambahan-{i}") for i in range(10)),
+        )
+        conn.commit()
+        conn.close()
+
+        first_page = self.client.get(
+            "/ecommerce/?category=e-book&type=ebook&q=E-Book"
+        ).get_data(as_text=True)
+        response = self.client.get(
+            "/ecommerce/?category=e-book&type=ebook&q=E-Book&halaman=2"
+        )
+        html = response.get_data(as_text=True)
+        self.assertIn("Menampilkan 10&ndash;11 dari 11 produk", html)
+        self.assertIn(
+            "/ecommerce/?category=e-book&amp;type=ebook&amp;q=E-Book&amp;halaman=2",
+            first_page,
+        )
+
     def test_katalog_dan_detail_menampilkan_stok(self):
         catalog = self.client.get("/ecommerce/").get_data(as_text=True)
         self.assertIn('data-stock="10"', catalog)

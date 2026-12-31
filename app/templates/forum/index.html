@@ -1,18 +1,20 @@
 {% extends "forum/layout_forum.html" %}
 {% from "_components/_icons.html" import icon %}
 {% from "_components/empty_state.html" import empty_state %}
-{% from "forum/_components.html" import thread_row, pagination with context %}
+{% from "_components/pagination.html" import pagination %}
+{% from "forum/_components.html" import thread_row with context %}
 {% block title %}Forum{% endblock %}
 {% block module_content %}
-  <header class="mb-5 flex flex-wrap items-end justify-between gap-4">
+  <header class="mb-6 flex flex-wrap items-end justify-between gap-4">
     <div>
+      <p class="text-sm font-semibold uppercase tracking-wide fm-text">Forum</p>
       <h1 class="page-title font-bold tracking-tight">Forum diskusi</h1>
       <p class="mt-1 text-muted">{{ current_module.desc }}</p>
     </div>
     <a href="{{ url_for('forum.new_thread', kategori=category) }}" class="btn btn--primary">{{ icon('plus', 'h-5 w-5') }}Buat topik</a>
   </header>
 
-  <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+  <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
     {# Filter kategori: tautan biasa (tanpa JS). Angka = jumlah thread pada urutan yang sedang dipilih. #}
     <nav aria-label="Filter kategori" class="min-w-0 flex-1">
       <div class="flex flex-wrap gap-2">
@@ -64,10 +66,10 @@
 
   {% if threads %}
     <section aria-label="Daftar topik">
-      <div class="flex flex-col gap-3">
+      <div class="card-grid grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {% for t in threads %}{{ thread_row(t) }}{% endfor %}
       </div>
-      {{ pagination(pager) }}
+      {{ pagination(pager, 'topik') }}
     </section>
   {% elif sort == 'belum-terjawab' %}
     {{ empty_state('Semua topik' ~ (' di ' ~ category_name if category_name else '') ~ ' sudah terjawab',

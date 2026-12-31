@@ -11,6 +11,7 @@ from ..editor import media
 from ..editor.access import editor_required
 from ..editor.media import UploadError
 from ..module_settings import MSG_SAVE_FAILED, get_setting, set_setting
+from ..pagination import build_pager
 from ..messages import (
     MSG_ADDED_TO_CART,
     MSG_CART_COURSE_OWNED,
@@ -62,6 +63,7 @@ SETTINGS_KEYS = {
 MAX_ADDRESS_LENGTH = 1000
 MAX_PRODUCT_PRICE = 1_000_000_000
 MAX_PRODUCT_IMAGES = 8
+LIST_PER_PAGE = 9
 
 
 @bp.app_template_filter("rupiah")
@@ -258,18 +260,32 @@ def index():
         clauses.append("(p.name LIKE ? ESCAPE '\\' OR p.description LIKE ? ESCAPE '\\')")
         params.extend((f"%{escaped}%", f"%{escaped}%"))
 
+    total = db.execute(
+        f"SELECT COUNT(*) FROM products p WHERE {' AND '.join(clauses)}",
+        params,
+    ).fetchone()[0]
+    pager = build_pager(
+        total, request.args.get("halaman"), LIST_PER_PAGE, "ecommerce.index",
+        category=category_slug if selected_category else "",
+        type=product_type,
+        q=search,
+        min_price=min_price,
+        max_price=max_price,
+        sort=sort if sort != "newest" else None,
+    )
     products = db.execute(
         "SELECT p.id, p.name, p.slug, p.description, p.price, p.stock, p.image_url, "
         "p.product_type, c.name AS category_name "
         "FROM products p LEFT JOIN categories c "
         "ON c.id = p.category_id AND c.module_key = 'ecommerce' "
-        f"WHERE {' AND '.join(clauses)} ORDER BY {SORT_OPTIONS[sort][1]}",
-        params,
+        f"WHERE {' AND '.join(clauses)} ORDER BY {SORT_OPTIONS[sort][1]} LIMIT ? OFFSET ?",
+        params + [pager["per_page"], pager["offset"]],
     ).fetchall()
     return render_template(
         "ecommerce/index.html",
         page_title="Katalog",
         products=products,
+        pager=pager,
         owned_product_ids=_owned_course_product_ids(
             db, g.user["id"] if g.get("user") is not None else None
         ),

@@ -35,6 +35,7 @@ from ..saves import is_saved, toggle_save
 from ..search import related_for
 from ..module_settings import MSG_SAVE_FAILED, get_setting, set_setting
 from ..ratings import apply_rating, rating_select, save_rating, user_rating, validate_rating
+from ..pagination import build_pager
 from ..utils import (MSG_CSRF, admin_required, csrf_valid, is_safe_next, log_activity, login_required,
                      now_iso, notify, slugify)
 from . import bp
@@ -314,19 +315,9 @@ def _count_view(db, article_id):
 
 
 def _pager(info, category, sort="terbaru"):
-    """Tautan halaman sebelumnya/berikutnya + nomor yang ditampilkan (dengan elipsis)."""
-    page, pages = info["page"], info["pages"]
-    shown = sorted({1, pages, page - 1, page, page + 1} & set(range(1, pages + 1)))
-    numbers, prev = [], 0
-    for n in shown:
-        if n - prev > 1:
-            numbers.append(None)  # elipsis
-        numbers.append(n)
-        prev = n
     urut = sort if sort != "terbaru" else None
-    return {**info, "numbers": numbers,
-            "url": lambda n: url_for("portal.index", kategori=category or None, urut=urut,
-                                     halaman=n if n > 1 else None)}
+    return build_pager(info["total"], info["page"], info["per_page"], "portal.index",
+                       kategori=category, urut=urut)
 
 
 # --------------------------------------------------------------------------

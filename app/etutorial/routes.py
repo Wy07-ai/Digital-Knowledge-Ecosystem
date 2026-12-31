@@ -31,6 +31,7 @@ from ..messages import MSG_CHANGE_FAILED
 from ..progress import tutorial_progress
 from ..ratings import apply_rating, rating_select, save_rating, user_rating, validate_rating
 from ..module_settings import MSG_SAVE_FAILED, get_setting, set_setting
+from ..pagination import build_pager
 from ..utils import (MSG_CSRF, admin_required, csrf_valid, is_safe_next, log_activity, login_required, now_iso,
                      notify, slugify)
 from . import bp
@@ -43,6 +44,7 @@ FONT_CHOICES = (("sm", "Kecil"), ("md", "Sedang"), ("lg", "Besar"))
 FONT_LABEL = dict(FONT_CHOICES)
 DEFAULT_FONT = "md"
 MODULE_KEY = "etutorial"
+LIST_PER_PAGE = 9
 SETTING_FONT = "font_size"
 FONT_COOKIE = "dke_et_font"  # hanya untuk Guest
 FONT_COOKIE_MAX_AGE = 60 * 60 * 24 * 365
@@ -187,16 +189,22 @@ def index():
     # Angka di tiap tombol filter = hasil bila tombol itu dipilih bersama filter lain yang aktif.
     cat_counts = {c["slug"]: sum(1 for t in everything if matches(t, c["slug"], difficulty)) for c in categories}
     diff_counts = {key: sum(1 for t in everything if matches(t, category, key)) for key, _ in DIFFICULTIES}
-    tutorials = [t for t in everything if matches(t, category, difficulty)]
+    filtered_tutorials = [t for t in everything if matches(t, category, difficulty)]
     if sort == "disukai":
-        tutorials.sort(key=lambda t: (
+        filtered_tutorials.sort(key=lambda t: (
             0 if t.get("rating_count") else 1,
             -(t.get("rating_avg") or 0),
             -(t.get("rating_count") or 0),
             -t["id"],
         ))
+    pager = build_pager(
+        len(filtered_tutorials), request.args.get("halaman"), LIST_PER_PAGE,
+        "etutorial.index", kategori=category, tingkat=difficulty,
+        urut="disukai" if sort == "disukai" else None,
+    )
+    tutorials = filtered_tutorials[pager["offset"]:pager["offset"] + pager["per_page"]]
     popular = []
-    if sort == "terbaru" and not category and not difficulty:
+    if sort == "terbaru" and not category and not difficulty and pager["page"] == 1:
         popular = sorted(
             (t for t in everything if t.get("rating_count")),
             key=lambda t: (-(t.get("rating_avg") or 0), -(t.get("rating_count") or 0), -t["id"]),
@@ -213,6 +221,7 @@ def index():
         page_title="Daftar Tutorial",
         tutorials=tutorials,
         total_count=len(everything),
+        pager=pager,
         categories=categories,
         difficulties=DIFFICULTIES,
         category=category,

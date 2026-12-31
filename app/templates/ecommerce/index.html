@@ -1,6 +1,7 @@
 {% extends "ecommerce/layout_ecommerce.html" %}
 {% from "_components/empty_state.html" import empty_state %}
 {% from "_components/_icons.html" import icon %}
+{% from "_components/pagination.html" import pagination %}
 {% block title %}Katalog Produk{% endblock %}
 {% block module_content %}
   {% set type_labels = dict(product_types) %}
@@ -71,14 +72,14 @@
     <div class="katalog-aksi mt-4 flex flex-wrap items-center gap-3">
       <button type="submit" class="btn btn--primary">{{ icon('filter', 'h-4 w-4') }}Terapkan filter</button>
       <a href="{{ url_for('ecommerce.index') }}" class="link-tap text-sm font-semibold text-muted underline underline-offset-2">Hapus filter</a>
-      <p class="ml-auto text-sm text-muted" aria-live="polite">{{ products|length }} produk ditemukan</p>
+      <p class="ml-auto text-sm text-muted" aria-live="polite">{{ pager.total }} produk ditemukan</p>
     </div>
   </form>
 
   {% if products %}
-    <div class="product-grid grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+    <div class="product-grid card-grid grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
       {% for product in products %}
-        <article class="card flex flex-col overflow-hidden">
+        <article class="card card--accent flex flex-col overflow-hidden">
           <a href="{{ url_for('ecommerce.product', slug=product.slug) }}"
              class="ecom-product-art flex h-44 items-center justify-center overflow-hidden"
              aria-label="Lihat {{ product.name }}">
@@ -118,6 +119,7 @@
         </article>
       {% endfor %}
     </div>
+    {{ pagination(pager, 'produk') }}
   {% else %}
     <div class="ecommerce-empty">
       {% if filters.q or active_filters %}

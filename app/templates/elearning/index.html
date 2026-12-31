@@ -1,5 +1,6 @@
 {% extends "elearning/layout_elearning.html" %}
 {% from "_components/empty_state.html" import empty_state %}
+{% from "_components/pagination.html" import pagination %}
 {% from "elearning/_course_card.html" import course_card with context %}
 {% block title %}Daftar Kelas{% endblock %}
 {% block module_content %}
@@ -25,12 +26,12 @@
   {% endif %}
 
   {% if courses %}
-    <p class="mb-3 text-sm text-muted" aria-live="polite">Menampilkan {{ courses|length }} kelas{% if level %} tingkat {{ levels|selectattr(0, 'equalto', level)|map(attribute=1)|first|lower }}{% endif %}.</p>
     <div class="card-grid grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
       {% for course in courses %}
         {{ course_card(course, enrolled=course.id in enrolled_ids, prog=progress.get(course.id) if course.id in enrolled_ids else None) }}
       {% endfor %}
     </div>
+    {{ pagination(pager, 'kelas') }}
   {% elif level %}
     {{ empty_state('Belum ada kelas tingkat ' ~ (levels|selectattr(0, 'equalto', level)|map(attribute=1)|first|lower), 'Coba tingkat lain atau tampilkan semua kelas.', 'Tampilkan semua kelas', url_for('elearning.index'), 'filter') }}
   {% else %}

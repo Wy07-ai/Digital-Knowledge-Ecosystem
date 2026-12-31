@@ -1,5 +1,6 @@
 {% extends "etutorial/layout_etutorial.html" %}
 {% from "_components/empty_state.html" import empty_state %}
+{% from "_components/pagination.html" import pagination %}
 {% from "etutorial/_tutorial_card.html" import tutorial_card with context %}
 {% block title %}Daftar Tutorial{% endblock %}
 {% block module_content %}
@@ -75,12 +76,12 @@
   {% endif %}
 
   {% if tutorials %}
-    <p class="mb-3 text-sm text-muted" aria-live="polite">Menampilkan {{ tutorials|length }} dari {{ total_count }} tutorial.</p>
     <div class="card-grid grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
       {% for t in tutorials %}
         {{ tutorial_card(t, saved=t.id in saved_ids, progress=progress_map.get(t.id)) }}
       {% endfor %}
     </div>
+    {{ pagination(pager, 'tutorial') }}
   {% elif total_count %}
     {{ empty_state('Tidak ada tutorial yang cocok', 'Coba kategori atau tingkat lain, atau atur ulang filter.', 'Atur ulang filter', url_for('etutorial.index'), 'filter') }}
   {% else %}

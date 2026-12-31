@@ -33,6 +33,7 @@ from ..editor import media
 from ..editor.sanitizer import ContentTooLarge, FONT_CHOICES, SIZE_CHOICES, sanitize_html, to_text
 from ..messages import MSG_API_LOGIN_REQUIRED, MSG_DATA_INVALID, MSG_JSON_REQUIRED, MSG_REQUEST_REJECTED
 from ..search import related_for
+from ..pagination import build_pager
 from ..module_settings import get_setting, set_setting
 from ..messages import MSG_CHANGE_FAILED, MSG_REACTION_OFF, MSG_REACTION_ON
 from ..utils import CSRF_SESSION_KEY, MSG_CSRF, csrf_valid, log_activity, login_required, notify, now_iso
@@ -330,16 +331,7 @@ def _count_view(db, thread_id):
 
 
 def _pager(info, endpoint, **fixed):
-    page, pages = info["page"], info["pages"]
-    shown = sorted({1, pages, page - 1, page, page + 1} & set(range(1, pages + 1)))
-    numbers, prev = [], 0
-    for n in shown:
-        if n - prev > 1:
-            numbers.append(None)
-        numbers.append(n)
-        prev = n
-    return {**info, "numbers": numbers,
-            "url": lambda n: url_for(endpoint, **fixed, halaman=n if n > 1 else None)}
+    return build_pager(info["total"], info["page"], info["per_page"], endpoint, **fixed)
 
 
 # --------------------------------------------------------------------------

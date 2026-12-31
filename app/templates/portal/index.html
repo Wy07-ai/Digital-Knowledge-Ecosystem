@@ -1,16 +1,17 @@
 {% extends "portal/layout_portal.html" %}
 {% from "_components/empty_state.html" import empty_state %}
-{% from "portal/_components.html" import hero, card, pagination with context %}
+{% from "_components/pagination.html" import pagination %}
+{% from "portal/_components.html" import hero, card with context %}
 {% block title %}Portal{% endblock %}
 {% block module_content %}
-  <header class="mb-5">
+  <header class="mb-6">
     <p class="text-sm font-semibold uppercase tracking-wide pt-text">Portal</p>
     <h1 class="mt-1 page-title font-bold tracking-tight">Artikel &amp; Berita Pilihan</h1>
     <p class="mt-1 text-muted">{{ current_module.desc }}</p>
   </header>
 
   {# Filter kategori: tautan biasa (tanpa JS). Angka = jumlah artikel di kategori itu. #}
-  <nav aria-label="Filter kategori" class="mb-5">
+  <nav aria-label="Filter kategori" class="mb-6">
     <div class="flex flex-wrap gap-2">
       <a href="{{ url_for('portal.index', urut='dilihat' if sort == 'dilihat' else None) }}" class="chip {{ 'is-active' if not category }}"
          {% if not category %}aria-current="true"{% endif %}>Semua <span class="chip-count">({{ all_total }})</span></a>
@@ -23,7 +24,7 @@
       {% endfor %}
     </div>
   </nav>
-  <nav aria-label="Urutan artikel" class="mb-5">
+  <nav aria-label="Urutan artikel" class="mb-6">
     <div class="flex flex-wrap gap-2">
       <a href="{{ url_for('portal.index', kategori=category) }}" class="chip {{ 'is-active' if sort == 'terbaru' }}"
          {% if sort == 'terbaru' %}aria-current="true"{% endif %}>Terbaru</a>
@@ -77,7 +78,7 @@
       <div class="card-grid grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {% for a in cards %}{{ card(a, cover_size) }}{% endfor %}
       </div>
-      {{ pagination(pager) }}
+      {{ pagination(pager, 'artikel lainnya') }}
     </section>
   {% elif not featured %}
     {% if category %}
