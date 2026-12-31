@@ -1613,6 +1613,25 @@ html:not(.dark) .fm-solved { background: #D1FAE5; color: #065F46; }
 .fm-form-in { animation: fm-slide-up 250ms ease-out backwards; }
 .fm-post > .fm-form { margin-top: .5rem; }
 
+/* Pola form bersama */
+.form-label { display: block; margin-bottom: .25rem; font-size: .875rem; font-weight: 600; }
+.form-required { color: rgb(var(--fm-danger, 185 28 28)); text-decoration: none; margin-left: .15rem; }
+.form-input, .form-input.ce-input {
+  display: block; width: 100%; min-height: 44px; margin-top: .25rem;
+  border: 1px solid rgb(var(--c-border)); border-radius: .5rem;
+  background: rgb(var(--c-page, var(--c-surface))); color: rgb(var(--c-ink));
+  padding: .5rem .75rem;
+}
+.form-input:focus-visible { outline: 2px solid rgb(var(--c-primary, 79 70 229)); outline-offset: 1px; }
+.form-error {
+  display: flex; align-items: flex-start; gap: .375rem; margin-top: .25rem;
+  color: rgb(var(--fm-danger, 185 28 28)); font-size: .875rem; font-weight: 600;
+}
+.form-error[hidden] { display: none; }
+.form-preview { display: flex; align-items: center; gap: .75rem; margin-top: .75rem; }
+.form-preview img { height: 5rem; width: 8rem; object-fit: cover; border-radius: .5rem; border: 1px solid rgb(var(--c-border)); }
+.form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; margin-top: 1.5rem; }
+
 /* Pesan galat inline */
 .fm-error { color: rgb(var(--fm-danger)); }
 .fm-counter { color: rgb(var(--c-muted)); font-variant-numeric: tabular-nums; }

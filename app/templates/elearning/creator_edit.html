@@ -1,4 +1,5 @@
 {% extends "elearning/layout_elearning.html" %}
+{% from "_components/form_field.html" import form_error, image_preview, form_actions %}
 {% block title %}{{ 'Edit kelas' if course else 'Buat kelas' }}{% endblock %}
 {% block module_content %}
   <header class="mb-6">
@@ -26,15 +27,14 @@
         action="{{ url_for('elearning.creator_edit_course', course_id=course.id) if course else url_for('elearning.creator_new_course') }}"
         class="rounded-xl border border-line bg-surface p-5 shadow-sm sm:p-6">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label for="course-title" class="block text-sm font-semibold">Judul kelas</label>
-    <input id="course-title" name="title" value="{{ values.title }}" maxlength="150" required
-           class="mt-1 w-full rounded-lg border border-line bg-page px-3 py-2">
-    {% if errors.get('title') %}<p class="mt-1 text-sm text-red-700">{{ errors.title }}</p>{% endif %}
+    <label for="course-title" class="form-label">Judul kelas <abbr class="form-required" title="wajib">*</abbr></label>
+    <input id="course-title" name="title" value="{{ values.title }}" maxlength="150" required class="form-input" aria-describedby="err-title" {% if errors.get('title') %}aria-invalid="true"{% endif %}>
+    {{ form_error('title', errors.get('title')) }}
 
     <label for="course-description" class="mt-4 block text-sm font-semibold">Deskripsi</label>
     <textarea id="course-description" name="description" rows="5" maxlength="10000" required
               class="mt-1 w-full rounded-lg border border-line bg-page px-3 py-2">{{ values.description }}</textarea>
-    {% if errors.get('description') %}<p class="mt-1 text-sm text-red-700">{{ errors.description }}</p>{% endif %}
+    {{ form_error('description', errors.get('description')) }}
 
     <div class="mt-4 grid gap-4 sm:grid-cols-2">
       <div>
@@ -45,7 +45,7 @@
             <option value="{{ category.id }}" {% if values.category_id|string == category.id|string %}selected{% endif %}>{{ category.name }}</option>
           {% endfor %}
         </select>
-        {% if errors.get('category_id') %}<p class="mt-1 text-sm text-red-700">{{ errors.category_id }}</p>{% endif %}
+        {{ form_error('category_id', errors.get('category_id')) }}
       </div>
       <div>
         <label for="course-level" class="block text-sm font-semibold">Tingkat</label>
@@ -58,20 +58,20 @@
     <label for="course-price" class="mt-4 block text-sm font-semibold">Harga (Rupiah, isi 0 untuk gratis)</label>
     <input id="course-price" type="number" name="price" min="0" max="1000000000" step="1" value="{{ values.price }}" required
            class="mt-1 w-full rounded-lg border border-line bg-page px-3 py-2">
-    {% if errors.get('price') %}<p class="mt-1 text-sm text-red-700">{{ errors.price }}</p>{% endif %}
+    {{ form_error('price', errors.get('price')) }}
 
     <label for="course-thumbnail" class="mt-4 block text-sm font-semibold">Thumbnail kelas</label>
     <input id="course-thumbnail" type="file" name="thumbnail" accept="image/png,image/jpeg,image/gif,image/webp"
            class="mt-1 block w-full text-sm">
     <p class="mt-1 text-xs text-muted">Opsional. Format PNG, JPG, GIF, atau WebP.</p>
-    {% if errors.get('thumbnail') %}<p class="mt-1 text-sm text-red-700">{{ errors.thumbnail }}</p>{% endif %}
-    {% if course and course.thumbnail_url %}<img src="{{ course.thumbnail_url }}" alt="Thumbnail saat ini" class="mt-3 max-h-40 rounded-lg">{% endif %}
+    {{ form_error('thumbnail', errors.get('thumbnail')) }}
+    {{ image_preview(course.thumbnail_url if course else '', 'Thumbnail saat ini') }}
 
-    <div class="mt-6 flex flex-wrap gap-2">
+    {% call form_actions() %}
       <button type="submit" name="action" value="save" class="btn btn-secondary">Simpan sebagai draft</button>
       {% if course and course.moderation_status == 'visible' %}<button type="submit" name="action" value="publish" class="btn btn--primary">Terbitkan</button>{% endif %}
       <a href="{{ url_for('elearning.creator_courses') }}" class="btn btn-secondary">Kembali</a>
-    </div>
+    {% endcall %}
   </form>
 
   {% if course %}

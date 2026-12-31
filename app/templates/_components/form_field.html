@@ -1,0 +1,28 @@
+{# Pola form bersama: label di atas, tanda wajib, galat inline, pratinjau gambar, tombol di kanan bawah. #}
+{% from '_components/_icons.html' import icon %}
+
+{% macro form_label(fid, text, required=False) -%}
+<label for="{{ fid }}" class="form-label">{{ text }}{% if required %} <abbr class="form-required" title="wajib">*</abbr>{% endif %}</label>
+{%- endmacro %}
+
+{% macro form_error(name, error) -%}
+<p id="err-{{ name }}" data-field-error="{{ name }}" class="form-error" role="alert" {% if not error %}hidden{% endif %}>
+  <span class="form-error-icon" aria-hidden="true">{{ icon('error', 'h-4 w-4') }}</span>
+  <span>{{ error or '' }}</span>
+</p>
+{%- endmacro %}
+
+{% macro image_preview(src, alt='Gambar saat ini', remove_name=None) -%}
+{% if src %}
+<div class="form-preview" data-image-preview>
+  <img src="{{ src }}" alt="{{ alt }}">
+  {% if remove_name %}
+    <label class="form-preview-remove"><input type="checkbox" name="{{ remove_name }}" value="1"> Hapus gambar</label>
+  {% endif %}
+</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro form_actions() -%}
+<div class="form-actions">{{ caller() }}</div>
+{%- endmacro %}

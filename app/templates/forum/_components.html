@@ -67,7 +67,7 @@
 
 {% macro field_error(name, error) -%}
 <p id="err-{{ name }}" data-error-for="{{ name }}" {% if not error %}hidden{% endif %}
-   class="fm-error mt-1 flex items-start gap-1.5 text-sm font-medium">
+   class="form-error fm-error">
   <span class="mt-0.5 flex-none">{{ icon('error', 'h-4 w-4') }}</span>
   <span data-error-text>{{ error or '' }}</span>
 </p>
