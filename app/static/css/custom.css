@@ -1880,6 +1880,7 @@ html[data-density='compact'] main#konten .mt-5{margin-top:.9375rem}
 html[data-density='compact'] main#konten .mt-6{margin-top:1.125rem}
 html[data-density='compact'] main#konten .mt-7{margin-top:1.3125rem}
 html[data-density='compact'] main#konten .mt-8{margin-top:1.5rem}
+html[data-density='compact'] main#konten .my-5{margin-top:.9375rem;margin-bottom:.9375rem}
 html[data-density='compact'] main#konten .my-8{margin-top:1.5rem;margin-bottom:1.5rem}
 html[data-density='compact'] main#konten .p-1\.5{padding:.25rem}
 html[data-density='compact'] main#konten .p-2{padding:.375rem}
@@ -1917,6 +1918,7 @@ html[data-density='compact'] main#konten .space-y-5>:not([hidden])~:not([hidden]
 html[data-density='compact'] main#konten .space-y-6>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.125rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.125rem*var(--tw-space-y-reverse))}
 @media (min-width: 640px) {
   html[data-density='compact'] main#konten .sm\:gap-4{gap:.75rem}
+  html[data-density='compact'] main#konten .sm\:p-10{padding:1.875rem}
   html[data-density='compact'] main#konten .sm\:p-6{padding:1.125rem}
   html[data-density='compact'] main#konten .sm\:p-7{padding:1.3125rem}
   html[data-density='compact'] main#konten .sm\:p-8{padding:1.5rem}

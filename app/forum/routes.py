@@ -31,7 +31,9 @@ from werkzeug.exceptions import RequestEntityTooLarge
 from ..db import get_db
 from ..editor import media
 from ..editor.sanitizer import ContentTooLarge, FONT_CHOICES, SIZE_CHOICES, sanitize_html, to_text
-from ..messages import MSG_API_LOGIN_REQUIRED, MSG_DATA_INVALID, MSG_JSON_REQUIRED, MSG_REQUEST_REJECTED
+from ..messages import (MSG_API_LOGIN_REQUIRED, MSG_BODY_PREVIEW_LIMIT, MSG_CONTENT_PREVIEW_LIMIT,
+                        MSG_CONTENT_TOO_LONG, MSG_DATA_INVALID, MSG_IMAGE_REQUIRED, MSG_IMAGE_SAVE_FAILED,
+                        MSG_JSON_REQUIRED, MSG_REQUEST_REJECTED, MSG_TOPIC_DELETE_REPLIES)
 from ..search import related_for
 from ..pagination import build_pager
 from ..module_settings import get_setting, set_setting
@@ -176,10 +178,10 @@ def _prepare_body(db, raw):
     try:
         clean_html = sanitize_html(raw, image_ok=_image_ok(db))
     except ContentTooLarge:
-        return "", "", "Isi terlalu panjang. Persingkat atau hapus sebagian konten."
+        return "", "", MSG_CONTENT_TOO_LONG
     plain = to_text(clean_html) if rich else lg.clean_text(raw)
     if len(clean_html) > MAX_BODY_HTML:
-        return "", plain, "Isi terlalu panjang. Persingkat atau hapus sebagian konten."
+        return "", plain, MSG_CONTENT_TOO_LONG
     return (clean_html if rich else plain), plain, None
 
 
@@ -302,7 +304,7 @@ def _body_excerpt(body, limit):
         return _short(to_text(body), limit)
     except ContentTooLarge:
         current_app.logger.warning("Isi Forum terlalu besar untuk cuplikan")
-        return "Konten terlalu panjang untuk pratinjau."
+        return MSG_CONTENT_PREVIEW_LIMIT
 
 
 def _count_view(db, thread_id):
@@ -443,9 +445,9 @@ def api_preview():
     try:
         html = sanitize_html(data.get("body_html", ""), image_ok=_image_ok(get_db()))
     except ContentTooLarge:
-        return _forum_json(413, error="Isi terlalu panjang untuk dipratinjau.")
+        return _forum_json(413, error=MSG_BODY_PREVIEW_LIMIT)
     if len(html) > MAX_BODY_HTML:
-        return _forum_json(413, error="Isi terlalu panjang untuk dipratinjau.")
+        return _forum_json(413, error=MSG_BODY_PREVIEW_LIMIT)
     return _forum_json(200, html=html, empty=not to_text(html) and "<img " not in html)
 
 
@@ -465,7 +467,7 @@ def api_upload():
     try:
         upload = request.files.get("file")
         if upload is None or not upload.filename:
-            return _forum_json(400, error="Pilih berkas gambar terlebih dulu.")
+            return _forum_json(400, error=MSG_IMAGE_REQUIRED)
         data = media.read_limited(upload.stream, cfg["max_bytes"])
         saved = media.save_image(get_db(), g.user["id"], upload.filename, data)
     except RequestEntityTooLarge:
@@ -474,7 +476,7 @@ def api_upload():
         return _forum_json(exc.status, error=str(exc))
     except (sqlite3.Error, OSError):
         current_app.logger.exception("Unggah gambar Forum gagal")
-        return _forum_json(500, error="Gambar belum bisa disimpan. Coba lagi sebentar lagi.")
+        return _forum_json(500, error=MSG_IMAGE_SAVE_FAILED)
     log_activity(MODULE_KEY, "media_upload", f"{saved['name']} ({saved['size']} byte)")
     return _forum_json(201, url=url_for("editor.media_file", name=saved["name"]), name=saved["name"],
                        width=saved["width"], height=saved["height"])
@@ -567,7 +569,7 @@ def delete_thread(thread_id):
     thread = _owned_thread_or_403(db, thread_id)
     if thread["reply_count"]:
         if request.method == "POST":
-            flash("Topik yang sudah memiliki balasan tidak dapat dihapus.", "error")
+            flash(MSG_TOPIC_DELETE_REPLIES, "error")
         else:
             flash("Topik dengan balasan tidak dapat dihapus agar kontribusi anggota lain tetap terjaga.", "error")
         return redirect(url_for("forum.thread", thread_id=thread_id))
@@ -581,7 +583,7 @@ def delete_thread(thread_id):
                 (thread_id, g.user["id"]))
             if deleted.rowcount != 1:
                 db.rollback()
-                flash("Topik yang sudah memiliki balasan tidak dapat dihapus.", "error")
+                flash(MSG_TOPIC_DELETE_REPLIES, "error")
                 return redirect(url_for("forum.thread", thread_id=thread_id))
             log_activity(MODULE_KEY, "delete_thread", _short(thread["title"], 120), commit=False)
             db.commit()
@@ -1011,5 +1013,5 @@ def profile(user_id):
         if ctx["ratings_count"] >= 5:
             ctx["badges"].append({"label": "Pemberi 5 rating", "detail": "Memberi 5 rating", "icon": "star"})
         if ctx["thread_count"] >= 1:
-            ctx["badges"].append({"label": "Topik pertama", "detail": "Membuat thread pertama", "icon": "forum"})
+            ctx["badges"].append({"label": "Topik pertama", "detail": "Membuat topik pertama", "icon": "forum"})
     return render_template("forum/profile.html", page_title=owner["full_name"], p=ctx)

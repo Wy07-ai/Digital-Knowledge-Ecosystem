@@ -31,8 +31,8 @@ from ..search import related_for
 from ..module_settings import MSG_SAVE_FAILED, get_setting, set_setting
 from ..pagination import build_pager
 from ..messages import (
-    MSG_ALREADY_ENROLLED, MSG_API_LOGIN_REQUIRED, MSG_DATA_INVALID, MSG_JSON_REQUIRED,
-    MSG_NOT_ENROLLED, MSG_REQUEST_REJECTED,
+    MSG_ALREADY_ENROLLED, MSG_API_LOGIN_REQUIRED, MSG_CHANGE_FAILED, MSG_DATA_INVALID, MSG_JSON_REQUIRED,
+    MSG_NOT_ENROLLED, MSG_PRICE_RANGE, MSG_REQUEST_REJECTED,
 )
 from ..utils import (CSRF_SESSION_KEY, MSG_CSRF, admin_required, csrf_valid, is_safe_next, log_activity,
                      login_required, notify, now_iso, slugify)
@@ -441,7 +441,7 @@ def save_course(course_id):
     except sqlite3.Error:
         db.rollback()
         current_app.logger.exception("Gagal menyimpan kelas id=%s", course_id)
-        flash("Perubahan belum bisa disimpan. Coba lagi sebentar lagi.", "error")
+        flash(MSG_CHANGE_FAILED, "error")
         return redirect(target)
     if action == "add":
         flash("Kelas disimpan." if changed else "Kelas ini sudah tersimpan.",
@@ -1096,11 +1096,11 @@ def _read_course_form():
     }
     errors = {}
     if not values["title"]:
-        errors["title"] = "Judul kelas wajib diisi."
+        errors["title"] = "Judul kelas belum diisi. Masukkan judul kelas terlebih dulu."
     elif len(values["title"]) > 150:
         errors["title"] = "Judul maksimal 150 karakter."
     if not values["description"]:
-        errors["description"] = "Deskripsi kelas wajib diisi."
+        errors["description"] = "Deskripsi kelas belum diisi. Masukkan deskripsi kelas terlebih dulu."
     elif len(values["description"]) > 10_000:
         errors["description"] = "Deskripsi maksimal 10.000 karakter."
     categories = get_db().execute(
@@ -1113,7 +1113,7 @@ def _read_course_form():
         errors["level"] = "Pilih tingkat kelas yang tersedia."
     if (not values["price"].isdigit() or len(values["price"]) > 10
             or int(values["price"] or 0) > MAX_COURSE_PRICE):
-        errors["price"] = f"Harga harus berupa angka antara 0 dan {MAX_COURSE_PRICE:,}."
+        errors["price"] = MSG_PRICE_RANGE.format(max_price=MAX_COURSE_PRICE)
     else:
         values["price"] = int(values["price"])
     return values, errors
@@ -1326,7 +1326,7 @@ def creator_new_lesson(course_id):
     duration_raw = (request.form.get("duration_min") or "0").strip()
     errors = []
     if not title or len(title) > 150:
-        errors.append("Judul materi wajib diisi (maksimal 150 karakter).")
+        errors.append("Judul materi belum diisi atau terlalu panjang. Masukkan judul maksimal 150 karakter.")
     if len(body) > 50_000:
         errors.append("Isi materi maksimal 50.000 karakter.")
     if not duration_raw.isdigit() or len(duration_raw) > 5 or int(duration_raw) > 10_000:
@@ -1497,7 +1497,7 @@ def admin_review_course(course_id):
     if course["publication_status"] != "pending" or action not in ("approve", "reject"):
         abort(400)
     if action == "reject" and not reason:
-        flash("Alasan penolakan wajib diisi agar kreator dapat memperbaiki kelas.", "error")
+        flash("Alasan penolakan belum diisi. Tulis alasan agar kreator bisa memperbaiki kelas.", "error")
         return redirect(url_for("elearning.admin_course_reviews"))
     if action == "approve" and not get_lessons(course_id):
         flash("Kelas harus memiliki minimal satu materi sebelum disetujui.", "error")

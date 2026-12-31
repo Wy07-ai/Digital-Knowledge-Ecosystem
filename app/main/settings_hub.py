@@ -236,7 +236,7 @@ def _post_notifikasi():
                                            get_setting(_uid(), key, "notifications_enabled", "1"))
                      for key in ("forum", "elearning")}
     if any(value not in ("0", "1") for value in module_values.values()):
-        flash("Pilihan notifikasi modul tidak dikenali.", "error")
+        flash("Pilihan notifikasi aplikasi tidak dikenali.", "error")
         return _to_section("notifikasi")
     reply_value = request.form.get("notify_reply")
     if reply_value not in ("0", "1"):

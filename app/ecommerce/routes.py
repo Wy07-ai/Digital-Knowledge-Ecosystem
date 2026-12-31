@@ -19,6 +19,7 @@ from ..messages import (
     MSG_CART_ITEM_MISSING,
     MSG_COURSE_OWNED,
     MSG_OUT_OF_STOCK,
+    MSG_PRICE_RANGE,
     MSG_STOCK_LIMIT,
     MSG_STOCK_QTY,
     MSG_STOCK_SHORT,
@@ -953,11 +954,11 @@ def _read_product_form(product=None):
     }
     errors = {}
     if not values["name"]:
-        errors["name"] = "Nama produk wajib diisi."
+        errors["name"] = "Nama produk belum diisi. Masukkan nama produk terlebih dulu."
     elif len(values["name"]) > 150:
         errors["name"] = "Nama produk maksimal 150 karakter."
     if not values["description"]:
-        errors["description"] = "Deskripsi produk wajib diisi."
+        errors["description"] = "Deskripsi produk belum diisi. Masukkan deskripsi produk terlebih dulu."
     elif len(values["description"]) > 10_000:
         errors["description"] = "Deskripsi produk maksimal 10.000 karakter."
 
@@ -972,7 +973,7 @@ def _read_product_form(product=None):
 
     price = values["price"]
     if not price.isdigit() or len(price) > 10 or int(price or 0) > MAX_PRODUCT_PRICE:
-        errors["price"] = f"Harga harus berupa angka antara 0 dan {MAX_PRODUCT_PRICE:,}."
+        errors["price"] = MSG_PRICE_RANGE.format(max_price=MAX_PRODUCT_PRICE)
     else:
         values["price"] = int(price)
     stock = values["stock"]
@@ -1216,7 +1217,7 @@ def product_edit(product_id):
     remove_ids = set()
     for raw_id in request.form.getlist("remove_image_ids"):
         if not raw_id.isdigit() or int(raw_id) not in existing_ids:
-            errors["gallery"] = "Daftar gambar yang dihapus tidak valid."
+            errors["gallery"] = "Daftar gambar yang dihapus belum sesuai. Pilih gambar yang ingin dihapus."
             break
         remove_ids.add(int(raw_id))
     gallery_files = []
@@ -1360,7 +1361,7 @@ def product_review(product_id):
     if product["publication_status"] != "pending" or action not in ("approve", "reject"):
         abort(400)
     if action == "reject" and not reason:
-        flash("Alasan penolakan wajib diisi agar kreator dapat memperbaiki produk.", "error")
+        flash("Alasan penolakan belum diisi. Tulis alasan agar kreator bisa memperbaiki produk.", "error")
         return redirect(url_for("ecommerce.product_reviews"))
     if action == "approve" and product["product_type"] == "course":
         course = db.execute(

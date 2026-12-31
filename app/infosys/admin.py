@@ -24,7 +24,7 @@ from flask import abort, current_app, flash, g, redirect, render_template, reque
 from ..db import get_db
 from ..editor.access import access_role
 from ..editor.sanitizer import ContentTooLarge, to_text
-from ..messages import MSG_CHANGE_FAILED
+from ..messages import MSG_CHANGE_FAILED, MSG_CONTENT_PREVIEW_LIMIT
 from ..utils import MSG_CSRF, admin_required, csrf_valid, log_activity, notify, now_iso
 from . import bp, panel
 from .routes import MODULE, _pagination_ctx
@@ -138,7 +138,7 @@ def _body_excerpt(text, limit):
         return _short(to_text(text), limit)
     except ContentTooLarge:
         current_app.logger.warning("Isi Forum terlalu besar untuk cuplikan moderasi")
-        return "Konten terlalu panjang untuk pratinjau."
+        return MSG_CONTENT_PREVIEW_LIMIT
 
 
 def _csrf_ok():
@@ -320,7 +320,7 @@ def moderate_content(content_type, content_id, action):
                 "infosys.moderate_content", content_type=content_type, content_id=content_id, action=action))
         reason = " ".join((request.form.get("reason") or "").split())
         if action in ("hide", "delete") and not reason:
-            flash("Alasan wajib diisi untuk menyembunyikan atau menghapus konten.", "error")
+            flash("Alasan belum diisi. Tulis alasan untuk menyembunyikan atau menghapus konten.", "error")
             return redirect(url_for(
                 "infosys.moderate_content", content_type=content_type, content_id=content_id, action=action))
         if len(reason) > 500:

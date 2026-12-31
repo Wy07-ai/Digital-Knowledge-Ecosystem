@@ -33,6 +33,7 @@ from ..editor.sanitizer import (
 )
 from ..saves import is_saved, toggle_save
 from ..search import related_for
+from ..messages import MSG_CHANGE_FAILED, MSG_REJECTION_REASON_REQUIRED
 from ..module_settings import MSG_SAVE_FAILED, get_setting, set_setting
 from ..ratings import apply_rating, rating_select, save_rating, user_rating, validate_rating
 from ..pagination import build_pager
@@ -436,7 +437,7 @@ def save_article(slug):
     except sqlite3.Error:
         db.rollback()
         current_app.logger.exception("Gagal menyimpan artikel id=%s", row["id"])
-        flash("Perubahan belum bisa disimpan. Coba lagi sebentar lagi.", "error")
+        flash(MSG_CHANGE_FAILED, "error")
         return redirect(target)
     if action == "add":
         flash("Artikel disimpan." if changed else "Artikel ini sudah tersimpan.",
@@ -473,7 +474,7 @@ def rate_article(slug):
     except sqlite3.Error:
         db.rollback()
         current_app.logger.exception("Gagal menyimpan penilaian artikel=%s", row["id"])
-        flash("Perubahan belum bisa disimpan. Coba lagi sebentar lagi.", "error")
+        flash(MSG_CHANGE_FAILED, "error")
         return redirect(target)
     flash("Penilaian tersimpan.", "success")
     return redirect(target)
@@ -529,11 +530,11 @@ def _read_article_form(db):
     }
     errors = {}
     if not values["title"]:
-        errors["title"] = "Judul artikel wajib diisi."
+        errors["title"] = "Judul artikel belum diisi. Masukkan judul artikel terlebih dulu."
     elif len(values["title"]) > MAX_ARTICLE_TITLE:
         errors["title"] = f"Judul maksimal {MAX_ARTICLE_TITLE} karakter."
     if not values["excerpt"]:
-        errors["excerpt"] = "Ringkasan artikel wajib diisi."
+        errors["excerpt"] = "Ringkasan artikel belum diisi. Masukkan ringkasan artikel terlebih dulu."
     elif len(values["excerpt"]) > MAX_ARTICLE_EXCERPT:
         errors["excerpt"] = f"Ringkasan maksimal {MAX_ARTICLE_EXCERPT} karakter."
     categories = db.execute(
@@ -549,7 +550,7 @@ def _read_article_form(db):
     if len(values["body"]) > MAX_ARTICLE_BODY:
         errors["body"] = "Isi artikel maksimal 200.000 karakter."
     if not to_text(values["body"]) and "<img " not in values["body"]:
-        errors["body"] = "Isi artikel wajib diisi."
+        errors["body"] = "Isi artikel belum diisi. Tambahkan isi artikel terlebih dulu."
     return values, errors
 
 
@@ -748,7 +749,7 @@ def admin_review_article(article_id):
     if article_row["publication_status"] != "pending" or action not in ("approve", "reject"):
         abort(400)
     if action == "reject" and not reason:
-        flash("Alasan penolakan wajib diisi.", "error")
+        flash(MSG_REJECTION_REASON_REQUIRED, "error")
         return redirect(url_for("portal.admin_article_reviews"))
     status = "approved" if action == "approve" else "rejected"
     try:

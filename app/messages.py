@@ -23,6 +23,13 @@ MSG_DATA_INVALID = "Data belum sesuai. Muat ulang halaman lalu coba lagi."
 MSG_FORM_INVALID = "Periksa kembali isian yang ditandai."  # [JS]
 MSG_CHANGE_FAILED = "Perubahan belum bisa disimpan. Coba lagi sebentar lagi."
 MSG_SAVE_FAILED = "Pengaturan belum bisa disimpan. Coba lagi sebentar lagi."
+MSG_IMAGE_REQUIRED = "Pilih berkas gambar terlebih dulu."
+MSG_IMAGE_SAVE_FAILED = "Gambar belum bisa disimpan. Coba lagi sebentar lagi."
+MSG_CONTENT_TOO_LONG = "Isi terlalu panjang. Persingkat atau hapus sebagian konten."
+MSG_CONTENT_PREVIEW_LIMIT = "Konten melebihi batas pratinjau."
+MSG_BODY_PREVIEW_LIMIT = "Panjang isi melebihi batas pratinjau."
+MSG_TOPIC_DELETE_REPLIES = "Topik tidak bisa dihapus karena sudah ada balasan."
+MSG_REJECTION_REASON_REQUIRED = "Alasan penolakan belum diisi. Tulis alasan terlebih dulu."
 
 # --- Masuk dan daftar (validasi di infosys/validation.py; salinan JS di auth.js) -------------
 MSG_EMAIL_INVALID = "Email belum valid. Contoh: nama@email.com"  # [JS]
@@ -52,6 +59,7 @@ MSG_ALREADY_ENROLLED = "Anda sudah terdaftar di kelas ini. Lanjutkan belajar!"
 MSG_NOT_ENROLLED = "Anda belum terdaftar di kelas ini. Ikuti kelas lebih dulu."
 
 # --- E-Commerce -----------------------------------------------------------------------
+MSG_PRICE_RANGE = "Harga belum sesuai. Masukkan angka antara 0 dan {max_price:,}."
 MSG_ADDED_TO_CART = "Produk ditambahkan ke keranjang."  # [JS]
 MSG_CART_EMPTY = "Keranjang masih kosong. Tambahkan produk dulu, lalu bayar."
 MSG_CART_ITEM_MISSING = "Produk tidak ada di keranjang. Muat ulang halaman lalu coba lagi."

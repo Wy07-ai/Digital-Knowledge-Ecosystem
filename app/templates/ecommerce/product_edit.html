@@ -64,7 +64,7 @@
         <option value="{{ course.id }}" {% if values.course_id|string == course.id|string %}selected{% endif %}>{{ course.title }}</option>
       {% endfor %}
     </select>
-    <p class="mt-1 text-xs text-muted">Wajib dipilih untuk produk bertipe Kursus Digital. Checkout akan membuat enrollment pada kelas terkait.</p>
+    <p class="mt-1 text-xs text-muted">Wajib dipilih untuk produk bertipe Kursus Digital. Pembayaran akan membuat pendaftaran pada kelas terkait.</p>
     {% if errors.get('course_id') %}<p class="mt-1 text-sm text-red-700">{{ errors.course_id }}</p>{% endif %}
 
     <label for="product-price" class="mt-4 block text-sm font-semibold">Harga (Rupiah)</label>

@@ -30,7 +30,8 @@ from markupsafe import Markup
 
 from ..db import get_db
 from ..infosys.panel import paginate
-from ..messages import (MSG_API_LOGIN_REQUIRED, MSG_CHANGE_FAILED, MSG_DATA_INVALID, MSG_JSON_REQUIRED,
+from ..messages import (MSG_API_LOGIN_REQUIRED, MSG_CHANGE_FAILED, MSG_DATA_INVALID, MSG_IMAGE_REQUIRED,
+                        MSG_IMAGE_SAVE_FAILED, MSG_JSON_REQUIRED, MSG_REJECTION_REASON_REQUIRED,
                         MSG_REQUEST_REJECTED)
 from ..utils import (CSRF_SESSION_KEY, MSG_CSRF, admin_required, csrf_valid, log_activity, now_iso,
                      notify, slugify)
@@ -491,7 +492,7 @@ def admin_review(doc_id):
         abort(400)
     reason = " ".join((request.form.get("rejection_reason") or "").split())[:500]
     if action == "reject" and not reason:
-        flash("Alasan penolakan wajib diisi.", "error")
+        flash(MSG_REJECTION_REASON_REQUIRED, "error")
         return redirect(url_for("editor.admin_reviews"))
 
     now = now_iso()
@@ -633,7 +634,7 @@ def api_upload():
         pass
     upload = request.files.get("file")
     if upload is None or not upload.filename:
-        return _json(400, error="Pilih berkas gambar terlebih dulu.")
+        return _json(400, error=MSG_IMAGE_REQUIRED)
     try:
         data = media.read_limited(upload.stream, cfg["max_bytes"])
         saved = media.save_image(get_db(), g.user["id"], upload.filename, data)
@@ -641,7 +642,7 @@ def api_upload():
         return _json(exc.status, error=str(exc))
     except (sqlite3.Error, OSError):
         current_app.logger.exception("Unggah gambar gagal")
-        return _json(500, error="Gambar belum bisa disimpan. Coba lagi sebentar lagi.")
+        return _json(500, error=MSG_IMAGE_SAVE_FAILED)
     log_activity("infosys", "media_upload", f"{saved['name']} ({saved['size']} byte)")
     return _json(201, url=url_for("editor.media_file", name=saved["name"]), name=saved["name"],
                  width=saved["width"], height=saved["height"])

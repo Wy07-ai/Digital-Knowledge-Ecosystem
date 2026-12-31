@@ -27,7 +27,7 @@ from ..editor.sanitizer import (
     ContentTooLarge, FONT_CHOICES, MEDIA_NAME_RE, MEDIA_URL_PREFIX, SIZE_CHOICES, sanitize_html, to_text,
 )
 from ..search import related_for
-from ..messages import MSG_CHANGE_FAILED
+from ..messages import MSG_CHANGE_FAILED, MSG_REJECTION_REASON_REQUIRED
 from ..progress import tutorial_progress
 from ..ratings import apply_rating, rating_select, save_rating, user_rating, validate_rating
 from ..module_settings import MSG_SAVE_FAILED, get_setting, set_setting
@@ -482,7 +482,7 @@ def _read_tutorial_form():
     }
     errors = {}
     if not values["title"]:
-        errors["title"] = "Judul tutorial wajib diisi."
+        errors["title"] = "Judul tutorial belum diisi. Masukkan judul tutorial terlebih dulu."
     elif len(values["title"]) > MAX_TUTORIAL_TITLE:
         errors["title"] = f"Judul maksimal {MAX_TUTORIAL_TITLE} karakter."
     if len(values["summary"]) > MAX_TUTORIAL_SUMMARY:
@@ -686,7 +686,7 @@ def _read_step_form(db):
     }
     errors = {}
     if not values["title"]:
-        errors["title"] = "Judul langkah wajib diisi."
+        errors["title"] = "Judul langkah belum diisi. Masukkan judul langkah terlebih dulu."
     elif len(values["title"]) > 150:
         errors["title"] = "Judul langkah maksimal 150 karakter."
     try:
@@ -697,11 +697,11 @@ def _read_step_form(db):
     if len(values["body"]) > MAX_TUTORIAL_BODY:
         errors["body"] = "Isi langkah maksimal 200.000 karakter."
     if not to_text(values["body"]) and "<img " not in values["body"] and not values["code_snippet"]:
-        errors["body"] = "Isi langkah wajib diisi (teks, gambar, atau kode)."
+        errors["body"] = "Isi langkah belum diisi. Tambahkan teks, gambar, atau kode."
     if len(values["code_snippet"]) > MAX_STEP_CODE:
         errors["code_snippet"] = "Kode langkah maksimal 30.000 karakter."
     if values["code_language"] and not clean_language(values["code_language"]):
-        errors["code_language"] = "Nama bahasa kode tidak valid."
+        errors["code_language"] = "Nama bahasa kode belum sesuai. Pilih bahasa yang tersedia."
     return values, errors
 
 
@@ -890,7 +890,7 @@ def admin_review_tutorial(tutorial_id):
         flash("Tutorial harus memiliki minimal satu langkah sebelum disetujui.", "error")
         return redirect(url_for("etutorial.admin_tutorial_reviews"))
     if action == "reject" and not reason:
-        flash("Alasan penolakan wajib diisi.", "error")
+        flash(MSG_REJECTION_REASON_REQUIRED, "error")
         return redirect(url_for("etutorial.admin_tutorial_reviews"))
     status = "approved" if action == "approve" else "rejected"
     try:
