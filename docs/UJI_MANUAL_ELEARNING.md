@@ -5,7 +5,25 @@ Akun: `demo@dke.test` / `Demo12345` (sudah terdaftar di kelas gratis "Prinsip De
 
 | # | Langkah | Hasil yang diharapkan |
 |---|---------|-----------------------|
-| 1 | Sebagai Guest buka `/elearning/` lalu klik filter Pemula / Menengah / Lanjut | Kartu tersaring; tiap filter menampilkan jumlah; level kosong menampilkan empty state |
+| 1 | Sebagai Guest buka `/elearning/` lalu klik filter Pemula / Menengah / Lanjut | Kartu tersaring; tiap filter menampilkan jumlah; level kosong menampilkanKonten terkait lintas modul #136
+
+Tujuan
+
+Memperkuat rasa ekosistem, bukan 6 aplikasi terpisah.
+
+Usulan
+
+Di halaman detail, tampilkan rekomendasi konten terkait dari modul lain (artikel → kelas/tutorial/thread, kelas → tutorial, dll.). Bisa berdasarkan kategori atau kata kunci sederhana.
+
+Kriteria selesai
+
+     Minimal 2 modul menampilkan konten terkait
+     Tautan berfungsi dan relevan
+     Empty state jika tidak ada terkait
+     Tes dasar
+
+
+ empty state |
 | 2 | Ubah URL menjadi `?level=ngawur` | Catatan "Filter level tidak dikenal", semua kelas tampil |
 | 3 | Guest buka detail kelas, klik "Masuk untuk mengikuti kelas" | Diarahkan ke halaman masuk, setelah masuk kembali ke detail kelas |
 | 4 | Guest buka langsung `/elearning/kelas/1/materi/1` | Diarahkan ke halaman masuk (`?next=`) |
