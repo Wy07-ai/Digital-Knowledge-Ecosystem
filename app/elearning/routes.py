@@ -26,13 +26,14 @@ from ..db import get_db
 from ..editor.access import editor_required
 from ..editor import media
 from ..editor.media import UploadError
+from ..saves import is_saved, toggle_save
 from ..search import related_for
 from ..module_settings import MSG_SAVE_FAILED, get_setting, set_setting
 from ..messages import (
     MSG_ALREADY_ENROLLED, MSG_API_LOGIN_REQUIRED, MSG_DATA_INVALID, MSG_JSON_REQUIRED,
     MSG_NOT_ENROLLED, MSG_REQUEST_REJECTED,
 )
-from ..utils import (CSRF_SESSION_KEY, MSG_CSRF, admin_required, csrf_valid, log_activity,
+from ..utils import (CSRF_SESSION_KEY, MSG_CSRF, admin_required, csrf_valid, is_safe_next, log_activity,
                      login_required, notify, now_iso, slugify)
 from . import bp, certificate, quiz as quizlib, quiz_flow as quizflow
 
@@ -402,9 +403,45 @@ def course_detail(course_id):
         quizzes=quizzes,
         certificate=earned,
         related_items=related_for("kelas", course_id),
+        saved=is_saved(get_db(), g.user["id"] if g.user else None, "course", course_id),
         format_rupiah=format_rupiah,
         format_minutes=format_minutes,
     )
+
+
+@bp.route("/kelas/<int:course_id>/simpan", methods=["POST"])
+@login_required
+def save_course(course_id):
+    course = get_course(course_id)
+    if course is None:
+        abort(404)
+    back = request.form.get("next", "")
+    target = back if is_safe_next(back) else url_for("elearning.course_detail", course_id=course_id)
+    if not csrf_valid():
+        flash(MSG_CSRF, "error")
+        return redirect(target)
+    action = request.form.get("action", "add")
+    if action not in ("add", "remove"):
+        abort(400)
+    db = get_db()
+    try:
+        changed = toggle_save(db, g.user["id"], "course", course_id, action, now_iso())
+        if changed:
+            log_activity("elearning", "save_course" if action == "add" else "unsave_course",
+                         course["title"], commit=False)
+        db.commit()
+    except sqlite3.Error:
+        db.rollback()
+        current_app.logger.exception("Gagal menyimpan kelas id=%s", course_id)
+        flash("Perubahan belum bisa disimpan. Coba lagi sebentar lagi.", "error")
+        return redirect(target)
+    if action == "add":
+        flash("Kelas disimpan." if changed else "Kelas ini sudah tersimpan.",
+              "success" if changed else "info")
+    else:
+        flash("Kelas dihapus dari Tersimpan." if changed else "Kelas ini belum tersimpan.",
+              "success" if changed else "info")
+    return redirect(target)
 
 
 def _earned_certificate(course):

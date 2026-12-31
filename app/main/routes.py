@@ -1,7 +1,10 @@
 from flask import abort, current_app, flash, g, jsonify, make_response, redirect, render_template, request, session, url_for
 
+from ..saves import list_saved
+
 from .. import LANDED_KEY, MODULES
 from ..db import get_db
+from ..utils import login_required
 from ..infosys import panel as activity_panel
 from ..pwa import build_manifest, sw_context
 from ..search import KIND_BY_KEY, KINDS, MIN_QUERY_CHARS, normalize_query, search_all
@@ -89,6 +92,16 @@ def search():
         total=total,
         search_query=q,                    # mengisi kolom pencarian di bilah atas
         search_autofocus=(state == "kosong"),
+    )
+
+
+@bp.route("/tersimpan")
+@login_required
+def saved():
+    return render_template(
+        "main/saved.html",
+        page_title="Tersimpan",
+        items=list_saved(get_db(), g.user["id"]),
     )
 
 

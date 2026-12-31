@@ -173,6 +173,7 @@ def _settings_label(args):
 # Beranda dan Pencarian: Beranda > Pencarian (Beranda bukan modul, jadi perlu node sendiri sebagai akar).
 node("main.index", "Beranda")
 node("main.search", "Pencarian", parent="main.index")
+node("main.saved", "Tersimpan", parent="main.index")
 node("main.paths", "Jalur Belajar", parent="main.index")
 node("main.path_detail", _path_title, parent="main.paths")
 node("main.settings_page", "Pengaturan", parent="main.index")

@@ -1,6 +1,7 @@
 {% extends "elearning/layout_elearning.html" %}
 {% from "_components/_icons.html" import icon %}
 {% from "_components/related_content.html" import related_content %}
+{% from "_components/save_button.html" import save_button with context %}
 {% block title %}{{ course.title }}{% endblock %}
 {% block module_content %}
   <section class="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
@@ -17,6 +18,7 @@
       <div class="min-w-0 flex-1">
         <h2 class="text-lg font-bold">Tentang kelas</h2>
         <p class="mt-2 whitespace-pre-line leading-relaxed">{{ course.description or 'Deskripsi kelas belum tersedia.' }}</p>
+        {{ save_button(saved, url_for('elearning.save_course', course_id=course.id), 'kelas') }}
 
         <h2 class="mt-8 text-lg font-bold">Daftar materi ({{ lessons|length }})</h2>
         {% if lessons %}

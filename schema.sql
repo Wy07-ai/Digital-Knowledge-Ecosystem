@@ -371,6 +371,27 @@ BEGIN
   DELETE FROM content_ratings WHERE target_type = 'article' AND target_id = OLD.id;
 END;
 
+CREATE TABLE IF NOT EXISTS saved_items (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  target_type TEXT NOT NULL CHECK (target_type IN ('article', 'course')),
+  target_id INTEGER NOT NULL CHECK (target_id > 0),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, target_type, target_id)
+);
+CREATE INDEX IF NOT EXISTS idx_saved_items_user ON saved_items(user_id, created_at);
+
+CREATE TRIGGER IF NOT EXISTS trg_saved_items_article_ad
+AFTER DELETE ON articles
+BEGIN
+  DELETE FROM saved_items WHERE target_type = 'article' AND target_id = OLD.id;
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_saved_items_course_ad
+AFTER DELETE ON courses
+BEGIN
+  DELETE FROM saved_items WHERE target_type = 'course' AND target_id = OLD.id;
+END;
+
 -- ===== EDITOR KONTEN (2 tabel, versi 6) =====
 -- Fondasi pengelolaan konten untuk E-Learning, E-Commerce, E-Tutorial, Portal, dan Forum.
 -- body_html HANYA berisi HTML yang sudah disanitasi (app/editor/sanitizer.py). Gambar TIDAK disimpan di database:
@@ -603,7 +624,7 @@ END;
 -- ===== VERSI SKEMA =====
 -- Harus sama dengan nomor migrasi terbaru di migrations/ (dijaga tests/test_migrations.py).
 -- schema.sql hanya dipakai untuk database KOSONG; database yang sudah ada dinaikkan lewat `python seed.py --migrate`.
-PRAGMA user_version = 21;
+PRAGMA user_version = 22;
 
 -- ===== PROGRES & JALUR BELAJAR (4 tabel) =====
 CREATE TABLE IF NOT EXISTS tutorial_step_progress (

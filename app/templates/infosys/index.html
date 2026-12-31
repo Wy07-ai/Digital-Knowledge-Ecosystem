@@ -59,6 +59,14 @@
   </section>
 
   {# Pengaturan ada di SATU tempat (dialog/halaman Pengaturan); di sini hanya jalan pintas, bukan salinan kontrol. #}
+  <section class="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4" aria-labelledby="h-tersimpan">
+    <div class="min-w-0">
+      <h2 id="h-tersimpan" class="text-lg font-semibold">Tersimpan</h2>
+      <p class="mt-1 text-sm text-muted">Artikel dan kelas yang Anda simpan.</p>
+    </div>
+    <a href="{{ url_for('main.saved') }}" class="btn btn-secondary">Buka Tersimpan</a>
+  </section>
+
   <section class="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4" aria-labelledby="h-pengaturan">
     <div class="min-w-0">
       <h2 id="h-pengaturan" class="text-lg font-semibold">Pengaturan</h2>

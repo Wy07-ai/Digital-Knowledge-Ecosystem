@@ -1,0 +1,14 @@
+{% macro save_button(saved, action_url, noun) %}
+  {% if current_user %}
+    <form method="post" action="{{ action_url }}" class="mt-4">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="{{ 'remove' if saved else 'add' }}">
+      <input type="hidden" name="next" value="{{ request.path }}">
+      <button type="submit" class="btn btn-secondary" {% if saved %}aria-pressed="true"{% else %}aria-pressed="false"{% endif %}>
+        {{ 'Hapus dari Tersimpan' if saved else 'Simpan ' ~ noun }}
+      </button>
+    </form>
+  {% else %}
+    <a href="{{ login_url() }}" class="btn btn-secondary mt-4">Masuk untuk menyimpan</a>
+  {% endif %}
+{% endmacro %}

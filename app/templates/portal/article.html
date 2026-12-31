@@ -2,6 +2,7 @@
 {% from "portal/_components.html" import cover, meta, card with context %}
 {% from "_components/related_content.html" import related_content %}
 {% from "_components/rating_form.html" import rating_form with context %}
+{% from "_components/save_button.html" import save_button with context %}
 {% block title %}{{ article.title }}{% endblock %}
 {% block module_content %}
   <article class="mx-auto max-w-3xl" aria-labelledby="pt-title">
@@ -15,6 +16,7 @@
       <h1 id="pt-title" class="mt-3 text-3xl font-bold leading-tight tracking-tight sm:text-4xl">{{ article.title }}</h1>
       {% if article.excerpt %}<p class="mt-3 text-lg leading-relaxed text-muted">{{ article.excerpt }}</p>{% endif %}
       <div class="mt-4">{{ meta(article, views=True) }}</div>
+      {{ save_button(saved, url_for('portal.save_article', slug=article.slug), 'artikel') }}
     </header>
 
     {{ cover(article, cover_size, 'mt-6 rounded-xl') }}

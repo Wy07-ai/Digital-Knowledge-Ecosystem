@@ -31,11 +31,12 @@ from ..editor.media import UploadError
 from ..editor.sanitizer import (
     ContentTooLarge, FONT_CHOICES, MEDIA_NAME_RE, MEDIA_URL_PREFIX, SIZE_CHOICES, sanitize_html, to_text,
 )
+from ..saves import is_saved, toggle_save
 from ..search import related_for
 from ..module_settings import MSG_SAVE_FAILED, get_setting, set_setting
 from ..ratings import apply_rating, rating_select, save_rating, user_rating, validate_rating
-from ..utils import (MSG_CSRF, admin_required, csrf_valid, log_activity, login_required, now_iso, notify,
-                     slugify)
+from ..utils import (MSG_CSRF, admin_required, csrf_valid, is_safe_next, log_activity, login_required,
+                     now_iso, notify, slugify)
 from . import bp
 
 MODULE_KEY = "portal"
@@ -412,7 +413,47 @@ def article(slug):
         related_items=related_for("artikel", item["id"]),
         cover_size=(COVER_WIDTH, COVER_HEIGHT),
         rating=user_rating(db, g.user["id"] if g.user else None, "article", item["id"]),
+        saved=is_saved(db, g.user["id"] if g.user else None, "article", item["id"]),
     )
+
+
+@bp.route("/artikel/<slug>/simpan", methods=["POST"])
+@login_required
+def save_article(slug):
+    db = get_db()
+    row = db.execute(
+        "SELECT id, title FROM articles WHERE slug = ? AND publication_status = 'approved' "
+        "AND moderation_status = 'visible'",
+        (slug,),
+    ).fetchone()
+    if row is None:
+        abort(404)
+    back = request.form.get("next", "")
+    target = back if is_safe_next(back) else url_for("portal.article", slug=slug)
+    if not csrf_valid():
+        flash(MSG_CSRF, "error")
+        return redirect(target)
+    action = request.form.get("action", "add")
+    if action not in ("add", "remove"):
+        abort(400)
+    try:
+        changed = toggle_save(db, g.user["id"], "article", row["id"], action, now_iso())
+        if changed:
+            log_activity("portal", "save_article" if action == "add" else "unsave_article",
+                         row["title"], commit=False)
+        db.commit()
+    except sqlite3.Error:
+        db.rollback()
+        current_app.logger.exception("Gagal menyimpan artikel id=%s", row["id"])
+        flash("Perubahan belum bisa disimpan. Coba lagi sebentar lagi.", "error")
+        return redirect(target)
+    if action == "add":
+        flash("Artikel disimpan." if changed else "Artikel ini sudah tersimpan.",
+              "success" if changed else "info")
+    else:
+        flash("Artikel dihapus dari Tersimpan." if changed else "Artikel ini belum tersimpan.",
+              "success" if changed else "info")
+    return redirect(target)
 
 
 @bp.route("/artikel/<slug>/nilai", methods=["POST"])

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_components/empty_state.html" import empty_state %}
+{% block title %}Tersimpan{% endblock %}
+{% block content %}
+  <header class="mb-6">
+    <h1 class="page-title font-bold tracking-tight">Tersimpan</h1>
+    <p class="mt-1 text-muted">Artikel dan kelas yang Anda simpan.</p>
+  </header>
+  {% if items %}
+    <ul class="flex flex-col gap-3" data-saved-list>
+      {% for item in items %}
+        <li class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4" data-saved-item data-kind="{{ item.kind }}">
+          <div class="min-w-0">
+            <p class="text-sm text-muted">{{ item.label }}</p>
+            <a href="{{ item.url }}" class="font-semibold text-ink underline underline-offset-2">{{ item.title }}</a>
+          </div>
+          <form method="post" action="{{ item.remove_url }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="remove">
+            <input type="hidden" name="next" value="{{ url_for('main.saved') }}">
+            <button type="submit" class="btn btn-secondary">Hapus</button>
+          </form>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    {{ empty_state('Belum ada yang tersimpan', 'Simpan artikel atau kelas agar mudah dibuka lagi.', 'Lihat artikel', url_for('portal.index'), 'bookmark') }}
+  {% endif %}
+{% endblock %}
