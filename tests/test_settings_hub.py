@@ -126,7 +126,6 @@ class FontSizeTest(HubCase):
         self.assertEqual(r.status_code, 302)
         self.assertIn("dke_et_font=lg", r.headers.get("Set-Cookie", ""))
 
-
 class RedirectTest(HubCase):
     def test_alamat_lama_dialihkan_ke_bagian_yang_sesuai(self):
         cases = {
@@ -174,6 +173,31 @@ class SavingTest(HubCase):
         row = conn.execute("SELECT setting_value FROM module_settings WHERE module_key=? AND setting_key=?", (module, key)).fetchone()
         conn.close()
         return row[0] if row else None
+
+    def test_preferensi_notifikasi_modul_tampil_dan_tersimpan(self):
+        html = self.html("/pengaturan/notifikasi")
+        self.assertIn('name="notifications_forum"', html)
+        self.assertIn('name="notifications_elearning"', html)
+        response = self.member.post("/pengaturan/notifikasi", data={
+            "csrf_token": self.token("/pengaturan/notifikasi"), "notify_reply": "1",
+            "notifications_forum": "0", "notifications_elearning": "1"})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.setting("forum", "notifications_enabled"), "0")
+        self.assertEqual(self.setting("elearning", "notifications_enabled"), "1")
+
+    def test_notify_menghormati_preferensi_modul(self):
+        from app.utils import notify
+        from app.module_settings import set_setting
+        from flask import g
+        with self.app.test_request_context("/"):
+            g.user = {"id": 1}
+            set_setting(1, "forum", "notifications_enabled", "0")
+            notify(1, "Jangan masuk", module="forum")
+            notify(1, "Masuk", module="elearning")
+        conn = sqlite3.connect(self.db_path)
+        self.assertEqual(conn.execute("SELECT COUNT(*) FROM notifications WHERE user_id=1").fetchone()[0], 1)
+        self.assertEqual(conn.execute("SELECT module_key FROM notifications WHERE user_id=1").fetchone()[0], "elearning")
+        conn.close()
 
     def test_setiap_bagian_menyimpan_dan_validasi_tetap_berlaku(self):
         self.assertEqual(self.post("/pengaturan/belajar", {"playback_speed": "2", "daily_goal_min": "60"}).status_code, 302)

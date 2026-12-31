@@ -154,6 +154,11 @@ def log_activity(module, action, detail=None, user_id=None, commit=True):
 
 def notify(user_id, title, body=None, link=None, module=None, commit=True):
     """Buat notifikasi untuk user_id (tampil di lonceng Top-Bar)."""
+    # Preferensi modul baru default aktif agar akun lama tetap menerima notifikasi.
+    if module:
+        from .module_settings import get_setting
+        if get_setting(user_id, module, "notifications_enabled", default="1") == "0":
+            return
     # schema.sql (Blueprint 3.3) hanya punya kolom `message` dan `link_url`,
     # jadi judul dan isi digabung menjadi satu pesan.
     message = f"{title}: {body}" if body else title

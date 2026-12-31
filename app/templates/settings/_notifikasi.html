@@ -1,6 +1,21 @@
 {% from "_components/_icons.html" import icon %}
 <form method="post" action="{{ url_for('main.settings_section', section='notifikasi') }}" novalidate class="settings-form rounded-xl border border-line bg-surface p-5 shadow-sm sm:p-6">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% for key, label, description in [('forum', 'Forum', 'Balasan topik dan sebutan yang dikirim lewat Forum.'), ('elearning', 'E-Learning', 'Pendaftaran kelas dan perubahan status kelas.') ] %}
+    <fieldset class="mt-4" aria-describedby="help-module-{{ key }}">
+      <legend class="text-sm font-semibold">Notifikasi {{ label }}</legend>
+      <p id="help-module-{{ key }}" class="mt-1 text-sm text-muted">{{ description }}</p>
+      <div class="fm-choices mt-3">
+        {% for value, title, note in [('1', 'Aktif', 'Terima notifikasi dari modul ini.'), ('0', 'Nonaktif', 'Jangan tampilkan notifikasi dari modul ini.')] %}
+          <label class="fm-choice">
+            <input type="radio" name="notifications_{{ key }}" value="{{ value }}" {% if module_notify[key] == (value == '1') %}checked{% endif %}>
+            <span class="fm-choice-face"><span class="fm-tick" aria-hidden="true">{{ icon('check', 'h-4 w-4') }}</span><span class="fm-choice-name">{{ title }}</span><span class="fm-choice-note">{{ note }}</span></span>
+          </label>
+        {% endfor %}
+      </div>
+    </fieldset>
+  {% endfor %}
+  <hr class="my-5 border-line">
   <fieldset aria-describedby="help-notify">
     <legend class="text-sm font-semibold">Notifikasi balasan Forum</legend>
     <p id="help-notify" class="mt-1 text-sm text-muted">Bila aktif, lonceng di bilah atas memberi tahu Anda saat anggota lain membalas topik Anda. Balasan Anda sendiri tidak dihitung. Sebutan @nama tetap dikirim.</p>

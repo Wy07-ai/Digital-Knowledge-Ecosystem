@@ -91,7 +91,11 @@ def _ctx_tampilan():
 
 def _ctx_notifikasi():
     from ..forum.routes import forum_settings_values
-    return {"notify_on": forum_settings_values(_uid())[1]}
+    from ..module_settings import get_setting
+    db = get_db()
+    return {"notify_on": forum_settings_values(_uid())[1],
+            "module_notify": {key: get_setting(_uid(), key, "notifications_enabled", "1", db=db) != "0"
+                              for key in ("forum", "elearning")}}
 
 
 def _ctx_belajar():
@@ -227,8 +231,23 @@ def _post_tampilan():
 
 def _post_notifikasi():
     from ..forum.routes import save_notify
+    from ..module_settings import get_setting, set_setting
+    module_values = {key: request.form.get("notifications_" + key,
+                                           get_setting(_uid(), key, "notifications_enabled", "1"))
+                     for key in ("forum", "elearning")}
+    if any(value not in ("0", "1") for value in module_values.values()):
+        flash("Pilihan notifikasi modul tidak dikenali.", "error")
+        return _to_section("notifikasi")
+    reply_value = request.form.get("notify_reply")
+    if reply_value not in ("0", "1"):
+        flash("Pilihan notifikasi Forum tidak dikenali.", "error")
+        return _to_section("notifikasi")
     try:
-        ok = save_notify(_uid(), request.form.get("notify_reply"))
+        db = get_db()
+        for key, value in module_values.items():
+            set_setting(_uid(), key, "notifications_enabled", value, db=db, commit=False)
+        db.commit()
+        ok = save_notify(_uid(), reply_value)
     except sqlite3.Error:
         _db_failed("Gagal menyimpan notifikasi Forum user_id=%s", _uid())
         return _to_section("notifikasi")
